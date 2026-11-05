@@ -1,0 +1,5 @@
+"""接口层：FastAPI 路由与请求/响应模型。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []

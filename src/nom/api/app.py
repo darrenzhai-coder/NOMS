@@ -1,0 +1,82 @@
+"""FastAPI 应用工厂（C-OBS-03、C-API-01/02）。
+
+只依赖端口与 application 层，不直接引用任何适配器实现；
+平台/标识生成器等具体实现由 ``nom.bootstrap`` 注入。
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+
+from nom.api.errors_handlers import register_exception_handlers
+from nom.api.middleware import RequestContextMiddleware
+from nom.api.routes.health import create_health_router
+from nom.application.config import Settings
+from nom.application.metrics import MetricsRegistry
+from nom.application.self_check import CheckReport
+from nom.ports.idgen import IdGen
+from nom.ports.platform import Platform
+
+__all__ = ["create_app"]
+
+_LOGGER = logging.getLogger("nom.api.app")
+
+
+def create_app(
+    *,
+    settings: Settings,
+    platform: Platform,
+    idgen: IdGen,
+    metrics: MetricsRegistry | None = None,
+    collect: Callable[[], CheckReport] | None = None,
+) -> FastAPI:
+    """组装 API 应用。
+
+    ``collect`` 必须来自与 ``--check`` 相同的自检实现（C-OBS-07）。
+    """
+    registry = metrics or MetricsRegistry()
+    registry.set_gauge(
+        "nom_app_info",
+        1,
+        labels={"version": settings.app.version},
+        help_text="当前运行版本（值恒为 1）",
+    )
+
+    app = FastAPI(
+        title=f"{settings.app.name} API",
+        version=settings.app.version,
+        description="核电智能运维平台接口。所有接口只提供辅助决策，不生成生产控制指令。",
+    )
+    app.state.settings = settings
+    app.state.platform = platform
+    app.state.metrics = registry
+
+    app.add_middleware(RequestContextMiddleware, idgen=idgen, metrics=registry)
+    register_exception_handlers(app)
+
+    collector = collect or (lambda: CheckReport(items=()))
+    app.include_router(
+        create_health_router(
+            settings=settings,
+            platform=platform,
+            collect=collector,
+            probe_token=settings.app.probe_token,
+        )
+    )
+
+    @app.get(
+        "/metrics",
+        response_class=PlainTextResponse,
+        include_in_schema=False,
+        summary="Prometheus 指标",
+    )
+    async def metrics_endpoint() -> PlainTextResponse:
+        """输出 Prometheus 文本格式指标（C-OBS-03）。"""
+        return PlainTextResponse(registry.render(), media_type="text/plain; version=0.0.4")
+
+    _LOGGER.debug("API 已装配：version=%s", settings.app.version)
+    return app

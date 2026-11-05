@@ -1,0 +1,246 @@
+"""装配根：唯一允许感知具体实现的文件（C-ARCH-02/05）。
+
+平台实现、标识生成器、日志、配置读取与 Web 框架的装配都在此完成；
+其他层只依赖端口协议与 application 层。
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+import time
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from nom.adapters.clock_system import SystemClock
+from nom.adapters.config_loader import ConfigError
+from nom.adapters.config_loader import load_settings as load_settings_from_files
+from nom.adapters.idgen_uuid import UuidIdGen
+from nom.adapters.logging_setup import setup_logging as setup_logging_impl
+from nom.adapters.platform_linux import LinuxPlatform
+from nom.adapters.platform_windows import WindowsPlatform
+from nom.adapters.probes import (
+    check_case_sensitivity,
+    check_db,
+    check_disk_space,
+    check_glibc,
+    check_locale,
+    check_network_fs,
+    check_port,
+    check_writable,
+)
+from nom.api.app import create_app
+from nom.application.config import Settings
+from nom.application.self_check import CheckItem, CheckReport, summarize
+from nom.db.backup import create_backup
+from nom.db.schema import current_revision, expected_head, upgrade_to_head
+from nom.ports.idgen import IdGen
+from nom.ports.platform import Platform
+
+__all__ = [
+    "ConfigError",
+    "apply_migrations",
+    "collect_checks",
+    "create_idgen",
+    "create_platform",
+    "load_settings",
+    "resource_dir",
+    "run_backup",
+    "serve",
+    "setup_logging",
+]
+
+EXIT_FAILED = 1
+
+_LOGGER = logging.getLogger("nom.bootstrap")
+
+
+def create_platform() -> Platform:
+    """按当前宿主选择平台适配器（本函数是唯一合法的平台分支点）。"""
+    if sys.platform.startswith("win"):
+        return WindowsPlatform()
+    return LinuxPlatform()
+
+
+def create_idgen() -> IdGen:
+    """返回标识生成器实现（业务代码不得直接使用 ``uuid``）。"""
+    return UuidIdGen()
+
+
+def load_settings(
+    config_path: Path | None = None,
+    cli_overrides: Mapping[str, Any] | None = None,
+) -> Settings:
+    """加载并校验配置（转调配置适配器，保持装配集中）。"""
+    return load_settings_from_files(
+        platform=create_platform(),
+        config_path=config_path,
+        cli_overrides=cli_overrides,
+    )
+
+
+def setup_logging(settings: Settings, *, to_file: bool = True) -> Path | None:
+    """初始化日志；``--check`` 等只读模式必须传 ``to_file=False``。"""
+    return setup_logging_impl(settings, create_platform(), to_file=to_file)
+
+
+def _expected_head() -> str | None:
+    """读取迁移脚本 head；脚本缺失时返回 ``None`` 而不是让自检崩溃。"""
+    try:
+        return expected_head()
+    except Exception:  # noqa: BLE001 - 打包缺失脚本不应阻断启动
+        _LOGGER.debug("无法读取迁移脚本 head", exc_info=True)
+        return None
+
+
+def apply_migrations(settings: Settings) -> Path | None:
+    """启动流程：有变更时先备份，再升级到 head（C-DATA-08/10）。"""
+    db_path = settings.data.db_path
+    head = _expected_head()
+    backup_path: Path | None = None
+    if db_path.is_file() and current_revision(db_path) != head:
+        backup_path = create_backup(
+            db_path,
+            settings.data.backup_dir,
+            settings.data.backup_keep,
+            SystemClock().now_utc(),
+        )
+        _LOGGER.info("迁移前备份完成：%s", backup_path)
+    upgrade_to_head(db_path)
+    return backup_path
+
+
+def run_backup(settings: Settings) -> int:
+    """``--backup`` 一次性动作：执行后退出，不启动服务（C-ARCH-15）。"""
+    try:
+        target = create_backup(
+            settings.data.db_path,
+            settings.data.backup_dir,
+            settings.data.backup_keep,
+            SystemClock().now_utc(),
+        )
+    except FileNotFoundError as exc:
+        _LOGGER.error("%s", exc)
+        return EXIT_FAILED
+    _LOGGER.info("备份完成：%s", target)
+    return 0
+
+
+def collect_checks(
+    settings: Settings,
+    *,
+    platform: Platform | None = None,
+    include_port: bool = False,
+    strict_assets: bool = False,
+    strict_models: bool = False,
+) -> CheckReport:
+    """执行只读自检；``--check`` 与 ``/api/health`` 共用（C-OBS-07）。
+
+    ``include_port`` 仅用于 ``--check``：服务运行期间端口必然被自身占用。
+    ``strict_assets`` / ``strict_models`` 在对应里程碑交付后置为真，
+    当前阶段以信息项呈现，避免把"未交付"误报成"通过"。
+    """
+    platform = platform or create_platform()
+    data_dir = settings.platform.data_dir or platform.data_dir()
+
+    items: list[CheckItem] = [
+        CheckItem("config", True, f"已加载 {settings.app.name} v{settings.app.version}"),
+    ]
+    for probe in (
+        check_writable(data_dir),
+        check_disk_space(data_dir),
+        check_network_fs(platform, data_dir),
+        check_db(settings.data.db_path, expected=_expected_head()),
+        check_locale(platform),
+        check_glibc(platform),
+        check_case_sensitivity(platform, data_dir),
+    ):
+        items.append(CheckItem(name=probe.name, ok=probe.ok, detail=probe.detail))
+
+    items.append(_assets_item(strict_assets))
+    items.append(_models_item(strict_models))
+    if include_port:
+        probe = check_port(settings.app.listen_host, settings.app.listen_port)
+        items.append(CheckItem(name=probe.name, ok=probe.ok, detail=probe.detail))
+    return summarize(items)
+
+
+def _assets_item(strict: bool) -> CheckItem:
+    """静态资源检查；M3 交付前作为信息项。"""
+    root = resource_dir()
+    index_ok = (root / "templates" / "index.html").is_file()
+    static_dir = root / "static"
+    static_ok = static_dir.is_dir() and any(static_dir.rglob("*"))
+    if index_ok and static_ok:
+        return CheckItem("assets", True, f"静态资源目录存在：{root}")
+    detail = "静态产物尚未构建（M3 交付），当前不阻塞启动"
+    return CheckItem("assets", ok=not strict, detail=detail)
+
+
+def _models_item(strict: bool) -> CheckItem:
+    """模型可加载性检查；M2 交付前作为信息项。"""
+    models_dir = resource_dir() / "models"
+    if models_dir.is_dir():
+        return CheckItem("models", True, f"模型目录存在：{models_dir}")
+    detail = "模型注册表尚未接入（M2 交付），当前无模型可加载"
+    return CheckItem("models", ok=not strict, detail=detail)
+
+
+def serve(settings: Settings) -> int:
+    """启动 HTTP 服务（C-ARCH-14/20、C-OBS-05）。"""
+    started = time.perf_counter()
+    platform = create_platform()
+    log_path = setup_logging(settings, to_file=True)
+    data_dir = settings.platform.data_dir or platform.data_dir()
+    host = settings.app.listen_host
+    port = settings.app.listen_port
+
+    if settings.app.strict_port:
+        probe = check_port(host, port)
+        if not probe.ok:
+            _LOGGER.error("严格端口模式：%s", probe.detail)
+            return EXIT_FAILED
+
+    try:
+        apply_migrations(settings)
+    except Exception as exc:  # noqa: BLE001 - 迁移失败必须拒绝启动
+        _LOGGER.exception("数据库迁移失败，拒绝启动：%s", exc)
+        return EXIT_FAILED
+
+    app = create_app(
+        settings=settings,
+        platform=platform,
+        idgen=create_idgen(),
+        collect=lambda: collect_checks(settings, platform=platform),
+    )
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
+    _LOGGER.info(
+        "启动摘要：version=%s platform=%s arch=%s data_dir=%s models=%s listen=%s log=%s stage_ms=%s",
+        settings.app.version,
+        platform.os_tag(),
+        platform.arch(),
+        data_dir,
+        "未部署",
+        f"{host}:{port}",
+        log_path or "stdout",
+        elapsed_ms,
+    )
+
+    import uvicorn  # 延迟导入，--check 不加载服务器
+
+    uvicorn.run(app, host=host, port=port, log_config=None, access_log=False)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m nom`` 的入口（转调 CLI）。"""
+    from nom.cli import main as cli_main
+
+    return cli_main(argv)
+
+
+def resource_dir() -> Path:
+    """返回静态资源根目录（开发态为仓库根；打包后由构建脚本注入）。"""
+    return Path(__file__).resolve().parents[2]

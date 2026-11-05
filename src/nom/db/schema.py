@@ -1,0 +1,64 @@
+"""Alembic 迁移的执行入口与版本查询（C-DATA-08：禁用 ``create_all``）。"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+
+from nom.db.engine import connect, connect_readonly
+
+__all__ = ["ALEMBIC_DIR", "alembic_config", "current_revision", "expected_head", "upgrade_to_head"]
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+ALEMBIC_DIR = _REPO_ROOT / "alembic"
+
+
+def alembic_config(db_path: Path | None = None) -> Config:
+    """构造 Alembic 配置。
+
+    直接以编程方式设置选项，不读取 ``alembic.ini``：Windows 中文环境的
+    locale 可能是 GBK，而配置文件按 UTF-8 保存，读取会抛 ``UnicodeDecodeError``
+    （C-CODE-12 要求显式 ``encoding="utf-8"``）。
+    """
+    config = Config()
+    config.set_main_option("script_location", str(ALEMBIC_DIR))
+    if db_path is not None:
+        config.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
+    return config
+
+
+def expected_head() -> str | None:
+    """返回迁移脚本的 head 版本号；无脚本时返回 ``None``。"""
+    script = ScriptDirectory.from_config(alembic_config())
+    return script.get_current_head()
+
+
+def current_revision(db_path: Path) -> str | None:
+    """只读查询数据库当前的 Alembic 版本。"""
+    if not db_path.exists():
+        return None
+    connection: sqlite3.Connection | None = None
+    try:
+        connection = connect_readonly(db_path)
+        row = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        if connection is not None:
+            connection.close()
+    return str(row[0]) if row else None
+
+
+def upgrade_to_head(db_path: Path) -> None:
+    """把数据库升级到最新迁移版本（正常启动流程调用，不在 ``--check`` 中调用）。
+
+    首次创建时先用应用自身的连接建立 WAL 模式，确保迁移后的库文件保持 WAL。
+    """
+    if not db_path.exists():
+        connection = connect(db_path)
+        connection.close()
+    command.upgrade(alembic_config(db_path), "head")
