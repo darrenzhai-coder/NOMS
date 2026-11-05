@@ -22,12 +22,18 @@ from nom.application.self_check import CheckItem, summarize
 
 
 def _loopback_available() -> bool:
-    """探测本机是否允许回环套接字（anyio 运行测试需要事件循环）。"""
+    """探测本机是否允许回环套接字（anyio 运行测试需要事件循环）。
+
+    注意：Windows 上 ``socket.socketpair()`` 返回**元组**而不是支持上下文
+    管理的对象，因此必须解包后显式关闭，不能用 ``with socket.socketpair()``。
+    """
     try:
-        with socket.socketpair():
-            return True
+        left, right = socket.socketpair()
     except OSError:
         return False
+    left.close()
+    right.close()
+    return True
 
 
 pytestmark = [

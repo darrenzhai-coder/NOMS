@@ -42,3 +42,5 @@ bootstrap-token
 *.secret
 .env
 .env.*
+# 独立项目（鸿蒙端）的文档副本，不属于本仓库交付物
+harmonyos/

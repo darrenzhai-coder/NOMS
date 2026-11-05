@@ -71,6 +71,8 @@ scripts/    deploy/{systemd,logrotate,nginx,docker,linux}
 docs/       tests/{unit,component,contract,golden,e2e,package_smoke,platform}
 ```
 
+> `templates/`、`static/{css,js,vendor}`、`datasets/{scenarios,generated}`、`deploy/*`、`tests/{contract,golden,e2e,package_smoke}` 当前是**占位空目录**（git 不跟踪空目录），对应内容分别在 M1–M4 交付。
+
 ## 状态
 
 M0（骨架与工具链）已完成并进入阶段审查。已落地：

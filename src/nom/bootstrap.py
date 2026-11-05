@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 import sys
 import time
 from collections.abc import Mapping
@@ -29,12 +30,13 @@ from nom.adapters.probes import (
     check_network_fs,
     check_port,
     check_writable,
+    find_free_port,
 )
 from nom.api.app import create_app
 from nom.application.config import Settings
 from nom.application.self_check import CheckItem, CheckReport, summarize
 from nom.db.backup import create_backup
-from nom.db.schema import current_revision, expected_head, upgrade_to_head
+from nom.db.schema import current_revision, expected_head, is_known_revision, upgrade_to_head
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
 
@@ -44,7 +46,9 @@ __all__ = [
     "collect_checks",
     "create_idgen",
     "create_platform",
+    "guard_filesystem",
     "load_settings",
+    "resolve_listen_port",
     "resource_dir",
     "run_backup",
     "serve",
@@ -52,6 +56,9 @@ __all__ = [
 ]
 
 EXIT_FAILED = 1
+
+# 桌面模式端口漂移的最大尝试次数（C-ARCH-20）
+PORT_DRIFT_ATTEMPTS = 20
 
 _LOGGER = logging.getLogger("nom.bootstrap")
 
@@ -99,14 +106,20 @@ def apply_migrations(settings: Settings) -> Path | None:
     db_path = settings.data.db_path
     head = _expected_head()
     backup_path: Path | None = None
-    if db_path.is_file() and current_revision(db_path) != head:
-        backup_path = create_backup(
-            db_path,
-            settings.data.backup_dir,
-            settings.data.backup_keep,
-            SystemClock().now_utc(),
-        )
-        _LOGGER.info("迁移前备份完成：%s", backup_path)
+    if db_path.is_file():
+        current = current_revision(db_path)
+        if not is_known_revision(current):
+            raise RuntimeError(
+                f"数据库版本 {current} 高于当前程序支持的版本（{head}），请升级程序或恢复备份后重试"
+            )
+        if current != head:
+            backup_path = create_backup(
+                db_path,
+                settings.data.backup_dir,
+                settings.data.backup_keep,
+                SystemClock().now_utc(),
+            )
+            _LOGGER.info("迁移前备份完成：%s", backup_path)
     upgrade_to_head(db_path)
     return backup_path
 
@@ -120,11 +133,49 @@ def run_backup(settings: Settings) -> int:
             settings.data.backup_keep,
             SystemClock().now_utc(),
         )
-    except FileNotFoundError as exc:
-        _LOGGER.error("%s", exc)
+    except (OSError, sqlite3.Error) as exc:
+        # ADR-0001：备份失败必须受控退出并说明原因，不静默降级。
+        _LOGGER.error("备份失败：%s", exc)
         return EXIT_FAILED
     _LOGGER.info("备份完成：%s", target)
     return 0
+
+
+def guard_filesystem(settings: Settings, platform: Platform) -> str | None:
+    """启动前校验数据目录所在文件系统（C-DATA-16）。
+
+    返回错误说明；``None`` 表示允许启动。网络文件系统上 WAL 会静默损坏，
+    因此默认拒绝启动，而不是仅记录一条告警。
+    """
+    if not settings.platform.forbid_network_fs:
+        return None
+    data_dir = settings.platform.data_dir or platform.data_dir()
+    probe = check_network_fs(platform, data_dir)
+    return None if probe.ok else probe.detail
+
+
+def resolve_listen_port(
+    host: str,
+    requested: int,
+    *,
+    strict: bool,
+    attempts: int = PORT_DRIFT_ATTEMPTS,
+) -> tuple[int | None, str | None]:
+    """确定实际监听端口（C-ARCH-20）。
+
+    严格模式（服务/容器）：端口被占用即拒绝启动。
+    桌面模式：向后寻找可用端口，返回实际端口与漂移说明。
+    返回 ``(实际端口或 None, 说明文本或 None)``。
+    """
+    probe = check_port(host, requested)
+    if probe.ok:
+        return requested, None
+    if strict:
+        return None, f"严格端口模式拒绝启动：{probe.detail}"
+    drifted = find_free_port(host, requested + 1, attempts)
+    if drifted is None:
+        return None, f"从 {requested} 起连续 {attempts} 个端口均被占用，无法启动"
+    return drifted, f"端口 {requested} 被占用，已漂移到 {drifted}"
 
 
 def collect_checks(
@@ -151,7 +202,11 @@ def collect_checks(
         check_writable(data_dir),
         check_disk_space(data_dir),
         check_network_fs(platform, data_dir),
-        check_db(settings.data.db_path, expected=_expected_head()),
+        check_db(
+            settings.data.db_path,
+            expected=_expected_head(),
+            is_known=is_known_revision,
+        ),
         check_locale(platform),
         check_glibc(platform),
         check_case_sensitivity(platform, data_dir),
@@ -188,19 +243,28 @@ def _models_item(strict: bool) -> CheckItem:
 
 
 def serve(settings: Settings) -> int:
-    """启动 HTTP 服务（C-ARCH-14/20、C-OBS-05）。"""
+    """启动 HTTP 服务（C-ARCH-14/16/20、C-OBS-05）。"""
     started = time.perf_counter()
     platform = create_platform()
     log_path = setup_logging(settings, to_file=True)
     data_dir = settings.platform.data_dir or platform.data_dir()
-    host = settings.app.listen_host
-    port = settings.app.listen_port
 
-    if settings.app.strict_port:
-        probe = check_port(host, port)
-        if not probe.ok:
-            _LOGGER.error("严格端口模式：%s", probe.detail)
-            return EXIT_FAILED
+    fs_error = guard_filesystem(settings, platform)
+    if fs_error is not None:
+        _LOGGER.error("拒绝启动：%s", fs_error)
+        return EXIT_FAILED
+
+    host = settings.app.listen_host
+    port, port_note = resolve_listen_port(
+        host,
+        settings.app.listen_port,
+        strict=settings.app.strict_port,
+    )
+    if port is None:
+        _LOGGER.error("%s", port_note)
+        return EXIT_FAILED
+    if port_note is not None:
+        _LOGGER.warning("%s", port_note)
 
     try:
         apply_migrations(settings)

@@ -11,7 +11,14 @@ from alembic.script import ScriptDirectory
 
 from nom.db.engine import connect, connect_readonly
 
-__all__ = ["ALEMBIC_DIR", "alembic_config", "current_revision", "expected_head", "upgrade_to_head"]
+__all__ = [
+    "ALEMBIC_DIR",
+    "alembic_config",
+    "current_revision",
+    "expected_head",
+    "is_known_revision",
+    "upgrade_to_head",
+]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 ALEMBIC_DIR = _REPO_ROOT / "alembic"
@@ -51,6 +58,22 @@ def current_revision(db_path: Path) -> str | None:
         if connection is not None:
             connection.close()
     return str(row[0]) if row else None
+
+
+def is_known_revision(revision: str | None) -> bool:
+    """判断版本号是否为当前迁移脚本已知版本（C-DATA-09）。
+
+    ``None`` 表示数据库尚未初始化，视为可接受。未知版本按"高于程序"处理：
+    启动流程必须拒绝运行并提示恢复备份，而不是尝试降级。
+    """
+    if revision is None:
+        return True
+    script = ScriptDirectory.from_config(alembic_config())
+    try:
+        script.get_revision(revision)
+    except Exception:  # 未知版本会抛 ResolutionError
+        return False
+    return True
 
 
 def upgrade_to_head(db_path: Path) -> None:

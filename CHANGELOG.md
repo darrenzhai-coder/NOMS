@@ -29,7 +29,19 @@
 - **并发模型**：单进程单写者队列 + 有界背压（队列满返回 429）（C-ARCH-19）。
 - **静态资源校验**：`scripts/check_static.py` 大小写精确匹配校验（C-FE-01）；Windows 上返回 2 表示"无法判定"。
 - **CI**：5 个 job —— lint/test（Windows、Linux）、无头 `LANG=C`、静态资源、依赖审计（C-TEST-06/11）。
-- **测试**：94 个用例通过（单元、Platform 替身分支、组件），11 个跳过（见已知限制）。
+- **测试**：121 个用例通过（单元、Platform 替身分支、组件），无跳过。
+
+### 修复（M0 评审）
+
+- 修复 Windows 上 `socket.socketpair()` 返回元组、不支持上下文管理导致的**测试收集期崩溃**；该缺陷此前被沙箱的跳过分支掩盖，会导致 CI 的 `windows-latest` 直接失败。
+- 实现**桌面模式端口漂移**与严格模式拒绝启动，并补两条测试（C-ARCH-20）。
+- 启动链路在数据目录位于**网络文件系统**时拒绝启动，不再只报告告警（C-DATA-16）。
+- 区分"数据库版本高于程序"与"存在待执行迁移"：前者拒绝启动并提示恢复备份（C-DATA-09）。
+- `--backup` 对目标不可写、锁冲突等错误**受控退出**，不再抛出未处理异常（ADR-0001）。
+- import-linter 增补 `os/platform/sys` 禁令、`nom.ports` 来源模块与 bootstrap 反向依赖契约（C-ARCH-01/02）。
+- 新增 `scripts/check_lines.py`（单文件 ≤400 有效行）并接入 CI（C-ARCH-08）。
+- 版本号统一为**包元数据单一来源**，移除 `config/default.yaml` 中的重复版本（原为 `1.2.0`，与包版本 `0.1.0` 漂移）。
+- 无头 CI job 纳入组件测试（C-TEST-11）。
 
 ### 已知限制
 
@@ -38,9 +50,13 @@
 3. **认证与会话未实现**：`/api/health` 当前按 Q-01 决议提供匿名裁剪 + 只读探针令牌；其余接口与登录在 M3 交付。首启口令按 Q-02 决议（一次性 `bootstrap-token` 文件）实现于 M3。
 4. **无前端页面**：`pages/`、`templates/`、`static/` 为占位，10 个页面在 M3 交付。
 5. **未打包**：PyInstaller onedir 与四形态产物在 M4 交付。
-6. **测试跳过项**：11 个 HTTP 组件测试在禁止回环套接字的沙箱中自动跳过，需在常规 CI runner 上执行。
+6. **组件测试依赖套接字能力探测**：`tests/component/test_api.py` 在模块级探测本机是否允许 `socket.socketpair()`；禁止套接字的环境会整体跳过该文件。跳过属环境限制，不是用例失败，但 CI 必须确保该文件被实际执行。
 7. **Windows 静态资源校验不可判定**：`check_static.py` 在大小写不敏感文件系统上返回退出码 2，必须在 Linux runner 执行（C-FE-01）。
 8. **`--check` 端口探测语义**：服务运行期端口必被自身占用，仅 `--check` 传入 `include_port=True`；容器 healthcheck 自锁问题（T-02）需在 M4 前按所选方案回归。
+9. **备份 manifest 未实现**：`--backup` 只产出备份文件本体；sha256/来源版本/保留策略等 manifest 与恢复流程一并延后至 M2（ADR-0001）。
+10. **占位依赖**：`jinja2`、`duckdb`、`pyarrow`、`scikit-learn`、`argon2-cffi` 已在运行时依赖与 hash 锁中，但 M0 代码尚未引用；按打包基线保留，避免 M2/M3 再改锁。
+11. **占位模型与配置**：`db/base.py` 的 `Base` 尚无表继承；`auth.bootstrap_admin` 尚无消费者（M1/M3 接入，ADR-0003）。
+12. **匿名健康检查暴露检查项名称**：匿名响应只裁掉 `detail` 与路径/容量字段，检查项名称（如 `fs_type`、`disk_space`）仍可见；是否进一步收敛需安全负责人确认（评审项 U4）。
 
 ### 决策记录
 

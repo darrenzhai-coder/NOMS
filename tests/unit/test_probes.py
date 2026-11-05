@@ -13,6 +13,7 @@ from nom.adapters.probes import (
     check_disk_space,
     check_port,
     check_writable,
+    find_free_port,
 )
 
 pytestmark = pytest.mark.unit
@@ -63,3 +64,32 @@ def test_port_probe_detects_busy_port() -> None:
         result = check_port("127.0.0.1", port)
     assert result.ok is False
     assert "不可绑定" in result.detail
+
+
+def test_db_newer_revision_is_rejected_not_reported_as_pending(tmp_path: Path) -> None:
+    db_path = tmp_path / "nom.db"
+    connection = sqlite3.connect(db_path)
+    connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+    connection.execute("INSERT INTO alembic_version VALUES ('9999_future')")
+    connection.commit()
+    connection.close()
+
+    result = check_db(
+        db_path,
+        expected="0001_baseline",
+        is_known=lambda revision: revision == "0001_baseline",
+    )
+    assert result.ok is False
+    assert "高于当前程序" in result.detail
+
+
+def test_find_free_port_skips_busy_port() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        busy = listener.getsockname()[1]
+        if busy > 65534:
+            pytest.skip("临时端口已到上限，无法验证漂移")
+        candidate = find_free_port("127.0.0.1", busy, attempts=20)
+    assert candidate is not None
+    assert candidate != busy

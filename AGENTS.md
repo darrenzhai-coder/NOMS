@@ -2,10 +2,10 @@
 
 ## 仓库现状（先看这条）
 
-- 这是一个**设计文档仓库**：根目录两份 Markdown 设计文档 + `docs/`（风险登记册、开发计划），**没有 git 仓库、没有源码、没有 `pyproject.toml`、没有 CI、没有构建/测试脚本**。
-- 开工前先读 `docs/dev-plan.md` 的 **Gate 0**（Q-01/02/05 未拍板时，health、认证、写队列三项不得开工）与 `docs/risk-register.md` 的致命/高风险项。
-- 不要假设 `pytest` / `ruff` / `mypy` / `scripts/*.py` / `deploy/` 已存在，也不要"修复"不存在的构建。新增实现时按本文「目标目录」从零搭建。
-- 唯一上下文来源是文档；不要凭产品名臆造功能、表结构或接口。文档未定义的模块（工单流程、备件、巡检、KKS、DCS/ERP 对接）必须先新增 `F-xxx` + ADR，不得直接开发。
+- 当前是**设计文档 + M0 代码**的混合仓库：根目录两份 Markdown 设计文档、`docs/`（风险登记册、开发计划、ADR）、`src/nom/`（M0 骨架）、`tests/`、`scripts/`、`.github/workflows/ci.yml`。已 `git init` 并按模块提交，未推远端。
+- M0 已完成：依赖锁、三层静态检查、`Platform` 15 方法双实现 + `FakePlatform`、`--check` 只读自检、`/api/health`、Alembic 基线、写队列骨架、CI matrix。M1 起在 `src/nom/domain/` 落领域模型。
+- 开工前先读 `docs/dev-plan.md` 的 **Gate 0**（Q-01/02/05 已拍板，决议见 `docs/adr/`）与 `docs/risk-register.md` 的致命/高风险项。
+- 不要假设 M1 及以后的能力（领域模型、规则引擎、检测/健康/RUL、页面、打包）已存在；新增实现按本文「目标目录」落地，未定义模块先补 `F-xxx` + ADR（C-GEN-01/02）。
 
 ## 文档权威性
 

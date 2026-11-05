@@ -34,6 +34,8 @@ jobs:
         run: mypy
       - name: 分层依赖契约（C-ARCH-01/02）
         run: lint-imports
+      - name: 单文件行数上限（C-ARCH-08）
+        run: python scripts/check_lines.py
       - name: 单元/组件/平台测试（C-TEST）
         run: pytest -q --cov=src/nom --cov-report=term-missing
 
@@ -58,7 +60,7 @@ jobs:
           unset DISPLAY || true
           mkdir -p "$RUNNER_TEMP/nom-data"
           python -m nom --check --no-browser --data-dir "$RUNNER_TEMP/nom-data"
-          pytest -q tests/unit tests/platform
+          pytest -q tests/unit tests/platform tests/component
 
   static-assets:
     name: 静态资源大小写精确校验

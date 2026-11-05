@@ -10,6 +10,7 @@ import os
 import shutil
 import socket
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,7 @@ __all__ = [
     "check_network_fs",
     "check_port",
     "check_writable",
+    "find_free_port",
 ]
 
 # glibc 构建基线（TBD-08 已确认：≥ 2.28）
@@ -78,10 +80,16 @@ def check_network_fs(platform: Platform, path: Path) -> ProbeResult:
     return ProbeResult("fs_type", True, "本地文件系统")
 
 
-def check_db(db_path: Path, expected: str | None = None) -> ProbeResult:
+def check_db(
+    db_path: Path,
+    expected: str | None = None,
+    is_known: Callable[[str], bool] | None = None,
+) -> ProbeResult:
     """只读检查数据库文件与 schema 版本；文件不存在视为待初始化。
 
     ``expected`` 为迁移脚本 head；给出时校验是否存在待执行迁移。
+    ``is_known`` 用于区分"落后于程序"与"高于程序"：后者必须拒绝启动
+    （C-DATA-09），不能误报成"存在待执行迁移"。
     """
     if not db_path.exists():
         return ProbeResult("db", True, "数据库未初始化，首次正常启动时创建")
@@ -104,6 +112,14 @@ def check_db(db_path: Path, expected: str | None = None) -> ProbeResult:
         return ProbeResult("db", False, f"数据库不可读：{exc}")
     version_text = str(user_version[0]) if user_version else "未知"
     revision_text = str(revision[0]) if revision else "无迁移记录"
+    if revision is not None and is_known is not None:
+        current = str(revision[0])
+        if not is_known(current):
+            return ProbeResult(
+                "db",
+                False,
+                f"数据库版本 {current} 高于当前程序支持的版本，请升级程序或恢复备份",
+            )
     if expected is not None:
         if revision is None:
             return ProbeResult("db", False, f"数据库缺少迁移记录，目标版本 {expected}")
@@ -121,6 +137,14 @@ def check_port(host: str, port: int) -> ProbeResult:
     except OSError as exc:
         return ProbeResult("port", False, f"{host}:{port} 不可绑定：{exc}")
     return ProbeResult("port", True, f"{host}:{port} 可绑定")
+
+
+def find_free_port(host: str, start: int, attempts: int = 20) -> int | None:
+    """从 ``start`` 起向后寻找可绑定端口；找不到返回 ``None``（C-ARCH-20 桌面漂移）。"""
+    for candidate in range(start, min(start + attempts, 65536)):
+        if check_port(host, candidate).ok:
+            return candidate
+    return None
 
 
 def check_locale(platform: Platform) -> ProbeResult:

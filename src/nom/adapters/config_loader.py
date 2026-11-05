@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from nom import __version__
 from nom.application.config import (
     AnalysisConfig,
     AppConfig,
@@ -302,7 +303,8 @@ def load_settings(
     settings = Settings(
         app=AppConfig(
             name=_require_str(app_section, "name", "NOM"),
-            version=_require_str(app_section, "version", "0.1.0"),
+            # 版本号以包元数据为准，忽略配置文件中的同名字段（避免漂移）。
+            version=__version__,
             listen_host=_require_str(app_section, "listen_host", "127.0.0.1"),
             listen_port=_require_int(app_section, "listen_port", 8080),
             strict_port=_require_bool(app_section, "strict_port", False),

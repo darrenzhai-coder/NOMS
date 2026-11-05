@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from nom import __version__
 from nom.application.config import Settings
 
 __all__ = ["EXIT_FAILED", "EXIT_OK", "EXIT_UNIMPLEMENTED", "build_parser", "main", "load_settings"]
@@ -32,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="nom",
         description="NOM 核电智能运维平台（只做辅助决策，不生成生产控制指令）",
     )
-    parser.add_argument("--version", action="version", version="nom 0.1.0")
+    parser.add_argument("--version", action="version", version=f"nom {__version__}")
     parser.add_argument("--host", dest="host", default=None, help="监听地址（默认 127.0.0.1）")
     parser.add_argument("--port", dest="port", type=int, default=None, help="监听端口")
     parser.add_argument("--data-dir", dest="data_dir", type=Path, default=None, help="数据目录")

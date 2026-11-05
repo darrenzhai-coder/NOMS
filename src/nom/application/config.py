@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from nom import __version__
+
 __all__ = [
     "AnalysisConfig",
     "AppConfig",
@@ -38,7 +40,8 @@ class AppConfig:
     """``app`` 段。"""
 
     name: str = "NOM"
-    version: str = "0.1.0"
+    # 版本号唯一来源是包元数据（pyproject.toml），配置不再单独维护一份。
+    version: str = __version__
     listen_host: str = "127.0.0.1"
     listen_port: int = 8080
     strict_port: bool = False

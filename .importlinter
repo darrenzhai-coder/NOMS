@@ -3,9 +3,9 @@ root_packages =
     nom
 include_external_packages = True
 
-# C-ARCH-01：分层单向依赖 api -> application -> domain
+# C-ARCH-01: layered one-way dependency api -> application -> domain
 [importlinter:contract:layered-architecture]
-name = 分层依赖单向（api -> application -> domain）
+name = Layered architecture (api -> application -> domain)
 type = layers
 layers =
     nom.api
@@ -13,20 +13,21 @@ layers =
     nom.domain
 
 
-# C-ARCH-02/05：adapters 只允许被 bootstrap 装配
+# C-ARCH-02/05: adapters may only be wired by bootstrap
 [importlinter:contract:adapters-only-via-bootstrap]
-name = adapters 只允许被 bootstrap 装配
+name = Adapters are only assembled by bootstrap
 type = forbidden
 source_modules =
     nom.domain
     nom.application
     nom.api
+    nom.ports
 forbidden_modules =
     nom.adapters
 
-# C-ARCH-01：domain 禁止依赖框架与基础设施
+# C-ARCH-01: domain must not depend on frameworks or infrastructure
 [importlinter:contract:domain-purity]
-name = domain 不依赖框架/基础设施
+name = Domain purity (no frameworks or platform modules)
 type = forbidden
 source_modules =
     nom.domain
@@ -40,3 +41,19 @@ forbidden_modules =
     alembic
     duckdb
     pyarrow
+    os
+    platform
+    sys
+
+# C-ARCH-02/13: bootstrap is the only composition root
+[importlinter:contract:bootstrap-only-entry]
+name = Bootstrap is only referenced by entry points and tests
+type = forbidden
+source_modules =
+    nom.domain
+    nom.application
+    nom.api
+    nom.adapters
+    nom.ports
+forbidden_modules =
+    nom.bootstrap
