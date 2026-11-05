@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test:
+    name: lint-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装锁定依赖（C-DEP-02/03）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install -e . --no-deps
+      - name: 格式化与静态检查（C-CODE-01）
+        run: |
+          ruff format --check src tests scripts
+          ruff check src tests scripts
+      - name: 类型检查（C-CODE-02）
+        run: mypy
+      - name: 分层依赖契约（C-ARCH-01/02）
+        run: lint-imports
+      - name: 单元/组件/平台测试（C-TEST）
+        run: pytest -q --cov=src/nom --cov-report=term-missing
+
+  headless:
+    name: 无头环境 LANG=C
+    runs-on: ubuntu-22.04
+    env:
+      LANG: C
+      LC_ALL: C
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install -e . --no-deps
+      - name: 无 DISPLAY / 非 UTF-8 locale 下运行
+        run: |
+          unset DISPLAY || true
+          mkdir -p "$RUNNER_TEMP/nom-data"
+          python -m nom --check --no-browser --data-dir "$RUNNER_TEMP/nom-data"
+          pytest -q tests/unit tests/platform
+
+  static-assets:
+    name: 静态资源大小写精确校验
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 在大小写敏感文件系统上执行（C-FE-01）
+        run: python scripts/check_static.py
+
+  dependency-audit:
+    name: 依赖漏洞审计（C-DEP-05）
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+      - run: pip-audit -r requirements.lock

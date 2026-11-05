@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# 运行时数据（不得入库）
+data/
+*.db
+*.db-wal
+*.db-shm
+logs/
+*.log
+
+# 打包产物（不入库，由 scripts/package.py 生成）
+release/
+artifacts/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.codeartsdoer/
+.import_linter_cache/
+.check.log
+.locksync.log
+*.tmp
+
+# 本地密钥与一次性口令（C-SEC-12 禁止入库）
+bootstrap-token
+*.secret
+.env
+.env.*

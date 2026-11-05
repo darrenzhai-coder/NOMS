@@ -1,0 +1,73 @@
+# NOM 默认配置（对应设计文档附录 A）
+# 任何规则、阈值、系数、权重都必须来自本文件，禁止写死在代码里（C-DOM-03/05/09）。
+
+app:
+  name: NOM
+  version: 1.2.0
+  listen_host: 127.0.0.1
+  listen_port: 8080
+  strict_port: false
+  open_browser: auto
+  trust_forwarded_headers: false
+
+platform:
+  data_dir: null
+  config_dir: null
+  log_dir: null
+  forbid_network_fs: true
+
+data:
+  db_path: "${DATA_DIR}/db/nom.db"
+  ts_dir: "${DATA_DIR}/ts"
+  retention_days: 90
+  backup_dir: "${DATA_DIR}/db/backups"
+  backup_keep: 7
+  quality_gate:
+    range_check: true
+    jump_rate_limit: 0.25
+    flatline_points: 10
+
+diagnosis:
+  confidence:
+    high: 0.75
+    low: 0.45
+  min_valid_sensors: 4
+  health_weights:
+    anomaly: 30
+    fault_prob: 25
+    life_consumed: 25
+    rul_low: 20
+
+rules:
+  dir: config/rules
+  default_cooldown: 30m
+  default_sustain_points: 3
+
+analysis:
+  target_efficiency: 0.92
+  annual_hours: 8760
+  electricity_price: 0.65
+  carbon_factor: 0.785
+
+logging:
+  level: INFO
+  json: true
+  file_rotate:
+    max_bytes: 52428800
+    backup_count: 14
+  target: file
+
+auth:
+  enabled: true
+  session_timeout_minutes: 60
+  cookie_name: nom_session
+  cookie_secure: auto
+  csrf_enabled: true
+  max_failed_attempts: 5
+  lockout_minutes: 15
+  bootstrap_admin: random
+
+concurrency:
+  write_queue_max: 1000
+  write_queue_timeout_ms: 2000
+  diagnosis_parallel: 2

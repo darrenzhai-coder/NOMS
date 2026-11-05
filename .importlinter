@@ -1,0 +1,42 @@
+[importlinter]
+root_packages =
+    nom
+include_external_packages = True
+
+# C-ARCH-01：分层单向依赖 api -> application -> domain
+[importlinter:contract:layered-architecture]
+name = 分层依赖单向（api -> application -> domain）
+type = layers
+layers =
+    nom.api
+    nom.application
+    nom.domain
+
+
+# C-ARCH-02/05：adapters 只允许被 bootstrap 装配
+[importlinter:contract:adapters-only-via-bootstrap]
+name = adapters 只允许被 bootstrap 装配
+type = forbidden
+source_modules =
+    nom.domain
+    nom.application
+    nom.api
+forbidden_modules =
+    nom.adapters
+
+# C-ARCH-01：domain 禁止依赖框架与基础设施
+[importlinter:contract:domain-purity]
+name = domain 不依赖框架/基础设施
+type = forbidden
+source_modules =
+    nom.domain
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    sklearn
+    jinja2
+    requests
+    uvicorn
+    alembic
+    duckdb
+    pyarrow
