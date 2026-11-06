@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=@VERSION@
+Name=NOM 核电智能运维平台
+Comment=核电设备智能运维与辅助决策系统
+Exec=@INSTALL_DIR@/nom --no-browser
+Terminal=false
+Type=Application
+Categories=Science;Engineering;
+Keywords=nuclear;maintenance;diagnostics;
+# Icon 未设置：仓库当前无 PNG/SVG 图标资源，待图标资源落地后补充（不阻塞安装）

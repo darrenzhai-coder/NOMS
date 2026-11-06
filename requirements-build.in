@@ -1,0 +1,3 @@
+# 构建期依赖（不进入运行时产物）
+# 由 scripts/package.py 调用；C-DEP-02/03：锁定版本与 hash
+pyinstaller==6.22.3
