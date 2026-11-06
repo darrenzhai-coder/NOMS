@@ -49,6 +49,7 @@ GLIBC_FLOOR = (2, 28)
 GLIBC_PATTERN = re.compile(r"(\d+)\.(\d+)")
 
 WINDOWS_TAG = "windows-x86_64"
+MAX_ARTIFACT_MB = 150
 
 # 需要随打包收集的静态资源与模板
 DATA_PATTERNS = [
@@ -94,6 +95,43 @@ def get_version() -> str:
         return _v("nom")
     except Exception:  # noqa: BLE001
         return "0.1.0"
+
+
+def get_commit_sha() -> str:
+    """获取真实 commit SHA（A-02：禁止 ``unknown`` 占位）。"""
+    for name in ("GITHUB_SHA", "NOM_COMMIT_SHA"):
+        value = os.environ.get(name)
+        if value:
+            return value
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise RuntimeError("无法执行 git，且未设置 GITHUB_SHA/NOM_COMMIT_SHA") from exc
+    if result.returncode != 0 or not result.stdout.strip():
+        raise RuntimeError(
+            "无法确定 commit_sha：请在 git 仓库内构建或设置 GITHUB_SHA/NOM_COMMIT_SHA"
+        )
+    return result.stdout.strip()
+
+
+def get_builder_info(platform_tag: str) -> tuple[str, str]:
+    """获取构建镜像信息（C-DEP-09）。
+
+    Windows 原生构建明确标记为 ``native``；Linux 构建必须提供真实镜像与 digest，
+    否则拒绝生成 BUILD-INFO，避免把 ``unknown`` 写进交付物。
+    """
+    image = os.environ.get("BUILDER_IMAGE", "")
+    digest = os.environ.get("BUILDER_DIGEST", "")
+    if platform_tag == WINDOWS_TAG:
+        return image or "native-windows", digest or "native"
+    if not image or not digest:
+        raise RuntimeError("Linux 构建必须设置 BUILDER_IMAGE 与 BUILDER_DIGEST（C-DEP-09）")
+    return image, digest
 
 
 def normalize_machine(machine: str) -> str:
@@ -172,19 +210,25 @@ def collect_data_files() -> list[tuple[str, str]]:
     return files
 
 
-def generate_build_info(platform_tag: str) -> str:
-    """生成 BUILD-INFO.txt 内容（C-PKG-10）。"""
+def generate_build_info(platform_tag: str, glibc_build: str = "N/A") -> str:
+    """生成 BUILD-INFO.txt 内容（C-PKG-10 / A-02）。
+
+    ``commit_sha``、``builder_image``、``builder_digest`` 必须来自真实构建环境，
+    不接受 ``unknown`` 占位值。
+    """
     now = datetime.now(UTC)
     glibc_minimum = "N/A" if platform_tag == WINDOWS_TAG else _format_version(GLIBC_FLOOR)
+    builder_image, builder_digest = get_builder_info(platform_tag)
     info = {
         "version": get_version(),
         "platform": platform_tag,
         "build_time": now.isoformat(),
         "python_version": platform.python_version(),
         "glibc_minimum": glibc_minimum,
-        "commit_sha": os.environ.get("GITHUB_SHA", "unknown"),
-        "builder_image": os.environ.get("BUILDER_IMAGE", "unknown"),
-        "builder_digest": os.environ.get("BUILDER_DIGEST", "unknown"),
+        "glibc_build": glibc_build,
+        "commit_sha": get_commit_sha(),
+        "builder_image": builder_image,
+        "builder_digest": builder_digest,
     }
     lines = ["# NOM BUILD INFO (C-PKG-10)", ""]
     for key, value in info.items():
@@ -325,12 +369,32 @@ def build_onedir(platform_tag: str) -> int:
         print(f"  PyInstaller 未产出预期目录: {output_dir}")
         return 1
 
-    build_info = generate_build_info(platform_tag)
+    glibc_build = "N/A"
+    if platform_tag != WINDOWS_TAG:
+        actual_glibc = read_glibc_version()
+        if actual_glibc is None:
+            print("  无法读取 glibc 版本，无法生成 BUILD-INFO", file=sys.stderr)
+            return 1
+        glibc_build = _format_version(actual_glibc)
+
+    try:
+        build_info = generate_build_info(platform_tag, glibc_build)
+    except RuntimeError as exc:
+        print(f"  BUILD-INFO 生成失败：{exc}", file=sys.stderr)
+        return 1
     (output_dir / "BUILD-INFO.txt").write_text(build_info, encoding="utf-8")
 
     exe_path = output_dir / exe_name
     sha256 = compute_sha256(exe_path) if exe_path.exists() else "N/A"
     (output_dir / "BUILD-INFO.sha256").write_text(f"{sha256}  {exe_name}\n", encoding="utf-8")
+
+    size_mb = tree_size(output_dir) / 1024 / 1024
+    if size_mb > MAX_ARTIFACT_MB:
+        print(
+            f"  产物体积 {size_mb:.1f}MB 超过 C-PKG-04 上限 {MAX_ARTIFACT_MB}MB",
+            file=sys.stderr,
+        )
+        return 1
 
     tar_path = DIST_DIR / f"nom-{version}-{platform_tag}.tar.gz"
     with tarfile.open(tar_path, "w:gz") as tar:
@@ -338,7 +402,7 @@ def build_onedir(platform_tag: str) -> int:
 
     print(f"  Output: {output_dir}")
     print(f"  Archive: {tar_path}")
-    print(f"  Size: {tree_size(output_dir) / 1024 / 1024:.1f} MB")
+    print(f"  Size: {size_mb:.1f} MB")
     print(f"  SHA256: {sha256}")
 
     return 0

@@ -67,14 +67,46 @@ def test_build_linux_refuses_on_non_linux(monkeypatch: pytest.MonkeyPatch) -> No
     assert package.build_linux() == 2
 
 
-def test_build_info_windows_marks_glibc_na() -> None:
+def test_build_info_windows_has_no_placeholders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_SHA", "abc123")
     info = package.generate_build_info("windows-x86_64")
     assert "glibc_minimum=N/A" in info
+    assert "glibc_build=N/A" in info
+    assert "commit_sha=abc123" in info
+    assert "builder_image=native-windows" in info
+    assert "unknown" not in info
 
 
-def test_build_info_linux_records_floor() -> None:
-    info = package.generate_build_info("x86_64-linux-gnu")
+def test_build_info_linux_records_actual_glibc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_SHA", "abc123")
+    monkeypatch.setenv("BUILDER_IMAGE", "rockylinux:8")
+    monkeypatch.setenv("BUILDER_DIGEST", "sha256:deadbeef")
+    info = package.generate_build_info("x86_64-linux-gnu", "2.28")
     assert "glibc_minimum=2.28" in info
+    assert "glibc_build=2.28" in info
+    assert "builder_image=rockylinux:8" in info
+    assert "builder_digest=sha256:deadbeef" in info
+
+
+def test_build_info_linux_requires_builder_digest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    monkeypatch.setenv("NOM_COMMIT_SHA", "abc123")
+    monkeypatch.delenv("BUILDER_IMAGE", raising=False)
+    monkeypatch.delenv("BUILDER_DIGEST", raising=False)
+    with pytest.raises(RuntimeError, match="BUILDER"):
+        package.generate_build_info("x86_64-linux-gnu", "2.28")
+
+
+def test_commit_sha_falls_back_to_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    monkeypatch.delenv("NOM_COMMIT_SHA", raising=False)
+    assert len(package.get_commit_sha()) >= 7
 
 
 def test_spec_uses_absolute_entry() -> None:

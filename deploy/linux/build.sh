@@ -25,6 +25,16 @@ echo "=== Building NOM for Linux (${PLATFORM}) ==="
 GLIBC_VER="$(ldd --version | head -1 | awk '{print $NF}')"
 echo "  glibc version: ${GLIBC_VER}"
 
+# 构建镜像信息（C-DEP-09 / A-02）：必须提供真实 digest，否则 BUILD-INFO 无法生成
+BUILDER_IMAGE="${BUILDER_IMAGE:-rockylinux:8}"
+BUILDER_DIGEST="${BUILDER_DIGEST:-}"
+export BUILDER_IMAGE BUILDER_DIGEST
+if [[ -z "${BUILDER_DIGEST}" ]]; then
+  echo "错误：必须设置 BUILDER_DIGEST（C-DEP-09）" >&2
+  echo "  示例：BUILDER_DIGEST=\$(docker inspect --format='{{index .RepoDigests 0}}' rockylinux:8) bash deploy/linux/build.sh" >&2
+  exit 1
+fi
+
 # 干净虚拟环境，保证一条命令可复现
 VENV_DIR="${REPO_ROOT}/.venv-linux"
 rm -rf "${VENV_DIR}"
