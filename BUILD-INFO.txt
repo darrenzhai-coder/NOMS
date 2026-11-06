@@ -1,0 +1,8 @@
+version=0.1.0
+platform=windows-x86_64
+build_time=2026-11-06T00:00:00+00:00
+python_version=3.11.0
+glibc_minimum=N/A
+commit_sha=unknown
+builder_image=unknown
+builder_digest=unknown
