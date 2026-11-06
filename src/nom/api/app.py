@@ -15,6 +15,7 @@ from fastapi.responses import PlainTextResponse
 from nom.api.errors_handlers import register_exception_handlers
 from nom.api.middleware import RequestContextMiddleware
 from nom.api.routes.health import create_health_router
+from nom.api.routes.pages import create_pages_router
 from nom.application.config import Settings
 from nom.application.metrics import MetricsRegistry
 from nom.application.self_check import CheckReport
@@ -67,6 +68,16 @@ def create_app(
             probe_token=settings.app.probe_token,
         )
     )
+
+    # 页面路由（Jinja2 服务端渲染）
+    templates_dir = Path(__file__).resolve().parents[2] / "templates"
+    static_dir = Path(__file__).resolve().parents[2] / "static"
+    pages_router, _templates = create_pages_router(
+        templates_dir=templates_dir,
+        static_dir=static_dir,
+        settings=settings,
+    )
+    app.include_router(pages_router)
 
     @app.get(
         "/metrics",
