@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}诊断详情 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="diagnosis-detail">
+    <div class="page-header">
+        <a href="/equipment" class="back-link">← 返回设备台账</a>
+        <h1 class="page-title">诊断详情</h1>
+    </div>
+    
+    <!-- 四态容器 -->
+    <div id="diagnosis-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">未找到诊断记录</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 结论卡片（C-FE-05） -->
+    <section class="section">
+        <h2 class="section-title">诊断结论</h2>
+        <div id="conclusion-card" class="conclusion-card"></div>
+    </section>
+    
+    <!-- 判据贡献度图表 -->
+    <section class="section">
+        <h2 class="section-title">判据贡献度</h2>
+        <div class="chart-container">
+            <canvas id="evidence-chart"></canvas>
+        </div>
+    </section>
+    
+    <!-- 三态标识 -->
+    <section class="section">
+        <h2 class="section-title">诊断状态</h2>
+        <div id="status-indicator" class="status-indicator"></div>
+    </section>
+    
+    <!-- 诊断信息 -->
+    <section class="section">
+        <h2 class="section-title">诊断信息</h2>
+        <div id="diagnosis-info" class="info-grid"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    const pathParts = window.location.pathname.split('/');
+    const diagnosisId = pathParts[pathParts.length - 1];
+    
+    const stateContainer = document.getElementById('diagnosis-state');
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        
+        const response = await fetch(`/api/diagnosis/${diagnosisId}`);
+        
+        if (!response.ok) {
+            if (response.status === 404) {
+                stateContainer.dataset.state = 'empty';
+            } else {
+                stateContainer.dataset.state = 'error';
+            }
+            return;
+        }
+        
+        const result = await response.json();
+        renderDiagnosisDetail(result.data);
+        stateContainer.dataset.state = 'loaded';
+        
+    } catch (err) {
+        console.error('Load diagnosis error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+});
+
+function renderDiagnosisDetail(data) {
+    // 结论卡片（C-FE-05）
+    const conclusionCard = document.getElementById('conclusion-card');
+    const conclusion = {
+        status: data.status,
+        confidence: data.confidence,
+        evidence: data.evidence || [],
+        suggestions: data.suggestions || [],
+        similarCases: data.similar_cases || [],
+        actions: data.actions || []
+    };
+    createConclusionCard(conclusionCard, conclusion);
+    
+    // 判据贡献度图表
+    const evidenceData = (data.evidence || []).map(e => ({
+        label: e.source || e.metric,
+        value: e.contribution || 0
+    }));
+    createChart('evidence-chart', 'bar', evidenceData, {
+        title: '判据贡献度',
+        xLabel: '判据',
+        yLabel: '贡献度'
+    });
+    
+    // 三态标识
+    const statusIndicator = document.getElementById('status-indicator');
+    const statusConfig = {
+        confirmed: { label: '明确判定', color: 'green' },
+        uncertain: { label: '不确定', color: 'yellow' },
+        insufficient: { label: '数据不足', color: 'gray' }
+    };
+    const status = statusConfig[data.status] || statusConfig.insufficient;
+    statusIndicator.innerHTML = `
+        <span class="status-badge status-${data.status}">${status.label}</span>
+    `;
+    
+    // 诊断信息
+    const infoContainer = document.getElementById('diagnosis-info');
+    infoContainer.innerHTML = `
+        <div class="info-item">
+            <span class="info-label">设备</span>
+            <span class="info-value">${data.equipment_name || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">故障模式</span>
+            <span class="info-value">${data.fault_mode_code || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">异常分数</span>
+            <span class="info-value">${data.anomaly_score || 0}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">健康评分</span>
+            <span class="info-value">${data.health_score || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">诊断时间</span>
+            <span class="info-value">${formatDateTime(data.observed_at)}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">数据来源</span>
+            <span class="info-value">${data.data_source || '-'}</span>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}设备台账 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="equipment-page">
+    <div class="page-header">
+        <h1 class="page-title">设备台账</h1>
+        <div class="page-actions">
+            <button class="btn btn-primary" id="add-equipment-btn">新增设备</button>
+        </div>
+    </div>
+    
+    <!-- 搜索栏 -->
+    <div class="search-bar">
+        <input type="text" id="search-input" placeholder="搜索设备名称/编码...">
+        <select id="status-filter">
+            <option value="">全部状态</option>
+            <option value="online">在线</option>
+            <option value="maintenance">维护中</option>
+            <option value="retired">已退役</option>
+        </select>
+        <select id="category-filter">
+            <option value="">全部分类</option>
+            <option value="pump">泵</option>
+            <option value="valve">阀门</option>
+            <option value="motor">电机</option>
+        </select>
+        <button class="btn" id="search-btn">搜索</button>
+    </div>
+    
+    <!-- 四态容器 -->
+    <div id="equipment-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无设备数据</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 设备列表 -->
+    <div class="table-container">
+        <table id="equipment-table">
+            <thead>
+                <tr>
+                    <th>设备编码</th>
+                    <th>设备名称</th>
+                    <th>分类</th>
+                    <th>状态</th>
+                    <th>健康分</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="equipment-list"></tbody>
+        </table>
+    </div>
+    
+    <!-- 分页 -->
+    <div id="pagination" class="pagination"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 1;
+const pageSize = 20;
+
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadEquipment();
+    
+    // 绑定搜索事件
+    document.getElementById('search-btn').addEventListener('click', () => {
+        currentPage = 1;
+        loadEquipment();
+    });
+});
+
+async function loadEquipment() {
+    const stateContainer = document.getElementById('equipment-state');
+    const searchParams = new URLSearchParams({
+        page: currentPage,
+        pageSize: pageSize,
+        search: document.getElementById('search-input').value,
+        status: document.getElementById('status-filter').value,
+        category: document.getElementById('category-filter').value
+    });
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        const response = await fetch(`/api/equipment?${searchParams}`);
+        
+        if (!response.ok) throw new Error('加载失败');
+        
+        const result = await response.json();
+        renderEquipmentList(result.data.items);
+        renderPagination(result.data.total, currentPage);
+        stateContainer.dataset.state = 'loaded';
+    } catch (err) {
+        console.error('Load equipment error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+}
+
+function renderEquipmentList(items) {
+    const tbody = document.getElementById('equipment-list');
+    if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">暂无设备数据</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = items.map(eq => `
+        <tr>
+            <td>${eq.code}</td>
+            <td>${eq.name}</td>
+            <td>${eq.category}</td>
+            <td><span class="status-badge status-${eq.status}">${eq.status}</span></td>
+            <td>${eq.health_score || '-'}</td>
+            <td>
+                <a href="/equipment/${eq.id}" class="btn btn-small">查看</a>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function renderPagination(total, page) {
+    const container = document.getElementById('pagination');
+    createPagination(container, total, page, pageSize, (newPage) => {
+        currentPage = newPage;
+        loadEquipment();
+    });
+}
+</script>
+{% endblock %}

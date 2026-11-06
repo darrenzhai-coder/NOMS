@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}自检 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="self-check-page">
+    <h1 class="page-title">自检与平台信息</h1>
+    
+    <!-- 四态容器 -->
+    <div id="check-state" class="state-container" data-state="loading">
+        <div class="state-loading">检测中...</div>
+        <div class="state-empty">暂无数据</div>
+        <div class="state-error">检测失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 自检结果 -->
+    <section class="section">
+        <h2 class="section-title">自检结果</h2>
+        <div id="check-results" class="check-results"></div>
+    </section>
+    
+    <!-- 平台信息 -->
+    <section class="section">
+        <h2 class="section-title">平台信息</h2>
+        <div id="platform-info" class="info-grid"></div>
+    </section>
+    
+    <!-- 数据目录 -->
+    <section class="section">
+        <h2 class="section-title">数据目录</h2>
+        <div id="data-catalog" class="catalog-grid"></div>
+    </section>
+    
+    <div class="actions">
+        <button class="btn btn-primary" id="run-check-btn">重新自检</button>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    await runSelfCheck();
+    
+    document.getElementById('run-check-btn').addEventListener('click', runSelfCheck);
+});
+
+async function runSelfCheck() {
+    const stateContainer = document.getElementById('check-state');
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        
+        const response = await fetch('/api/self-check');
+        
+        if (!response.ok) throw new Error('自检失败');
+        
+        const result = await response.json();
+        renderCheckResults(result.data);
+        stateContainer.dataset.state = 'loaded';
+    } catch (err) {
+        console.error('Self-check error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+}
+
+function renderCheckResults(data) {
+    // 自检结果
+    const resultsContainer = document.getElementById('check-results');
+    resultsContainer.innerHTML = (data.checks || []).map(check => `
+        <div class="check-item">
+            <span class="check-name">${check.name}</span>
+            <span class="check-status status-${check.status}">${check.status}</span>
+            <span class="check-message">${check.message || ''}</span>
+        </div>
+    `).join('');
+    
+    // 平台信息
+    document.getElementById('platform-info').innerHTML = `
+        <div class="info-item">
+            <span class="info-label">平台版本</span>
+            <span class="info-value">${data.platform?.version || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">数据库版本</span>
+            <span class="info-value">${data.platform?.db_version || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">运行环境</span>
+            <span class="info-value">${data.platform?.environment || '-'}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">启动时间</span>
+            <span class="info-value">${formatDateTime(data.platform?.started_at)}</span>
+        </div>
+    `;
+    
+    // 数据目录
+    document.getElementById('data-catalog').innerHTML = `
+        <div class="catalog-item">
+            <span class="catalog-label">设备数</span>
+            <span class="catalog-value">${data.catalog?.equipment_count || 0}</span>
+        </div>
+        <div class="catalog-item">
+            <span class="catalog-label">诊断数</span>
+            <span class="catalog-value">${data.catalog?.diagnosis_count || 0}</span>
+        </div>
+        <div class="catalog-item">
+            <span class="catalog-label">预警数</span>
+            <span class="catalog-value">${data.catalog?.warning_count || 0}</span>
+        </div>
+        <div class="catalog-item">
+            <span class="catalog-label">数据点</span>
+            <span class="catalog-value">${formatNumber(data.catalog?.data_points || 0)}</span>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

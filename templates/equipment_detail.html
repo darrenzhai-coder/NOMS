@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}设备360 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="equipment-detail">
+    <div class="page-header">
+        <a href="/equipment" class="back-link">← 返回设备台账</a>
+        <h1 class="page-title" id="equipment-name">加载中...</h1>
+    </div>
+    
+    <!-- 四态容器 -->
+    <div id="detail-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">未找到设备</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 基本信息 -->
+    <section class="section">
+        <h2 class="section-title">基本信息</h2>
+        <div id="basic-info" class="info-grid"></div>
+    </section>
+    
+    <!-- 健康评分 -->
+    <section class="section">
+        <h2 class="section-title">健康评分</h2>
+        <div id="health-card" class="conclusion-card"></div>
+    </section>
+    
+    <!-- 时序曲线 -->
+    <section class="section">
+        <h2 class="section-title">时序曲线</h2>
+        <div class="chart-container">
+            <canvas id="time-series-chart"></canvas>
+        </div>
+    </section>
+    
+    <!-- 诊断历史 -->
+    <section class="section">
+        <h2 class="section-title">诊断历史</h2>
+        <div id="diagnosis-history"></div>
+    </section>
+    
+    <!-- 预警历史 -->
+    <section class="section">
+        <h2 class="section-title">预警历史</h2>
+        <div id="warning-history"></div>
+    </section>
+    
+    <!-- 数据质量 -->
+    <section class="section">
+        <h2 class="section-title">数据质量</h2>
+        <div id="data-quality"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    const pathParts = window.location.pathname.split('/');
+    const equipmentId = pathParts[pathParts.length - 1];
+    
+    const stateContainer = document.getElementById('detail-state');
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        
+        const response = await fetch(`/api/equipment/${equipmentId}`);
+        
+        if (!response.ok) {
+            if (response.status === 404) {
+                stateContainer.dataset.state = 'empty';
+            } else {
+                stateContainer.dataset.state = 'error';
+            }
+            return;
+        }
+        
+        const result = await response.json();
+        renderEquipmentDetail(result.data);
+        stateContainer.dataset.state = 'loaded';
+        
+    } catch (err) {
+        console.error('Load equipment detail error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+});
+
+function renderEquipmentDetail(data) {
+    // 基本信息
+    document.getElementById('equipment-name').textContent = data.name;
+    
+    const infoContainer = document.getElementById('basic-info');
+    infoContainer.innerHTML = `
+        <div class="info-item">
+            <span class="info-label">设备编码</span>
+            <span class="info-value">${data.code}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">分类</span>
+            <span class="info-value">${data.category}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">状态</span>
+            <span class="info-value">${data.status}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">额定功率</span>
+            <span class="info-value">${data.rated_power || '-'} kW</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">设计寿命</span>
+            <span class="info-value">${data.design_life_hours || '-'} 小时</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">投运时间</span>
+            <span class="info-value">${formatDateTime(data.commissioned_at)}</span>
+        </div>
+    `;
+    
+    // 健康评分卡片
+    const healthCard = document.getElementById('health-card');
+    const conclusion = {
+        status: data.health_score >= 80 ? 'confirmed' : data.health_score >= 60 ? 'uncertain' : 'insufficient',
+        confidence: data.health_score / 100,
+        evidence: [{ source: '健康评估', value: `健康分 ${data.health_score}`, contribution: 1 }],
+        suggestions: data.health_score < 60 ? ['建议进行设备检修'] : ['运行正常'],
+        similarCases: [],
+        actions: [{ label: '查看详情', url: `/diagnosis/${data.id}` }]
+    };
+    createConclusionCard(healthCard, conclusion);
+    
+    // 时序曲线
+    createChart('time-series-chart', 'line', data.timeSeries || [], {
+        title: '健康趋势',
+        xLabel: '时间',
+        yLabel: '健康分'
+    });
+}
+</script>
+{% endblock %}

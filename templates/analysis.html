@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}分析与节能 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="analysis-page">
+    <h1 class="page-title">分析与节能</h1>
+    
+    <!-- 四态容器 -->
+    <div id="analysis-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无数据</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 设备利用率 -->
+    <section class="section">
+        <h2 class="section-title">设备利用率</h2>
+        <div class="chart-container">
+            <canvas id="utilization-chart"></canvas>
+        </div>
+        <div id="utilization-stats" class="stats-grid"></div>
+    </section>
+    
+    <!-- 节能测算 -->
+    <section class="section">
+        <h2 class="section-title">节能测算</h2>
+        <div id="energy-savings" class="savings-grid"></div>
+    </section>
+    
+    <!-- 碳减排测算 -->
+    <section class="section">
+        <h2 class="section-title">碳减排测算</h2>
+        <div id="carbon-reduction" class="savings-grid"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    const stateContainer = document.getElementById('analysis-state');
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        
+        const response = await fetch('/api/analysis');
+        
+        if (!response.ok) throw new Error('加载失败');
+        
+        const result = await response.json();
+        renderAnalysis(result.data);
+        stateContainer.dataset.state = 'loaded';
+        
+    } catch (err) {
+        console.error('Load analysis error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+});
+
+function renderAnalysis(data) {
+    // 设备利用率
+    createChart('utilization-chart', 'bar', data.utilization || [], {
+        title: '设备利用率',
+        xLabel: '设备',
+        yLabel: '利用率',
+        max: 100
+    });
+    
+    // 利用率统计
+    document.getElementById('utilization-stats').innerHTML = `
+        <div class="stat-card">
+            <span class="stat-value">${data.avg_utilization || 0}%</span>
+            <span class="stat-label">平均利用率</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">${data.total_equipment || 0}</span>
+            <span class="stat-label">设备总数</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">${data.running_equipment || 0}</span>
+            <span class="stat-label">运行设备</span>
+        </div>
+    `;
+    
+    // 节能测算
+    document.getElementById('energy-savings').innerHTML = `
+        <div class="savings-card">
+            <h3>预计年节能量</h3>
+            <p class="savings-value">${formatNumber(data.energy?.kwh, 0)} kWh</p>
+        </div>
+        <div class="savings-card">
+            <h3>预计年节省电费</h3>
+            <p class="savings-value">${formatNumber(data.energy?.cost, 0)} 元</p>
+        </div>
+    `;
+    
+    // 碳减排测算
+    document.getElementById('carbon-reduction').innerHTML = `
+        <div class="savings-card">
+            <h3>预计年碳减排</h3>
+            <p class="savings-value">${formatNumber(data.carbon?.co2, 0)} kg CO₂</p>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

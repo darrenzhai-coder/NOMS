@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}首页态势 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h1 class="page-title">首页态势</h1>
+    
+    <!-- 四态容器 -->
+    <div id="dashboard-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无数据</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- Top-N 关注设备 -->
+    <section class="section">
+        <h2 class="section-title">关注设备</h2>
+        <div id="top-equipment" class="card-grid"></div>
+    </section>
+    
+    <!-- 健康分布与趋势 -->
+    <section class="section">
+        <div class="row">
+            <div class="col-6">
+                <h2 class="section-title">健康分布</h2>
+                <div class="chart-container">
+                    <canvas id="health-chart"></canvas>
+                </div>
+            </div>
+            <div class="col-6">
+                <h2 class="section-title">健康趋势</h2>
+                <div class="chart-container">
+                    <canvas id="trend-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 预警等级统计 -->
+    <section class="section">
+        <h2 class="section-title">预警等级统计</h2>
+        <div id="warning-stats" class="stats-grid"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 页面加载完成后初始化图表
+document.addEventListener('DOMContentLoaded', async function() {
+    const stateContainer = document.getElementById('dashboard-state');
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        
+        // 加载数据
+        const [equipmentRes, healthRes, trendRes, warningRes] = await Promise.all([
+            fetch('/api/equipment/top'),
+            fetch('/api/health/distribution'),
+            fetch('/api/health/trend'),
+            fetch('/api/warning/stats')
+        ]);
+        
+        if (!equipmentRes.ok) throw new Error('加载失败');
+        
+        const equipment = await equipmentRes.json();
+        const health = await healthRes.json();
+        const trend = await trendRes.json();
+        const warning = await warningRes.json();
+        
+        // 渲染关注设备
+        renderTopEquipment(equipment.data);
+        
+        // 创建健康分布饼图
+        createChart('health-chart', 'pie', health.data, {
+            title: '设备健康分布'
+        });
+        
+        // 创建趋势折线图
+        createChart('trend-chart', 'line', trend.data, {
+            title: '健康趋势'
+        });
+        
+        // 渲染预警统计
+        renderWarningStats(warning.data);
+        
+        stateContainer.dataset.state = 'loaded';
+        
+    } catch (err) {
+        console.error('Dashboard loading error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+});
+
+function renderTopEquipment(data) {
+    const container = document.getElementById('top-equipment');
+    if (!data || data.length === 0) {
+        container.innerHTML = '<p class="empty-text">暂无关注设备</p>';
+        return;
+    }
+    
+    container.innerHTML = data.map(eq => `
+        <div class="card equipment-card">
+            <h3>${eq.name}</h3>
+            <p>健康分: ${eq.health_score}</p>
+            <p>状态: ${eq.status}</p>
+        </div>
+    `).join('');
+}
+
+function renderWarningStats(data) {
+    const container = document.getElementById('warning-stats');
+    if (!data) return;
+    
+    container.innerHTML = Object.entries(data).map(([level, count]) => `
+        <div class="stat-card stat-${level.toLowerCase()}">
+            <span class="stat-count">${count}</span>
+            <span class="stat-label">${level}</span>
+        </div>
+    `).join('');
+}
+</script>
+{% endblock %}

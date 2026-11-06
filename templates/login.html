@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}登录 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <h1 class="login-title">核电智能运维平台</h1>
+        <form id="login-form" class="login-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            
+            <div class="form-group">
+                <label for="username">用户名</label>
+                <input type="text" id="username" name="username" required placeholder="请输入用户名">
+            </div>
+            
+            <div class="form-group">
+                <label for="password">密码</label>
+                <input type="password" id="password" name="password" required placeholder="请输入密码">
+            </div>
+            
+            {% if must_change_password %}
+            <div class="form-group">
+                <label for="new_password">新密码</label>
+                <input type="password" id="new_password" name="new_password" required placeholder="请输入新密码">
+            </div>
+            <div class="alert alert-warning">
+                首次登录请修改密码
+            </div>
+            {% endif %}
+            
+            <div id="login-error" class="alert alert-error" style="display: none;"></div>
+            
+            <button type="submit" id="login-btn" class="btn btn-primary btn-block">登录</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('login-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    const errorDiv = document.getElementById('login-error');
+    
+    // 禁用按钮，显示加载状态
+    btn.disabled = true;
+    btn.textContent = '登录中...';
+    errorDiv.style.display = 'none';
+    
+    try {
+        const formData = new FormData(this);
+        const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-Token': formData.get('csrf_token'),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                username: formData.get('username'),
+                password: formData.get('password'),
+                new_password: formData.get('new_password') || undefined
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.code === 200) {
+            showToast('登录成功', 'success');
+            window.location.href = '/dashboard';
+        } else {
+            errorDiv.textContent = result.message || '登录失败';
+            errorDiv.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = '登录';
+        }
+    } catch (err) {
+        errorDiv.textContent = '网络错误，请稍后重试';
+        errorDiv.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = '登录';
+    }
+});
+</script>
+{% endblock %}

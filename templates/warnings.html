@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}预警待办 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="warnings-page">
+    <div class="page-header">
+        <h1 class="page-title">预警待办</h1>
+        <div class="page-actions">
+            <button class="btn" id="export-btn">导出预警</button>
+        </div>
+    </div>
+    
+    <!-- 过滤栏 -->
+    <div class="filter-bar">
+        <select id="level-filter">
+            <option value="">全部等级</option>
+            <option value="critical">严重</option>
+            <option value="major">重要</option>
+            <option value="minor">一般</option>
+            <option value="info">提示</option>
+        </select>
+        <select id="status-filter">
+            <option value="">全部状态</option>
+            <option value="active">待处理</option>
+            <option value="acknowledged">已确认</option>
+            <option value="resolved">已解决</option>
+        </select>
+        <select id="equipment-filter">
+            <option value="">全部设备</option>
+        </select>
+        <button class="btn" id="filter-btn">筛选</button>
+    </div>
+    
+    <!-- 四态容器 -->
+    <div id="warnings-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无预警</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 预警列表 -->
+    <div class="table-container">
+        <table id="warnings-table">
+            <thead>
+                <tr>
+                    <th>等级</th>
+                    <th>设备</th>
+                    <th>故障模式</th>
+                    <th>状态</th>
+                    <th>首次触发</th>
+                    <th>最近触发</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="warnings-list"></tbody>
+        </table>
+    </div>
+    
+    <!-- 处理对话框 -->
+    <div id="handle-dialog" class="dialog" style="display: none;">
+        <div class="dialog-content">
+            <h3>处理预警</h3>
+            <div class="form-group">
+                <label for="handle-note">处理备注</label>
+                <textarea id="handle-note" rows="3" placeholder="请输入处理备注"></textarea>
+            </div>
+            <div class="dialog-actions">
+                <button class="btn" id="acknowledge-btn">确认</button>
+                <button class="btn btn-primary" id="resolve-btn">解决</button>
+                <button class="btn" id="cancel-btn">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentWarningId = null;
+
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadWarnings();
+    
+    // 绑定筛选事件
+    document.getElementById('filter-btn').addEventListener('click', loadWarnings);
+    
+    // 对话框事件
+    document.getElementById('cancel-btn').addEventListener('click', () => {
+        document.getElementById('handle-dialog').style.display = 'none';
+    });
+});
+
+async function loadWarnings() {
+    const stateContainer = document.getElementById('warnings-state');
+    const params = new URLSearchParams({
+        level: document.getElementById('level-filter').value,
+        status: document.getElementById('status-filter').value,
+        equipment_id: document.getElementById('equipment-filter').value
+    });
+    
+    try {
+        stateContainer.dataset.state = 'loading';
+        const response = await fetch(`/api/warnings?${params}`);
+        
+        if (!response.ok) throw new Error('加载失败');
+        
+        const result = await response.json();
+        renderWarningsList(result.data);
+        stateContainer.dataset.state = 'loaded';
+    } catch (err) {
+        console.error('Load warnings error:', err);
+        stateContainer.dataset.state = 'error';
+    }
+}
+
+function renderWarningsList(items) {
+    const tbody = document.getElementById('warnings-list');
+    if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">暂无预警</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = items.map(w => `
+        <tr>
+            <td><span class="level-badge level-${w.level}">${w.level}</span></td>
+            <td>${w.equipment_name || '-'}</td>
+            <td>${w.fault_mode_code}</td>
+            <td><span class="status-badge status-${w.status}">${w.status}</span></td>
+            <td>${formatDateTime(w.first_seen_at)}</td>
+            <td>${formatDateTime(w.last_seen_at)}</td>
+            <td>
+                <button class="btn btn-small" onclick="openHandleDialog('${w.id}')">处理</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function openHandleDialog(warningId) {
+    currentWarningId = warningId;
+    document.getElementById('handle-dialog').style.display = 'block';
+}
+
+async function acknowledgeWarning() {
+    const note = document.getElementById('handle-note').value;
+    const response = await fetch(`/api/warnings/${currentWarningId}/acknowledge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note })
+    });
+    
+    if (response.ok) {
+        showToast('已确认', 'success');
+        document.getElementById('handle-dialog').style.display = 'none';
+        loadWarnings();
+    }
+}
+
+async function resolveWarning() {
+    const note = document.getElementById('handle-note').value;
+    const response = await fetch(`/api/warnings/${currentWarningId}/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note })
+    });
+    
+    if (response.ok) {
+        showToast('已解决', 'success');
+        document.getElementById('handle-dialog').style.display = 'none';
+        loadWarnings();
+    }
+}
+
+document.getElementById('acknowledge-btn').addEventListener('click', acknowledgeWarning);
+document.getElementById('resolve-btn').addEventListener('click', resolveWarning);
+</script>
+{% endblock %}

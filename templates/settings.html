@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}设置 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="settings-page">
+    <h1 class="page-title">设置</h1>
+    
+    <!-- 四态容器 -->
+    <div id="settings-state" class="state-container" data-state="loaded">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无设置</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+    
+    <!-- 设置表单 -->
+    <div class="settings-form">
+        <div class="form-section">
+            <h2>个人信息</h2>
+            <div class="form-group">
+                <label for="user-name">用户名</label>
+                <input type="text" id="user-name" value="{{ current_user.name }}">
+            </div>
+            <div class="form-group">
+                <label for="user-email">邮箱</label>
+                <input type="email" id="user-email" value="{{ current_user.email }}">
+            </div>
+        </div>
+        
+        <div class="form-section">
+            <h2>修改密码</h2>
+            <div class="form-group">
+                <label for="current-password">当前密码</label>
+                <input type="password" id="current-password">
+            </div>
+            <div class="form-group">
+                <label for="new-password">新密码</label>
+                <input type="password" id="new-password">
+            </div>
+            <div class="form-group">
+                <label for="confirm-password">确认新密码</label>
+                <input type="password" id="confirm-password">
+            </div>
+        </div>
+        
+        <div class="form-section">
+            <h2>通知设置</h2>
+            <div class="form-group checkbox-group">
+                <label>
+                    <input type="checkbox" checked> 邮件通知
+                </label>
+            </div>
+            <div class="form-group checkbox-group">
+                <label>
+                    <input type="checkbox" checked> 预警推送
+                </label>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <button class="btn btn-primary" id="save-settings-btn">保存设置</button>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+document.getElementById('save-settings-btn').addEventListener('click', async function() {
+    const btn = this;
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    
+    try {
+        const response = await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: document.getElementById('user-name').value,
+                email: document.getElementById('user-email').value,
+                current_password: document.getElementById('current-password').value,
+                new_password: document.getElementById('new-password').value
+            })
+        });
+        
+        if (response.ok) {
+            showToast('设置已保存', 'success');
+        } else {
+            showToast('保存失败', 'error');
+        }
+    } catch (err) {
+        showToast('网络错误', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存设置';
+    }
+});
+</script>
+{% endblock %}
