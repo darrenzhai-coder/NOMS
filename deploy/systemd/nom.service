@@ -1,0 +1,47 @@
+[Unit]
+Description=NOM 核电智能运维平台
+Documentation=https://github.com/nom-platform/nom
+After=network.target sqlite3.service
+Wants=sqlite3.service
+
+[Service]
+Type=exec
+User=nom
+Group=nom
+WorkingDirectory=/var/lib/nom
+ExecStart=/opt/nom/nom --no-browser --data-dir /var/lib/nom --strict-port
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+
+# 安全加固（C-SEC-09）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nom /var/log/nom
+ReadOnlyPaths=/opt/nom
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# 资源限制
+LimitNOFILE=65536
+LimitNPROC=512
+
+# 环境
+Environment=PYTHONUTF8=1
+Environment=LANG=C.UTF-8
+Environment=LC_ALL=C.UTF-8
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+/var/log/nom/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 nom nom
+    sharedscripts
+    postrotate
+        systemctl reload nom 2>/dev/null || true
+    endscript
+}

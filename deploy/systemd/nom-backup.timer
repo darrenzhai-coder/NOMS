@@ -1,0 +1,12 @@
+[Unit]
+Description=NOM 每日备份定时器
+Documentation=https://github.com/nom-platform/nom
+Requires=nom.service
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
