@@ -5,6 +5,22 @@
 
 from __future__ import annotations
 
+from nom.ports.data_source import (
+    DataPoint,
+    DataSource,
+    DataSourceError,
+    DataSourceKind,
+    TelemetryBatch,
+)
 from nom.ports.platform import Platform
 
-__all__ = ["Platform"]
+__all__ = [
+    # 平台能力
+    "Platform",
+    # 数据源
+    "DataSource",
+    "DataSourceKind",
+    "DataPoint",
+    "TelemetryBatch",
+    "DataSourceError",
+]
