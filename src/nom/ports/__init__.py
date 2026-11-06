@@ -5,6 +5,13 @@
 
 from __future__ import annotations
 
+from nom.ports.anomaly_detector import (
+    AnomalyDetector,
+    AnomalyResult,
+    AnomalyScore,
+    DetectionError,
+    DetectorKind,
+)
 from nom.ports.data_source import (
     DataPoint,
     DataSource,
@@ -23,4 +30,10 @@ __all__ = [
     "DataPoint",
     "TelemetryBatch",
     "DataSourceError",
+    # 异常检测
+    "AnomalyDetector",
+    "DetectorKind",
+    "AnomalyScore",
+    "AnomalyResult",
+    "DetectionError",
 ]
