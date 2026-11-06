@@ -38,14 +38,6 @@ def create_pages_router(
     # 挂载静态资源
     router.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-    # 公共模板上下文
-    @router.middleware("http")
-    async def add_template_context(request: Request, call_next):
-        """为所有页面注入公共上下文。"""
-        request.state.app_name = settings.app.name
-        request.state.app_version = settings.app.version
-        request.state.csrf_token = "TODO"  # 由 CSRF 中间件注入
-        return await call_next(request)
 
     # ------------------------------------------------------------------
     # 10 个页面路由

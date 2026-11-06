@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.requests import Request
 from fastapi.responses import PlainTextResponse
 
 from nom.api.errors_handlers import register_exception_handlers
@@ -73,11 +74,13 @@ def create_app(
     # 页面路由（Jinja2 服务端渲染）
     templates_dir = Path(__file__).resolve().parents[2] / "templates"
     static_dir = Path(__file__).resolve().parents[2] / "static"
-    pages_router, _templates = create_pages_router(
+    pages_router, templates = create_pages_router(
         templates_dir=templates_dir,
         static_dir=static_dir,
         settings=settings,
     )
+
+
     app.include_router(pages_router)
 
     @app.get(
