@@ -72,8 +72,8 @@ def create_app(
     )
 
     # 页面路由（Jinja2 服务端渲染）
-    templates_dir = Path(__file__).resolve().parents[2] / "templates"
-    static_dir = Path(__file__).resolve().parents[2] / "static"
+    templates_dir = Path(__file__).resolve().parents[3] / "templates"
+    static_dir = Path(__file__).resolve().parents[3] / "static"
     pages_router, templates = create_pages_router(
         templates_dir=templates_dir,
         static_dir=static_dir,
