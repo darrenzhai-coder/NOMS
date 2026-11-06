@@ -436,7 +436,7 @@
         // 页码
         for (let i = 1; i <= totalPages; i++) {
             if (i === page) {
-                html += `<span class="current-page">${i}</span>`;
+                html += `<span class="current-page" aria-current="page">${i}</span>`;
             } else {
                 html += `<button class="btn btn-small" data-page="${i}">${i}</button>`;
             }

@@ -59,7 +59,9 @@
         </div>
     </div>
 
-    <!-- Toast 容器 -->
+    <!-- Toast 容器：仅作布局定位，不声明 live region 语义。
+         每条 toast 自行声明 role（错误为 alert，其余为 status），
+         避免容器与子项形成嵌套 live region 导致同一消息被朗读两次。 -->
     <div id="toast-container" class="toast-container"></div>
 
     <!-- 全局脚本（只加载一次） -->

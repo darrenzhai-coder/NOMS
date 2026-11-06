@@ -46,23 +46,24 @@
         <table id="warnings-table">
             <thead>
                 <tr>
-                    <th>等级</th>
-                    <th>设备</th>
-                    <th>故障模式</th>
-                    <th>状态</th>
-                    <th>首次触发</th>
-                    <th>最近触发</th>
-                    <th>操作</th>
+                    <th scope="col">等级</th>
+                    <th scope="col">设备</th>
+                    <th scope="col">故障模式</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">首次触发</th>
+                    <th scope="col">最近触发</th>
+                    <th scope="col">操作</th>
                 </tr>
             </thead>
             <tbody id="warnings-list"></tbody>
         </table>
     </div>
     
-    <!-- 处理对话框 -->
-    <div id="handle-dialog" class="dialog">
+    <!-- 处理对话框：role/aria-modal 由 JS 在打开时同步焦点与背景 inert -->
+    <div id="handle-dialog" class="dialog" role="dialog" aria-modal="true"
+         aria-labelledby="handle-dialog-title" aria-hidden="true">
         <div class="dialog-content">
-            <h3>处理预警</h3>
+            <h3 id="handle-dialog-title" tabindex="-1">处理预警</h3>
             <p class="text-muted" id="handle-hint"></p>
             <div class="form-group">
                 <label for="handle-note">处理备注</label>
@@ -101,13 +102,15 @@ document.addEventListener('DOMContentLoaded', async function() {
     document.getElementById('status-filter').addEventListener('change', applyFilters);
     document.getElementById('equipment-filter').addEventListener('change', applyFilters);
 
-    document.getElementById('cancel-btn').addEventListener('click', function() {
-        document.getElementById('handle-dialog').classList.remove('is-open');
-    });
+    document.getElementById('cancel-btn').addEventListener('click', closeHandleDialog);
     // 事件委托：脚本被 IIFE 包裹后函数不再挂到 window，不能用内联 onclick
     document.getElementById('warnings-list').addEventListener('click', function(e) {
         const btn = e.target.closest('button[data-warning-id]');
-        if (btn) openHandleDialog(btn.dataset.warningId);
+        if (btn) openHandleDialog(btn.dataset.warningId, btn);
+    });
+    // 遮罩空白处点击关闭（点击弹窗内容不关闭）
+    document.getElementById('handle-dialog').addEventListener('click', function(e) {
+        if (e.target === this) closeHandleDialog();
     });
     document.getElementById('acknowledge-btn').addEventListener('click', function() {
         showToast('演示环境为只读仿真数据，确认操作未启用', 'info');
@@ -188,8 +191,8 @@ function renderWarningsList(items) {
             <td>${w.equipmentName || '-'}</td>
             <td>${w.title || '-'}</td>
             <td><span class="status-badge status-${statusClass}"${statusTitle}${statusAria}>${statusLabel}</span></td>
-            <td>${formatDateTime(w.raisedAt)}</td>
-            <td>-</td>
+            <td class="num">${formatDateTime(w.raisedAt)}</td>
+            <td class="num">-</td>
             <td>
                 <button class="btn btn-small" data-warning-id="${w.id}">处理</button>
             </td>
@@ -197,13 +200,134 @@ function renderWarningsList(items) {
     }).join('');
 }
 
-function openHandleDialog(warningId) {
+// ===== 弹窗可访问性：焦点移入/陷阱/归还，背景 inert =====
+const DIALOG_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), '
+    + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+let activeDialog = null;
+let lastFocusedElement = null;
+
+function getDialogFocusable(dialog) {
+    return Array.prototype.filter.call(
+        dialog.querySelectorAll(DIALOG_FOCUSABLE),
+        function(el) { return el.offsetParent !== null; }
+    );
+}
+
+/*
+ * 背景不可聚焦：对 dialog 祖先链上每一级的兄弟节点加 inert。
+ * 弹窗本身位于 #app-content 内，不能对整个 .app-layout 设 inert，
+ * 否则弹窗会被一并禁用；逐级排除祖先链即可覆盖侧边栏、页脚等背景区域。
+ */
+function setBackgroundInert(dialog, enabled) {
+    const layout = document.querySelector('.app-layout');
+    if (!layout) return;
+    const chain = [];
+    let node = dialog;
+    while (node && node !== layout) { chain.push(node); node = node.parentElement; }
+    if (node !== layout) return;
+
+    chain.forEach(function(current) {
+        const parent = current.parentElement;
+        if (!parent) return;
+        Array.prototype.forEach.call(parent.children, function(sibling) {
+            if (sibling === current) return;
+            if (enabled) {
+                if (!sibling.hasAttribute('inert')) {
+                    sibling.setAttribute('inert', '');
+                    sibling.setAttribute('data-dialog-inert', '');
+                }
+            } else if (sibling.hasAttribute('data-dialog-inert')) {
+                sibling.removeAttribute('inert');
+                sibling.removeAttribute('data-dialog-inert');
+            }
+        });
+    });
+}
+
+function openHandleDialog(warningId, trigger) {
     currentWarningId = warningId;
     const target = warningItems.filter(function(w) { return w.id === warningId; })[0];
     const title = target ? target.title : '';
     document.getElementById('handle-hint').textContent =
         `预警 ${warningId}${title ? '：' + title : ''}。演示环境不落库，处理动作未启用。`;
-    document.getElementById('handle-dialog').classList.add('is-open');
+
+    const dialog = document.getElementById('handle-dialog');
+    activeDialog = dialog;
+    lastFocusedElement = trigger || document.activeElement;
+    dialog.classList.add('is-open');
+    dialog.setAttribute('aria-hidden', 'false');
+    setBackgroundInert(dialog, true);
+    document.addEventListener('keydown', onDialogKeydown);
+
+    const heading = document.getElementById(dialog.getAttribute('aria-labelledby'));
+    if (heading) heading.focus();
+    else {
+        const first = getDialogFocusable(dialog)[0];
+        if (first) first.focus();
+    }
 }
+
+function closeHandleDialog() {
+    if (!activeDialog) return;
+    const dialog = activeDialog;
+    document.removeEventListener('keydown', onDialogKeydown);
+    dialog.classList.remove('is-open');
+    dialog.setAttribute('aria-hidden', 'true');
+    setBackgroundInert(dialog, false);
+    activeDialog = null;
+
+    if (lastFocusedElement && document.contains(lastFocusedElement)) {
+        lastFocusedElement.focus();
+    }
+    lastFocusedElement = null;
+}
+
+function onDialogKeydown(event) {
+    if (!activeDialog) return;
+    // SPA 切页后弹窗节点可能已被移除，避免继续拦截键盘
+    if (!document.contains(activeDialog)) {
+        document.removeEventListener('keydown', onDialogKeydown);
+        activeDialog = null;
+        return;
+    }
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeHandleDialog();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusables = getDialogFocusable(activeDialog);
+    if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    if (focusables.indexOf(document.activeElement) < 0) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+// SPA 切页前由 app.js 调用，释放背景 inert 并移除全局键盘监听（M1）。
+// 不依赖 DOM 节点被移除后再自愈，避免侧边栏在切页后永久不可交互。
+window.__nomCleanupDialogs = function() {
+    if (!activeDialog) return;
+    document.removeEventListener('keydown', onDialogKeydown);
+    activeDialog.classList.remove('is-open');
+    activeDialog.setAttribute('aria-hidden', 'true');
+    setBackgroundInert(activeDialog, false);
+    activeDialog = null;
+    lastFocusedElement = null;
+};
 </script>
 {% endblock %}

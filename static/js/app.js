@@ -59,6 +59,10 @@
          * SPA 路由：fetch 目标页面 → DOMParser 提取 #app-content + #page-scripts → 替换 DOM
          */
         async loadPage(route) {
+            // 切页前清理上一页遗留的弹窗/菜单副作用（M1）：
+            // SPA 只替换 #app-content，inert 会留在侧边栏与页脚上，导致导航永久不可交互。
+            this._cleanupPageState();
+
             this.currentRoute = route;
             this._updateNavActive(route);
 
@@ -79,6 +83,11 @@
             });
 
             content.style.opacity = '0.5';
+            // 请求期间禁用旧页面的指针交互：清理已完成，若此时用户用鼠标重新打开弹窗，
+            // 新产生的 inert/keydown 不会被本次清理覆盖，替换 DOM 后会局部复现 M1。
+            // 注意：这里只挡指针路径，键盘聚焦仍可进入旧内容；改用 inert 需先评估
+            // 与弹窗自身 inert 逻辑的叠加影响，属跨模块改动，暂不在此处理。
+            content.style.pointerEvents = 'none';
 
             try {
                 var response = await fetch(route, { credentials: 'include' });
@@ -110,14 +119,63 @@
                 if (newTitle) document.title = newTitle.textContent;
 
                 content.style.opacity = '1';
+                content.style.pointerEvents = '';
 
             } catch (err) {
                 console.error('Load page error:', err);
                 content.style.opacity = '1';
+                content.style.pointerEvents = '';
                 if (typeof showToast === 'function') {
                     showToast('页面加载失败', 'error');
                 }
             }
+        }
+
+        /**
+         * 清理上一页遗留的交互副作用（M1/M2/M3）。
+         *
+         * SPA 只替换 #app-content，侧边栏、页脚与用户菜单不会重建，因此：
+         * - 弹窗遗留的 inert 会锁死背景区域，popstate 后侧边栏永久不可交互；
+         * - document 上的 keydown 监听会残留在当前页，拦截后续页面的 Esc/Tab；
+         * - 菜单展开态与 aria-expanded 必须同时复位，避免视觉与语义不一致。
+         */
+        _cleanupPageState() {
+            // 1) 让页面模板释放自己的弹窗资源（监听器 + inert）
+            if (typeof window.__nomCleanupDialogs === 'function') {
+                try {
+                    window.__nomCleanupDialogs();
+                } catch (err) {
+                    console.error('Dialog cleanup error:', err);
+                }
+            }
+
+            // 2) 兜底：清除所有残留的 inert 标记（模板钩子缺失时也能恢复交互）
+            document.querySelectorAll('[data-dialog-inert]').forEach(function(el) {
+                el.removeAttribute('inert');
+                el.removeAttribute('data-dialog-inert');
+            });
+
+            // 3) 弹窗可见态复位（同时清内联 display，避免绕过 is-open 的可见弹窗
+            //    在 inert 被解除后形成"弹窗可见但背景可交互"）
+            document.querySelectorAll('.dialog').forEach(function(dialog) {
+                dialog.classList.remove('is-open');
+                dialog.setAttribute('aria-hidden', 'true');
+                dialog.style.display = '';
+            });
+
+            // 4) 用户菜单收起，显隐与 aria-expanded 同步
+            var userMenu = document.querySelector('.user-menu');
+            var userToggle = document.getElementById('user-menu-trigger');
+            if (userMenu) userMenu.classList.remove('is-open');
+            if (userToggle) userToggle.setAttribute('aria-expanded', 'false');
+
+            // 5) 移动端抽屉收起
+            var sidebar = document.getElementById('app-sidebar');
+            var menuBtn = document.getElementById('mobile-menu-btn');
+            var overlay = document.getElementById('mobile-overlay');
+            if (sidebar) sidebar.classList.remove('is-open');
+            if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+            if (overlay) overlay.hidden = true;
         }
 
         /**
@@ -242,8 +300,42 @@
                 });
             }
 
+            // 用户菜单：button 触发 + aria-expanded 同步，Esc/点击外部关闭
+            var userMenu = document.querySelector('.user-menu');
+            var userToggle = document.getElementById('user-menu-trigger');
+
+            function setUserMenu(open) {
+                if (!userMenu || !userToggle) return;
+                userMenu.classList.toggle('is-open', open);
+                userToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            if (userToggle) {
+                userToggle.addEventListener('click', function() {
+                    setUserMenu(!userMenu.classList.contains('is-open'));
+                });
+            }
+
+            // 下拉内链接（个人信息/改密码等）点击后立即收起：
+            // 仅靠 document 级"点击外部关闭"无法覆盖菜单内部点击（M3）。
+            if (userMenu) {
+                userMenu.addEventListener('click', function(e) {
+                    if (e.target.closest('a[href]')) setUserMenu(false);
+                });
+            }
+
+            document.addEventListener('click', function(e) {
+                if (!userMenu || !userMenu.classList.contains('is-open')) return;
+                if (!userMenu.contains(e.target)) setUserMenu(false);
+            });
+
             document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') setDrawer(false);
+                if (e.key !== 'Escape') return;
+                setDrawer(false);
+                if (userMenu && userMenu.classList.contains('is-open')) {
+                    setUserMenu(false);
+                    if (userToggle) userToggle.focus();
+                }
             });
 
             // 抽屉内点击导航后自动收起（SPA 只替换内容区，抽屉需复位）
@@ -252,18 +344,15 @@
                     if (e.target.closest('a[href]')) setDrawer(false);
                 });
             }
-
-            // 触屏没有 hover：点击用户菜单区域切换下拉
-            var userMenu = document.querySelector('.user-menu');
-            if (userMenu) {
-                userMenu.addEventListener('click', function(e) {
-                    if (e.target.closest('a, button')) return;
-                    userMenu.classList.toggle('is-open');
-                });
-            }
         }
 
         async logout() {
+            // 提交按钮不命中 a[href] 委托，失败时菜单会保持展开，此处先行收起
+            var menu = document.querySelector('.user-menu');
+            var toggle = document.getElementById('user-menu-trigger');
+            if (menu) menu.classList.remove('is-open');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+
             try {
                 var csrfMeta = document.querySelector('meta[name="csrf-token"]');
                 var response = await fetch('/api/auth/logout', {

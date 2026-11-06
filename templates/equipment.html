@@ -42,12 +42,12 @@
         <table id="equipment-table">
             <thead>
                 <tr>
-                    <th>设备编码</th>
-                    <th>设备名称</th>
-                    <th>分类</th>
-                    <th>状态</th>
-                    <th>健康分</th>
-                    <th>操作</th>
+                    <th scope="col">设备编码</th>
+                    <th scope="col">设备名称</th>
+                    <th scope="col">分类</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">健康分</th>
+                    <th scope="col">操作</th>
                 </tr>
             </thead>
             <tbody id="equipment-list"></tbody>
@@ -144,7 +144,7 @@ function renderEquipmentList(items) {
             <td>${eq.name || '-'}</td>
             <td>${eq.category || '-'}</td>
             <td><span class="status-badge status-${statusClass}"${statusTitle}${statusAria}>${statusLabel}</span></td>
-            <td>${health}</td>
+            <td class="num">${health}</td>
             <td>
                 <a href="/equipment/${encodeURIComponent(eq.id)}" class="btn btn-small">查看</a>
             </td>

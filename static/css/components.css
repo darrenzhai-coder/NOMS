@@ -76,6 +76,13 @@
     cursor: not-allowed;
 }
 
+/* 键盘焦点可见（WCAG 2.4.7）：按钮与下拉项统一焦点环 */
+.btn:focus-visible,
+.dropdown-item:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
 .btn-primary {
     background-color: var(--color-primary);
     border-color: var(--color-primary);
@@ -145,8 +152,13 @@
 }
 
 /* 表格 */
+/*
+ * 限高并让滚动发生在容器内，thead 的 sticky 才会相对本容器生效；
+ * 页面滚动时表头不再丢失。数值需在 1440/2560 高屏实测微调。
+ */
 .table-container {
-    overflow-x: auto;
+    overflow: auto;
+    max-height: min(70vh, 720px);
     background-color: var(--color-bg-card);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
@@ -157,8 +169,9 @@ table {
     border-collapse: collapse;
 }
 
+/* 工业表格密度：8px/12px，兼顾行高与可扫读性 */
 th, td {
-    padding: var(--spacing-md);
+    padding: 0.5rem 0.75rem;
     text-align: left;
     border-bottom: 1px solid var(--color-border);
 }
@@ -166,6 +179,19 @@ th, td {
 th {
     font-weight: 600;
     background-color: var(--color-bg);
+}
+
+/* 表头吸顶：背景不透明，避免滚动时内容透出 */
+thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--color-bg);
+}
+
+/* 数值/时间列等宽数字，纵向对齐便于快速比对 */
+.num {
+    font-variant-numeric: tabular-nums;
 }
 
 tr:hover {
@@ -357,6 +383,20 @@ tr:hover {
     justify-content: center;
     gap: var(--spacing-sm);
     margin-top: var(--spacing-lg);
+}
+
+/* 当前页：实心主色，与可点击页码形成明确区分（原先无任何样式） */
+.current-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-md);
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 600;
 }
 
 @media (max-width: 1024px) {

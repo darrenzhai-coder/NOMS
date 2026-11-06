@@ -170,9 +170,17 @@
 
         const toast = document.createElement('div');
         toast.className = `toast ${type || 'info'}`;
-        toast.textContent = message;
 
+        // 每条 toast 自身即独立 live region：错误用 alert（隐式 assertive），
+        // 其余用 status（隐式 polite）。容器不声明 role/aria-live，
+        // 避免 live region 嵌套造成同一条消息被朗读两次（M4）。
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        toast.setAttribute('aria-atomic', 'true');
+
+        // 先插入空节点再填充文本：读屏依赖插入后的内容变更事件，
+        // 若文本在插入前就已存在，部分实现不会播报。
         container.appendChild(toast);
+        toast.textContent = message;
 
         // 3秒后自动消失
         setTimeout(() => {

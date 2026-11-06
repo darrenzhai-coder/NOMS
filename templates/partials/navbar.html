@@ -19,18 +19,21 @@
 <div class="sidebar-footer">
     {% if current_user.is_authenticated %}
     <div class="user-menu">
-        <div class="user-avatar">
-            {% if current_user.avatar %}
-                <img src="{{ current_user.avatar }}" alt="{{ current_user.name }}">
-            {% else %}
-                <div class="avatar-placeholder">{{ current_user.name[0:1] }}</div>
-            {% endif %}
-        </div>
-        <div class="user-info">
-            <span class="user-name">{{ current_user.name }}</span>
-            <span class="user-role">{{ current_user.role }}</span>
-        </div>
-        <div class="user-dropdown">
+        <button type="button" class="user-menu-trigger" id="user-menu-trigger"
+                aria-haspopup="true" aria-expanded="false" aria-controls="user-dropdown">
+            <span class="user-avatar">
+                {% if current_user.avatar %}
+                    <img src="{{ current_user.avatar }}" alt="{{ current_user.name }}">
+                {% else %}
+                    <span class="avatar-placeholder">{{ current_user.name[0:1] }}</span>
+                {% endif %}
+            </span>
+            <span class="user-info">
+                <span class="user-name">{{ current_user.name }}</span>
+                <span class="user-role">{{ current_user.role }}</span>
+            </span>
+        </button>
+        <div class="user-dropdown" id="user-dropdown">
             <a href="/settings" class="dropdown-item">个人信息</a>
             <a href="/settings/password" class="dropdown-item">修改密码</a>
             <div class="dropdown-divider"></div>
@@ -50,9 +53,6 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: var(--spacing-sm);
-    cursor: pointer;
-    padding: var(--spacing-sm);
     border-radius: var(--radius-md);
     transition: background-color 0.2s;
 }
@@ -61,7 +61,29 @@
     background-color: var(--color-bg);
 }
 
+/* 原生 button：Enter/Space 可展开，Tab 可达下拉内“退出登录” */
+.user-menu-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    width: 100%;
+    padding: var(--spacing-sm);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.user-menu-trigger:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
 .user-avatar {
+    display: block;
     width: 32px;
     height: 32px;
     border-radius: 50%;
@@ -121,9 +143,7 @@
     margin-bottom: var(--spacing-xs);
 }
 
-.user-menu:hover .user-dropdown {
-    display: block;
-}
+/* 展开状态由 app.js 统一控制 .user-menu.is-open，避免 hover 与 aria-expanded 不同步（M2） */
 
 .dropdown-item {
     display: block;

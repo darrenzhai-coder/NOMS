@@ -24,21 +24,22 @@
         <table id="reports-table">
             <thead>
                 <tr>
-                    <th>报告标题</th>
-                    <th>期间</th>
-                    <th>生成时间</th>
-                    <th>生成人</th>
-                    <th>操作</th>
+                    <th scope="col">报告标题</th>
+                    <th scope="col">期间</th>
+                    <th scope="col">生成时间</th>
+                    <th scope="col">生成人</th>
+                    <th scope="col">操作</th>
                 </tr>
             </thead>
             <tbody id="reports-list"></tbody>
         </table>
     </div>
     
-    <!-- 报告预览对话框 -->
-    <div id="report-dialog" class="dialog">
+    <!-- 报告预览对话框：role/aria-modal 由 JS 在打开时同步焦点与背景 inert -->
+    <div id="report-dialog" class="dialog" role="dialog" aria-modal="true"
+         aria-labelledby="report-title" aria-hidden="true">
         <div class="dialog-content dialog-large">
-            <h3 id="report-title">报告预览</h3>
+            <h3 id="report-title" tabindex="-1">报告预览</h3>
             <div id="report-preview" class="report-preview"></div>
             <div class="dialog-actions">
                 <button class="btn" id="download-pdf-btn" disabled title="演示环境未接入导出服务">下载 PDF（未启用）</button>
@@ -58,10 +59,12 @@ document.addEventListener('DOMContentLoaded', async function() {
     // 事件委托：脚本被 IIFE 包裹后函数不再挂到 window，不能用内联 onclick
     document.getElementById('reports-list').addEventListener('click', function(e) {
         const btn = e.target.closest('button[data-report-id]');
-        if (btn) previewReport(btn.dataset.reportId);
+        if (btn) previewReport(btn.dataset.reportId, btn);
     });
-    document.getElementById('close-dialog-btn').addEventListener('click', function() {
-        document.getElementById('report-dialog').classList.remove('is-open');
+    document.getElementById('close-dialog-btn').addEventListener('click', closeReportDialog);
+    // 遮罩空白处点击关闭（点击弹窗内容不关闭）
+    document.getElementById('report-dialog').addEventListener('click', function(e) {
+        if (e.target === this) closeReportDialog();
     });
 });
 
@@ -95,7 +98,7 @@ function renderReportsList(items) {
         <tr>
             <td>${r.title || '-'}</td>
             <td>${r.period || '-'}</td>
-            <td>${formatDateTime(r.createdAt)}</td>
+            <td class="num">${formatDateTime(r.createdAt)}</td>
             <td>${r.author || '-'}</td>
             <td>
                 <button class="btn btn-small" data-report-id="${r.id}">预览</button>
@@ -128,7 +131,135 @@ async function generateReport() {
     }
 }
 
-async function previewReport(id) {
+// ===== 弹窗可访问性：焦点移入/陷阱/归还，背景 inert =====
+const DIALOG_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), '
+    + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+let activeDialog = null;
+let lastFocusedElement = null;
+
+function getDialogFocusable(dialog) {
+    return Array.prototype.filter.call(
+        dialog.querySelectorAll(DIALOG_FOCUSABLE),
+        function(el) { return el.offsetParent !== null; }
+    );
+}
+
+/*
+ * 背景不可聚焦：对 dialog 祖先链上每一级的兄弟节点加 inert。
+ * 弹窗本身位于 #app-content 内，不能对整个 .app-layout 设 inert，
+ * 否则弹窗会被一并禁用；逐级排除祖先链即可覆盖侧边栏、页脚等背景区域。
+ */
+function setBackgroundInert(dialog, enabled) {
+    const layout = document.querySelector('.app-layout');
+    if (!layout) return;
+    const chain = [];
+    let node = dialog;
+    while (node && node !== layout) { chain.push(node); node = node.parentElement; }
+    if (node !== layout) return;
+
+    chain.forEach(function(current) {
+        const parent = current.parentElement;
+        if (!parent) return;
+        Array.prototype.forEach.call(parent.children, function(sibling) {
+            if (sibling === current) return;
+            if (enabled) {
+                if (!sibling.hasAttribute('inert')) {
+                    sibling.setAttribute('inert', '');
+                    sibling.setAttribute('data-dialog-inert', '');
+                }
+            } else if (sibling.hasAttribute('data-dialog-inert')) {
+                sibling.removeAttribute('inert');
+                sibling.removeAttribute('data-dialog-inert');
+            }
+        });
+    });
+}
+
+function openReportDialog(trigger) {
+    const dialog = document.getElementById('report-dialog');
+    activeDialog = dialog;
+    lastFocusedElement = trigger || document.activeElement;
+    dialog.classList.add('is-open');
+    dialog.setAttribute('aria-hidden', 'false');
+    setBackgroundInert(dialog, true);
+    document.addEventListener('keydown', onDialogKeydown);
+
+    const heading = document.getElementById(dialog.getAttribute('aria-labelledby'));
+    if (heading) heading.focus();
+    else {
+        const first = getDialogFocusable(dialog)[0];
+        if (first) first.focus();
+    }
+}
+
+function closeReportDialog() {
+    if (!activeDialog) return;
+    const dialog = activeDialog;
+    document.removeEventListener('keydown', onDialogKeydown);
+    dialog.classList.remove('is-open');
+    dialog.setAttribute('aria-hidden', 'true');
+    setBackgroundInert(dialog, false);
+    activeDialog = null;
+
+    if (lastFocusedElement && document.contains(lastFocusedElement)) {
+        lastFocusedElement.focus();
+    }
+    lastFocusedElement = null;
+}
+
+function onDialogKeydown(event) {
+    if (!activeDialog) return;
+    // SPA 切页后弹窗节点可能已被移除，避免继续拦截键盘
+    if (!document.contains(activeDialog)) {
+        document.removeEventListener('keydown', onDialogKeydown);
+        activeDialog = null;
+        return;
+    }
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        closeReportDialog();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusables = getDialogFocusable(activeDialog);
+    if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    if (focusables.indexOf(document.activeElement) < 0) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
+/*
+ * SPA 切页清理钩子：app.js 在替换 #app-content 前调用。
+ * 必须在此显式释放 inert 与 document 级 keydown，否则弹窗节点被移除后
+ * 监听器残留、侧边栏与页脚会永久处于 inert 状态（M1）。
+ */
+window.__nomCleanupDialogs = function() {
+    if (activeDialog) {
+        document.removeEventListener('keydown', onDialogKeydown);
+        activeDialog.classList.remove('is-open');
+        activeDialog.setAttribute('aria-hidden', 'true');
+        setBackgroundInert(activeDialog, false);
+    }
+    activeDialog = null;
+    lastFocusedElement = null;
+};
+
+async function previewReport(id, trigger) {
     try {
         const response = await fetch(`/api/reports/${encodeURIComponent(id)}`);
         const payload = await response.json().catch(function() { return {}; });
@@ -142,7 +273,7 @@ async function previewReport(id) {
         document.getElementById('report-title').textContent = report.title || '报告预览';
         document.getElementById('report-preview').innerHTML =
             report.contentHtml || '<p class="text-muted">暂无内容</p>';
-        document.getElementById('report-dialog').classList.add('is-open');
+        openReportDialog(trigger);
     } catch (err) {
         showToast('网络错误', 'error');
     }

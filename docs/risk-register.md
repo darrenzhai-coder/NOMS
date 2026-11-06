@@ -62,6 +62,7 @@
 | T-21 | RUL 阈值存在"自证"风险 | AC-RUL-01（L1445）引用"配置阈值/下限"，附录 A（L1487–1550）无 `rul`/`det`/`heal` 配置段；TBD-18 关闭标准只写"manifest 与退化函数评审"，无评审人、无覆盖率清单、不含误差阈值；数据集、标签、阈值、验收由同一方产出 | 把"生成真值"与"设定合格线"合并到同一角色 | TBD-18 会被形式关闭而 AC 仍无依据；阈值可在看过结果后写入而不违规 | 高 |
 | T-22 | `FakePlatform` 放置与装配约束冲突 | `adapters/platform_fake.py`（L1578）+ `tests/platform/` 直接 import adapters，但 C-ARCH-02（L144）规定 adapters 只允许被 `bootstrap.py` 装配，无测试豁免 | 约束未覆盖测试替身场景 | M0 结构评审按字面执行会判定测试违规 | 低 |
 | T-23 | `LANG=C` 测试的前置与生产强制项互相抵消 | C-TEST-11（L309）与 C-DATA-17（L210）要求启动强制 `PYTHONUTF8=1`；若测试环境也设置该变量，则测不出"文件 I/O 未显式 encoding"的缺陷；未定义 runner（Windows 无 LANG）、locale 生成方式；"无头"与"LANG=C"合并为一个 job，与 C-PROC-04 三环境要求不正交 | 只写"要在 LANG=C 下跑"，未写"如何确保缺陷可暴露" | UTF-8 缺陷可能在 CI 全绿的情况下流入 Linux 现场 | 中 |
+| T-24 | e2e 冒烟断言了未实现的接口 | `tests/e2e/test_smoke.py` 的 `CORE_APIS` 与 `scripts/smoke_test.py` 均断言 `GET /api/data-sources`，但 `src/nom/api/routes/` 下无该路由；设置页数据由演示数据提供（2026-11-06 阶段 2A 验证时发现） | 测试清单先于实现登记，缺路由存在性校验 | e2e `test_core_api_200` 必然失败，CI 假红并掩盖真实缺口服 | 中 |
 
 ## 5. 流程风险
 

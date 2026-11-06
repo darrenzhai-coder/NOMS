@@ -259,6 +259,16 @@
     flex-shrink: 0;
 }
 
+/*
+ * 用户菜单下拉：键盘焦点进入时展开，桌面与移动端一致。
+ * 原规则只在 ≤768px 内生效，桌面键盘用户无法通过 Tab 到达“退出登录”。
+ */
+/* 展开状态统一由 JS 的 .is-open 控制；
+   hover / focus-within 不再单独展开，避免视觉状态与 aria-expanded 不同步（M2）。 */
+.user-menu.is-open .user-dropdown {
+    display: block;
+}
+
 /* 右侧主区域 */
 .app-main {
     flex: 1;
@@ -373,11 +383,6 @@
         justify-content: flex-start;
     }
 
-    /* 触屏没有 hover：点击用户菜单区域即可展开下拉 */
-    .user-menu:focus-within .user-dropdown,
-    .user-menu.is-open .user-dropdown {
-        display: block;
-    }
 }
 
 /* 动效降级：抽屉不做位移动画 */
