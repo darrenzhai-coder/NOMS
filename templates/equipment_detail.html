@@ -113,11 +113,12 @@ function renderHealthCard(data) {
         return;
     }
 
+    // 80/60 阈值为既有业务判定，不在本批调整；仅把展示类名对齐 dashboard 的 score-* 语义（M-05）
     const level = score >= 80
-        ? { text: '健康', cls: 'confirmed' }
+        ? { text: '健康', cls: 'healthy' }
         : score >= 60
-            ? { text: '退化', cls: 'uncertain' }
-            : { text: '风险', cls: 'insufficient' };
+            ? { text: '退化', cls: 'degraded' }
+            : { text: '风险', cls: 'risk' };
 
     const evidence = (data.diagnosis && data.diagnosis.evidence) || '无';
 

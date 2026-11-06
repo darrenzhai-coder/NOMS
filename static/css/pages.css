@@ -223,8 +223,8 @@
     font-weight: 500;
 }
 
-/* 自检结论必须有可辨语义色：通过/未通过不能同色同形 */
-.check-status.status-ok { color: var(--color-success); }
+/* 自检结论必须有可辨语义色：通过/未通过不能同色同形；成功色在白底仅 3.77:1，改用深色前景 */
+.check-status.status-ok { color: var(--color-success-fg); }
 .check-status.status-fail { color: var(--color-danger); }
 
 /* ===== Dashboard 紧凑型仪表盘布局 ===== */
@@ -354,8 +354,12 @@
     text-align: right;
 }
 
-.eq-score.score-healthy { color: var(--color-success); }
-.eq-score.score-degraded { color: var(--color-warning); }
+/*
+ * 健康分文本为正文（14px 粗体），须达 4.5:1：
+ * 原 #059669=3.77:1、#d97706=3.19:1，改为同语义深色前景后为 7.68:1 / 7.09:1。
+ */
+.eq-score.score-healthy { color: var(--color-success-fg); }
+.eq-score.score-degraded { color: var(--color-warning-fg); }
 .eq-score.score-risk { color: var(--color-danger); }
 
 .eq-status {

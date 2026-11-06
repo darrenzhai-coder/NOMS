@@ -169,13 +169,25 @@ function renderWarningsList(items) {
     }
 
     tbody.innerHTML = items.map(function(w) {
-        const statusClass = STATUS_CLASS[w.status] || 'pending';
+        // 未登记状态兜底（M-06）：原位展示、不隐藏不折叠，行数与计数均不变。
+        // 是否已登记以 STATUS_CLASS 是否有映射为准；补充可读文案与核查提示，避免出现空白单元格。
+        // R-04：title 仅鼠标可达，另加 aria-label 供键盘/读屏获取，并回显原始状态值（已转义）。
+        function escapeAttr(value) {
+            return String(value).replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+        const statusKnown = Object.prototype.hasOwnProperty.call(STATUS_CLASS, w.status);
+        const statusClass = statusKnown ? STATUS_CLASS[w.status] : 'unknown';
+        const statusLabel = statusKnown ? w.status : '未登记状态';
+        const statusTitle = statusKnown ? '' : ' title="后端返回未登记状态，请人工核查"';
+        const statusAria = statusKnown ? '' : ` aria-label="未登记状态：${escapeAttr(w.status || '空值')}，请人工核查"`;
         return `
         <tr>
             <td><span class="level-badge level-${w.level || 'info'}">${LEVEL_LABELS[w.level] || w.level || '-'}</span></td>
             <td>${w.equipmentName || '-'}</td>
             <td>${w.title || '-'}</td>
-            <td><span class="status-badge status-${statusClass}">${w.status || '-'}</span></td>
+            <td><span class="status-badge status-${statusClass}"${statusTitle}${statusAria}>${statusLabel}</span></td>
             <td>${formatDateTime(w.raisedAt)}</td>
             <td>-</td>
             <td>

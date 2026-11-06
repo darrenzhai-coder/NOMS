@@ -49,8 +49,16 @@
     margin-bottom: var(--spacing-sm);
 }
 
+/*
+ * 免责声明是合规文本，必须可读：橙色正文在浅底仅 3.05:1，未达 4.5:1。
+ * 改用正文浅灰（4.63:1），橙色降级为左侧竖条，保留"提示注意"的视觉线索。
+ */
 .footer-disclaimer {
-    color: var(--color-warning);
+    display: inline-block;
+    padding-left: var(--spacing-sm);
+    border-left: 3px solid var(--color-warning);
+    color: var(--color-text-light);
+    text-align: left;
 }
 
 /* 标题 */

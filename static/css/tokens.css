@@ -32,10 +32,25 @@
     --color-info-bg: #dbeafe;
     --color-info-fg: #1e40af;
 
-    /* 健康分：对应 .eq-score.score-* 现有语义色 */
+    /* 健康分：对应 .eq-score.score-* 现有语义色（纯色，用于文本/图形） */
     --health-healthy: #059669;
     --health-degraded: #d97706;
     --health-risk: #dc2626;
+
+    /*
+     * 健康分成对色（阶段 2A）：值分别等于 --color-success/warning/danger 的 bg/fg，
+     * 不引入任何新色值，仅按健康语义另立名称供 .conclusion-status 使用。
+     */
+    --health-healthy-bg: #d1fae5;
+    --health-healthy-fg: #065f46;
+    --health-degraded-bg: #fef3c7;
+    --health-degraded-fg: #92400e;
+    --health-risk-bg: #fee2e2;
+    --health-risk-fg: #991b1b;
+
+    /* 中性徽章（退役/未知）：取自原 .status-badge.status-retired/.status-unknown 现用值 */
+    --color-neutral-bg: #f3f4f6;
+    --color-neutral-fg: #4b5563;
 
     /* 预警等级：同 .level-badge.level-* 现有取值 */
     --level-critical-bg: #fee2e2;

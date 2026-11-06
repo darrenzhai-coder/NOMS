@@ -34,4 +34,14 @@ body {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+
+    /*
+     * 加载指示器豁免：停转的圆环与"加载完成"无法区分，长任务中易被误判为界面卡死。
+     * 旋转是加载态的必要语义（非装饰性动效），因此保留；其余动画仍按降级处理。
+     * 选择器为类选择器 + !important，特异性高于上面的 * 规则，可稳定覆盖。
+     */
+    .spinner {
+        animation-duration: 0.8s !important;
+        animation-iteration-count: infinite !important;
+    }
 }

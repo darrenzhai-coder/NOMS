@@ -125,14 +125,25 @@ function renderEquipmentList(items) {
     }
 
     tbody.innerHTML = items.map(function(eq) {
-        const statusClass = STATUS_CLASS[eq.status] || 'unknown';
+        // 未登记状态兜底（M-06）：与预警页一致，原位展示并补充可读文案与核查提示
+        // R-04：title 仅鼠标可达，另加 aria-label 供键盘/读屏获取，并回显原始状态值（已转义）。
+        function escapeAttr(value) {
+            return String(value).replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+        const statusKnown = Object.prototype.hasOwnProperty.call(STATUS_CLASS, eq.status);
+        const statusClass = statusKnown ? STATUS_CLASS[eq.status] : 'unknown';
+        const statusLabel = statusKnown ? eq.status : '未登记状态';
+        const statusTitle = statusKnown ? '' : ' title="后端返回未登记状态，请人工核查"';
+        const statusAria = statusKnown ? '' : ` aria-label="未登记状态：${escapeAttr(eq.status || '空值')}，请人工核查"`;
         const health = (eq.healthScore === null || eq.healthScore === undefined) ? '-' : eq.healthScore;
         return `
         <tr>
             <td>${eq.code || '-'}</td>
             <td>${eq.name || '-'}</td>
             <td>${eq.category || '-'}</td>
-            <td><span class="status-badge status-${statusClass}">${eq.status || '-'}</span></td>
+            <td><span class="status-badge status-${statusClass}"${statusTitle}${statusAria}>${statusLabel}</span></td>
             <td>${health}</td>
             <td>
                 <a href="/equipment/${encodeURIComponent(eq.id)}" class="btn btn-small">查看</a>

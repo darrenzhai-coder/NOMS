@@ -1,0 +1,163 @@
+/* 核电智能运维平台 - 徽章语义与状态三重冗余（阶段 2A） */
+
+/*
+ * 状态三重冗余（C-FE-07）：底色 + 文字 + 形状，三者同时表达同一语义。
+ * 形状只用纯 CSS 伪元素，不引入图标库、emoji 或外链 SVG，避免新增运行时依赖。
+ * 形状语义固定：正常=●（实心圆）/ 故障=◆（菱形）/ 警告·退化=▲（三角）/
+ *                未知=▢（空心方框）/ 信息=■（实心方）
+ * 文字始终保留，形状只是第二通道；颜色不再是唯一判据。
+ */
+.status-badge::before,
+.level-badge::before,
+.conclusion-status::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-right: 4px;
+    vertical-align: middle;
+    border: 1.5px solid currentColor;
+    border-radius: 0;
+    background-color: transparent;
+    speak: none;
+}
+
+/* 正常：实心圆 */
+.status-badge.status-online::before,
+.status-badge.status-resolved::before,
+.conclusion-status.confirmed::before,
+.conclusion-status.healthy::before {
+    border: 0;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+/* 故障：实心菱形（旋转 45° 的实心方块）—— 明确判定故障，最高危险级 */
+.conclusion-status.fault::before,
+.level-badge.level-critical::before {
+    border: 0;
+    border-radius: 1px;
+    background-color: currentColor;
+    transform: rotate(45deg);
+}
+
+/* 健康风险：空心菱形 —— 与"明确判定：故障"同属危险族，以填充状态区分严重度（R-01）；
+   不得与 fault 使用完全相同的色+形，否则两类语义无法区分。 */
+.conclusion-status.risk::before {
+    border-radius: 1px;
+    transform: rotate(45deg);
+}
+
+/* 警告 / 退化：实心三角形（border 画法，width/height 必须归零） */
+.status-badge.status-maintenance::before,
+.status-badge.status-acknowledged::before,
+.status-badge.status-pending::before,
+.level-badge.level-major::before,
+.level-badge.level-minor::before,
+.conclusion-status.uncertain::before,
+.conclusion-status.degraded::before {
+    width: 0;
+    height: 0;
+    border: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 7px solid currentColor;
+    background-color: transparent;
+    transform: none;
+}
+
+/* 信息：实心方 */
+.status-badge.status-processing::before,
+.status-badge.status-active::before,
+.level-badge.level-info::before {
+    border: 0;
+    border-radius: 0;
+    background-color: currentColor;
+}
+
+/* 未登记状态：虚线空心方框，与"退役"的实线空心方框区分（R-04） */
+.status-badge.status-unknown::before {
+    border-style: dashed;
+}
+
+/* ===== 语义色（沿用阶段 1 既有配色，仅改为 token 引用，不改色值） ===== */
+
+/* 设备状态 */
+.status-badge.status-online,
+.status-badge.status-resolved {
+    background-color: var(--color-success-bg);
+    color: var(--color-success-fg);
+}
+
+.status-badge.status-maintenance,
+.status-badge.status-acknowledged {
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+}
+
+/* 待处理：处置链路起点，沿用红色以保持优先级可见 */
+.status-badge.status-pending {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+}
+
+.status-badge.status-processing,
+.status-badge.status-active {
+    background-color: var(--color-info-bg);
+    color: var(--color-info-fg);
+}
+
+/* 退役 / 未知：中性灰，不与在线状态混淆 */
+.status-badge.status-retired,
+.status-badge.status-unknown {
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-fg);
+}
+
+/* 预警等级 */
+.level-badge.level-critical {
+    background-color: var(--level-critical-bg);
+    color: var(--level-critical-fg);
+}
+
+.level-badge.level-major {
+    background-color: var(--level-major-bg);
+    color: var(--level-major-fg);
+}
+
+.level-badge.level-minor {
+    background-color: var(--level-minor-bg);
+    color: var(--level-minor-fg);
+}
+
+.level-badge.level-info {
+    background-color: var(--level-info-bg);
+    color: var(--level-info-fg);
+}
+
+/*
+ * 诊断结论：故障独立语义（M-04）。
+ * 此前 fault 复用 confirmed，与"正常"同色同形，存在把故障读成正常的安全风险。
+ * 本条为安全关键改动，需人工评审与安全合规复核。
+ */
+.conclusion-status.fault {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+}
+
+/* 健康分三档（M-05）：与 dashboard 的 .eq-score.score-* 语义对齐；80/60 阈值不在本批调整 */
+.conclusion-status.healthy {
+    background-color: var(--health-healthy-bg);
+    color: var(--health-healthy-fg);
+}
+
+.conclusion-status.degraded {
+    background-color: var(--health-degraded-bg);
+    color: var(--health-degraded-fg);
+}
+
+.conclusion-status.risk {
+    background-color: var(--health-risk-bg);
+    color: var(--health-risk-fg);
+}

@@ -46,11 +46,13 @@
 {% block scripts %}
 <script>
 // 后端 verdict → 三态展示（C-AI-09：结论必须三态）
+// status 保留后端三态语义（confirmed/uncertain/insufficient），供统计与审计追溯；
+// variant 仅驱动 CSS 视觉变体（C-FE-07），不得用于业务判断（R-02）。
 const VERDICT_META = {
-    normal: { status: 'confirmed', label: '明确判定：正常' },
-    degraded: { status: 'uncertain', label: '不确定：存在退化迹象' },
-    fault: { status: 'confirmed', label: '明确判定：故障' },
-    insufficient: { status: 'insufficient', label: '数据不足' }
+    normal: { status: 'confirmed', variant: 'confirmed', label: '明确判定：正常' },
+    degraded: { status: 'uncertain', variant: 'uncertain', label: '不确定：存在退化迹象' },
+    fault: { status: 'confirmed', variant: 'fault', label: '明确判定：故障' },
+    insufficient: { status: 'insufficient', variant: 'insufficient', label: '数据不足' }
 };
 
 // 置信度枚举 → 百分比（不伪造具体概率，仅展示区间中值）
@@ -90,6 +92,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 function renderDiagnosisDetail(data) {
     const verdictMeta = VERDICT_META[data.verdict] || {
         status: 'insufficient',
+        variant: 'insufficient',
         label: '数据不足'
     };
     const confidenceMeta = CONFIDENCE_META[data.confidence] || { value: 0, label: '-' };
@@ -97,7 +100,7 @@ function renderDiagnosisDetail(data) {
     // 结论卡片
     document.getElementById('conclusion-card').innerHTML = `
         <div class="conclusion-header">
-            <span class="conclusion-status ${verdictMeta.status}">${verdictMeta.label}</span>
+            <span class="conclusion-status ${verdictMeta.variant}" data-status="${verdictMeta.status}">${verdictMeta.label}</span>
             <span class="conclusion-confidence">置信度：${confidenceMeta.label}</span>
         </div>
     `;

@@ -242,13 +242,13 @@
         ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
         for (var i = 0; i <= 5; i++) {
             var y = pad.t + ch - (i / 5) * ch;
-            ctx.fillStyle = '#9ca3af';
+            ctx.fillStyle = '#6b7280';
             ctx.fillText((yMin + (yMax - yMin) * i / 5).toFixed(0), pad.l - 6, y + 3);
             ctx.strokeStyle = '#e5e7eb';
             ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
         }
 
-        ctx.textAlign = 'center'; ctx.fillStyle = '#9ca3af';
+        ctx.textAlign = 'center'; ctx.fillStyle = '#6b7280';
         var step = Math.max(1, Math.ceil(labels.length / 7));
         labels.forEach(function(label, i) {
             if (i % step !== 0 && i !== labels.length - 1) return;
@@ -293,7 +293,7 @@
         ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
         for (var i = 0; i <= 5; i++) {
             var y = pad.t + ch - (i / 5) * ch;
-            ctx.fillStyle = '#9ca3af';
+            ctx.fillStyle = '#6b7280';
             ctx.fillText((max * i / 5).toFixed(0), pad.l - 6, y + 3);
             ctx.strokeStyle = '#e5e7eb';
             ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
@@ -304,7 +304,7 @@
             var barH = ((val || 0) / max) * ch, y = pad.t + ch - barH;
             ctx.fillStyle = colors[i] || _getColor(i);
             ctx.fillRect(x, y, barW, barH);
-            ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
+            ctx.fillStyle = '#6b7280'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
             ctx.fillText(labels[i] || '', x + barW / 2, h - pad.b + 14);
         });
     }
