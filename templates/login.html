@@ -6,12 +6,14 @@
 <div class="login-container">
     <div class="login-card">
         <h1 class="login-title">核电智能运维平台</h1>
-        <form id="login-form" class="login-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="login-subtitle">智能运维 · 安全可控</p>
+        
+        <form id="login-form" class="login-form" autocomplete="off">
+            <input type="hidden" name="csrf_token" id="csrf-token" value="{{ csrf_token }}">
             
             <div class="form-group">
                 <label for="username">用户名</label>
-                <input type="text" id="username" name="username" required placeholder="请输入用户名">
+                <input type="text" id="username" name="username" required placeholder="请输入用户名" autofocus>
             </div>
             
             <div class="form-group">
@@ -19,68 +21,260 @@
                 <input type="password" id="password" name="password" required placeholder="请输入密码">
             </div>
             
+            <!-- 首启强制改密模式 -->
             {% if must_change_password %}
-            <div class="form-group">
-                <label for="new_password">新密码</label>
-                <input type="password" id="new_password" name="new_password" required placeholder="请输入新密码">
-            </div>
-            <div class="alert alert-warning">
-                首次登录请修改密码
+            <div class="password-change-section">
+                <h3 class="section-title">首次登录请修改密码</h3>
+                
+                <div class="form-group">
+                    <label for="new_password">新密码</label>
+                    <input type="password" id="new_password" name="new_password" required placeholder="请输入新密码">
+                    <div class="password-strength" id="password-strength">
+                        <div class="strength-bar"></div>
+                        <span class="strength-text">密码强度</span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirm_password">确认新密码</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required placeholder="请再次输入新密码">
+                    <div class="password-match" id="password-match"></div>
+                </div>
+                
+                <div class="password-rules">
+                    <p>密码要求：</p>
+                    <ul>
+                        <li>至少 8 个字符</li>
+                        <li>包含大写字母、小写字母、数字</li>
+                        <li>不能包含用户名</li>
+                    </ul>
+                </div>
             </div>
             {% endif %}
             
+            <!-- 锁定倒计时 -->
+            <div id="lockout-notice" class="alert alert-warning" style="display: none;">
+                登录失败次数过多，请 <span id="lockout-timer">15</span> 分钟后再试
+            </div>
+            
+            <!-- 错误提示 -->
             <div id="login-error" class="alert alert-error" style="display: none;"></div>
             
-            <button type="submit" id="login-btn" class="btn btn-primary btn-block">登录</button>
+            <button type="submit" id="login-btn" class="btn btn-primary btn-block">
+                <span class="btn-text">登录</span>
+                <span class="btn-loading" style="display: none;">
+                    <span class="spinner"></span> 登录中...
+                </span>
+            </button>
         </form>
+        
+        <p class="login-footer">
+            首次登录请使用 bootstrap-token 文件中的口令
+        </p>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.getElementById('login-form').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const btn = document.getElementById('login-btn');
-    const errorDiv = document.getElementById('login-error');
-    
-    // 禁用按钮，显示加载状态
-    btn.disabled = true;
-    btn.textContent = '登录中...';
-    errorDiv.style.display = 'none';
-    
-    try {
-        const formData = new FormData(this);
-        const response = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-Token': formData.get('csrf_token'),
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                username: formData.get('username'),
-                password: formData.get('password'),
-                new_password: formData.get('new_password') || undefined
-            })
-        });
-        
-        const result = await response.json();
-        
-        if (result.code === 200) {
-            showToast('登录成功', 'success');
-            window.location.href = '/dashboard';
-        } else {
-            errorDiv.textContent = result.message || '登录失败';
-            errorDiv.style.display = 'block';
-            btn.disabled = false;
-            btn.textContent = '登录';
+(function() {
+    'use strict';
+
+    // 锁定状态管理
+    const LOCKOUT_KEY = 'login_lockout_until';
+    const MAX_ATTEMPTS = 5;
+    const LOCKOUT_MINUTES = 15;
+
+    // 检查锁定状态
+    function checkLockout() {
+        const until = sessionStorage.getItem(LOCKOUT_KEY);
+        if (until) {
+            const remaining = parseInt(until) - Date.now();
+            if (remaining > 0) {
+                showLockoutNotice(Math.ceil(remaining / 60000));
+                return false;
+            } else {
+                sessionStorage.removeItem(LOCKOUT_KEY);
+            }
         }
-    } catch (err) {
-        errorDiv.textContent = '网络错误，请稍后重试';
-        errorDiv.style.display = 'block';
-        btn.disabled = false;
-        btn.textContent = '登录';
+        return true;
     }
-});
+
+    // 显示锁定倒计时
+    function showLockoutNotice(minutes) {
+        const notice = document.getElementById('lockout-notice');
+        const timer = document.getElementById('lockout-timer');
+        notice.style.display = 'block';
+        timer.textContent = minutes;
+        
+        // 倒计时
+        const interval = setInterval(() => {
+            const until = sessionStorage.getItem(LOCKOUT_KEY);
+            if (!until) {
+                clearInterval(interval);
+                notice.style.display = 'none';
+                return;
+            }
+            const remaining = Math.ceil((parseInt(until) - Date.now()) / 60000);
+            if (remaining <= 0) {
+                clearInterval(interval);
+                notice.style.display = 'none';
+                sessionStorage.removeItem(LOCKOUT_KEY);
+            } else {
+                timer.textContent = remaining;
+            }
+        }, 60000);
+    }
+
+    // 密码强度检查
+    function checkPasswordStrength(password) {
+        let score = 0;
+        const checks = {
+            length: password.length >= 8,
+            lower: /[a-z]/.test(password),
+            upper: /[A-Z]/.test(password),
+            number: /[0-9]/.test(password),
+            special: /[!@#$%^&*(),.?":{}|<>]/.test(password)
+        };
+        
+        score += checks.length ? 25 : 0;
+        score += checks.lower ? 25 : 0;
+        score += checks.upper ? 25 : 0;
+        score += checks.number ? 25 : 0;
+        
+        const strengthBar = document.querySelector('#password-strength .strength-bar');
+        const strengthText = document.querySelector('#password-strength .strength-text');
+        
+        if (strengthBar) {
+            strengthBar.style.width = score + '%';
+            if (score < 50) {
+                strengthBar.style.backgroundColor = '#dc2626';
+                strengthText.textContent = '弱';
+            } else if (score < 75) {
+                strengthBar.style.backgroundColor = '#d97706';
+                strengthText.textContent = '中';
+            } else {
+                strengthBar.style.backgroundColor = '#059669';
+                strengthText.textContent = '强';
+            }
+        }
+        
+        return score >= 75;
+    }
+
+    // 密码匹配检查
+    function checkPasswordMatch() {
+        const newPassword = document.getElementById('new_password');
+        const confirmPassword = document.getElementById('confirm_password');
+        const matchMsg = document.getElementById('password-match');
+        
+        if (!newPassword || !confirmPassword || !matchMsg) return true;
+        
+        if (newPassword.value && confirmPassword.value) {
+            if (newPassword.value === confirmPassword.value) {
+                matchMsg.textContent = '✓ 密码一致';
+                matchMsg.style.color = '#059669';
+                return true;
+            } else {
+                matchMsg.textContent = '✗ 密码不一致';
+                matchMsg.style.color = '#dc2626';
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 登录处理
+    async function handleLogin(e) {
+        e.preventDefault();
+        
+        if (!checkLockout()) {
+            return;
+        }
+        
+        const btn = document.getElementById('login-btn');
+        const errorDiv = document.getElementById('login-error');
+        const csrfToken = document.getElementById('csrf-token').value;
+        
+        // 禁用按钮，显示加载状态
+        btn.disabled = true;
+        btn.querySelector('.btn-text').style.display = 'none';
+        btn.querySelector('.btn-loading').style.display = 'inline-flex';
+        errorDiv.style.display = 'none';
+        
+        try {
+            const formData = {
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value
+            };
+            
+            // 首启改密模式
+            const newPassword = document.getElementById('new_password');
+            if (newPassword && newPassword.value) {
+                formData.new_password = newPassword.value;
+            }
+            
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Token': csrfToken,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            const result = await response.json();
+            
+            if (result.code === 200) {
+                showToast('登录成功', 'success');
+                window.location.href = result.data.redirect || '/dashboard';
+            } else {
+                showError(result.message || '登录失败');
+                
+                // 检查是否需要锁定
+                if (result.data && result.data.failed_attempts >= MAX_ATTEMPTS) {
+                    sessionStorage.setItem(LOCKOUT_KEY, Date.now().getTime() + LOCKOUT_MINUTES * 60000);
+                    showLockoutNotice(LOCKOUT_MINUTES);
+                }
+            }
+        } catch (err) {
+            console.error('Login error:', err);
+            showError('网络错误，请稍后重试');
+        } finally {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').style.display = 'inline';
+            btn.querySelector('.btn-loading').style.display = 'none';
+        }
+    }
+
+    function showError(message) {
+        const errorDiv = document.getElementById('login-error');
+        errorDiv.textContent = message;
+        errorDiv.style.display = 'block';
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        // 检查锁定状态
+        checkLockout();
+        
+        // 绑定表单提交
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        
+        // 密码强度监听
+        const newPassword = document.getElementById('new_password');
+        if (newPassword) {
+            newPassword.addEventListener('input', function() {
+                checkPasswordStrength(this.value);
+            });
+        }
+        
+        // 密码匹配监听
+        const confirmPassword = document.getElementById('confirm_password');
+        if (confirmPassword) {
+            confirmPassword.addEventListener('input', checkPasswordMatch);
+        }
+    });
+})();
 </script>
 {% endblock %}
