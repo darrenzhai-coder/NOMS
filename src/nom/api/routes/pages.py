@@ -35,10 +35,10 @@ def create_pages_router(
     router = APIRouter()
     templates = Jinja2Templates(directory=str(templates_dir))
 
-    # 全局变量：注入公共变量（避免 context_processors 缓存问题）
-    templates.globals["app_name"] = settings.app.name
-    templates.globals["app_version"] = settings.app.version
-    templates.globals["csrf_token"] = ""
+    # 全局变量：注入公共变量
+    templates.env.globals["app_name"] = settings.app.name
+    templates.env.globals["app_version"] = settings.app.version
+    templates.env.globals["csrf_token"] = ""
 
     # 挂载静态资源
     router.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -56,58 +56,58 @@ def create_pages_router(
     @router.get("/login", response_class=HTMLResponse, name="login")
     async def login_page(request: Request) -> Any:
         """登录页。"""
-        return templates.TemplateResponse("login.html", {"request": request})
+        return templates.TemplateResponse("login.html", _ctx({"request": request}))
 
     @router.get("/dashboard", response_class=HTMLResponse, name="dashboard")
     async def dashboard_page(request: Request) -> Any:
         """首页态势。"""
-        return templates.TemplateResponse("dashboard.html", {"request": request})
+        return templates.TemplateResponse("dashboard.html", _ctx({"request": request}))
 
     @router.get("/equipment", response_class=HTMLResponse, name="equipment")
     async def equipment_page(request: Request) -> Any:
         """设备台账。"""
-        return templates.TemplateResponse("equipment.html", {"request": request})
+        return templates.TemplateResponse("equipment.html", _ctx({"request": request}))
 
     @router.get("/equipment/{equipment_id}", response_class=HTMLResponse, name="equipment_detail")
     async def equipment_detail_page(request: Request, equipment_id: str) -> Any:
         """设备 360 详情。"""
         return templates.TemplateResponse(
             "equipment_detail.html",
-            {"request": request, "equipment_id": equipment_id},
+            _ctx({"request": request, "equipment_id": equipment_id}),
         )
 
     @router.get("/warnings", response_class=HTMLResponse, name="warnings")
     async def warnings_page(request: Request) -> Any:
         """预警待办。"""
-        return templates.TemplateResponse("warnings.html", {"request": request})
+        return templates.TemplateResponse("warnings.html", _ctx({"request": request}))
 
     @router.get("/diagnosis/{diagnosis_id}", response_class=HTMLResponse, name="diagnosis_detail")
     async def diagnosis_detail_page(request: Request, diagnosis_id: str) -> Any:
         """诊断详情。"""
         return templates.TemplateResponse(
             "diagnosis_detail.html",
-            {"request": request, "diagnosis_id": diagnosis_id},
+            _ctx({"request": request, "diagnosis_id": diagnosis_id}),
         )
 
     @router.get("/analysis", response_class=HTMLResponse, name="analysis")
     async def analysis_page(request: Request) -> Any:
         """分析与节能。"""
-        return templates.TemplateResponse("analysis.html", {"request": request})
+        return templates.TemplateResponse("analysis.html", _ctx({"request": request}))
 
     @router.get("/reports", response_class=HTMLResponse, name="reports")
     async def reports_page(request: Request) -> Any:
         """报告。"""
-        return templates.TemplateResponse("reports.html", {"request": request})
+        return templates.TemplateResponse("reports.html", _ctx({"request": request}))
 
     @router.get("/settings", response_class=HTMLResponse, name="settings")
     async def settings_page(request: Request) -> Any:
         """设置。"""
-        return templates.TemplateResponse("settings.html", {"request": request})
+        return templates.TemplateResponse("settings.html", _ctx({"request": request}))
 
     @router.get("/self-check", response_class=HTMLResponse, name="self_check")
     async def self_check_page(request: Request) -> Any:
         """自检与平台信息。"""
-        return templates.TemplateResponse("self_check.html", {"request": request})
+        return templates.TemplateResponse("self_check.html", _ctx({"request": request}))
 
 
     _LOGGER.debug("页面路由已注册：10 个页面")
