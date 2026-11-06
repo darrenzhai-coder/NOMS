@@ -42,7 +42,11 @@ PAGES = [
 ]
 
 STATIC_PREFIXES = [
-    "/static/css/main.css",
+    "/static/css/tokens.css",
+    "/static/css/base.css",
+    "/static/css/layout.css",
+    "/static/css/components.css",
+    "/static/css/pages.css",
     "/static/js/app.js",
     "/static/js/request.js",
     "/static/js/components.js",

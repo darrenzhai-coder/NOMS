@@ -72,7 +72,11 @@ def create_pages_router(
 
     # 静态资源版本：取关键文件最新 mtime，避免前端改动后被浏览器缓存命中旧文件。
     asset_files = [
-        static_dir / "css" / "main.css",
+        static_dir / "css" / "tokens.css",
+        static_dir / "css" / "base.css",
+        static_dir / "css" / "layout.css",
+        static_dir / "css" / "components.css",
+        static_dir / "css" / "pages.css",
         static_dir / "js" / "app.js",
         static_dir / "js" / "components.js",
         static_dir / "js" / "runtime.js",

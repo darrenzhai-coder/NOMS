@@ -1,0 +1,98 @@
+/* 核电智能运维平台 - 设计 token（阶段 1：仅定义，不替换既有硬编码值） */
+
+:root {
+    /* 颜色系统 - WCAG AA 对比度 */
+    --color-primary: #1a56db;
+    --color-primary-hover: #1e40af;
+    --color-success: #059669;
+    --color-warning: #d97706;
+    --color-danger: #dc2626;
+    --color-info: #0284c7;
+    
+    /* 四态颜色（悬空 token：当前零引用，阶段 2 处理） */
+    --color-loaded: #059669;
+    --color-empty: #6b7280;
+    --color-error: #dc2626;
+    --color-forbidden: #f59e0b;
+    
+    /* 中性色 */
+    --color-text: #1f2937;
+    --color-text-light: #6b7280;
+    --color-bg: #f9fafb;
+    --color-bg-card: #ffffff;
+    --color-border: #e5e7eb;
+    
+    /* 语义色成对：bg/fg 取自现有徽章与提示色；-border 现有代码无对应 hex，本阶段不定义 */
+    --color-danger-bg: #fee2e2;
+    --color-danger-fg: #991b1b;
+    --color-warning-bg: #fef3c7;
+    --color-warning-fg: #92400e;
+    --color-success-bg: #d1fae5;
+    --color-success-fg: #065f46;
+    --color-info-bg: #dbeafe;
+    --color-info-fg: #1e40af;
+
+    /* 健康分：对应 .eq-score.score-* 现有语义色 */
+    --health-healthy: #059669;
+    --health-degraded: #d97706;
+    --health-risk: #dc2626;
+
+    /* 预警等级：同 .level-badge.level-* 现有取值 */
+    --level-critical-bg: #fee2e2;
+    --level-critical-fg: #991b1b;
+    --level-major-bg: #fed7aa;
+    --level-major-fg: #9a3412;
+    --level-minor-bg: #fef9c3;
+    --level-minor-fg: #854d0e;
+    --level-info-bg: #dbeafe;
+    --level-info-fg: #1e40af;
+
+    /* 字号阶梯：映射现有 8 种取值；2xs=13px 仅 dashboard 列表使用，规范档位待确认 */
+    --font-size-2xs: 0.8125rem;
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.125rem;
+    --font-size-xl: 1.25rem;
+    --font-size-2xl: 1.5rem;
+    --font-size-3xl: 1.75rem;
+
+    /* 间距：8px 网格；原 --spacing-* 保留兼容，阶段 2 再统一替换 */
+    --space-2xs: 0.125rem;
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 0.75rem;
+    --space-lg: 1rem;
+    --space-xl: 1.5rem;
+    --space-2xl: 2rem;
+
+    /* 间距（原值，兼容保留） */
+    --spacing-xs: 0.25rem;
+    --spacing-sm: 0.5rem;
+    --spacing-md: 1rem;
+    --spacing-lg: 1.5rem;
+    --spacing-xl: 2rem;
+    
+    /* 圆角 */
+    --radius-sm: 0.25rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-pill: 9999px;
+    
+    /* 阴影（--shadow-lg 现有代码无对应值，缺依据未定义） */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+
+    /* 层级：对应现有 z-index 50/65/70/100/1000；移动端顶栏 60 暂未纳入 */
+    --z-nav: 50;
+    --z-overlay: 65;
+    --z-drawer: 70;
+    --z-dialog: 100;
+    --z-toast: 1000;
+
+    /* 动效 */
+    --duration-fast: 0.15s;
+    --duration-base: 0.2s;
+    --duration-slow: 0.3s;
+    --ease-standard: ease-out;
+}

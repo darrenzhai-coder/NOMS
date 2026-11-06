@@ -1,0 +1,483 @@
+/* 核电智能运维平台 - 页面特例 */
+
+/* 结论卡片 (C-FE-05) */
+.conclusion-card {
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-lg);
+    box-shadow: var(--shadow-md);
+}
+
+.conclusion-card .conclusion-header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+}
+
+.conclusion-card .conclusion-status {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+}
+
+.conclusion-card .conclusion-status.confirmed { background-color: #d1fae5; color: #065f46; }
+.conclusion-card .conclusion-status.uncertain { background-color: #fef3c7; color: #92400e; }
+.conclusion-card .conclusion-status.insufficient { background-color: #f3f4f6; color: #4b5563; }
+
+.conclusion-card .conclusion-confidence {
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+.conclusion-card .evidence-list {
+    margin-top: var(--spacing-md);
+}
+
+.conclusion-card .evidence-item {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--spacing-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.conclusion-card .suggestions-list,
+.conclusion-card .actions-list {
+    margin-top: var(--spacing-md);
+}
+
+.conclusion-card .suggestions-list li,
+.conclusion-card .actions-list li {
+    margin-bottom: var(--spacing-xs);
+}
+
+/* 设置页：每个配置分组独立成卡片，避免多组表单连成一片无层次 */
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+    max-width: 720px;
+}
+
+.form-section {
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+.form-section h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-md);
+    color: var(--color-text);
+}
+
+/*
+ * 分析页双图：≥1200px 并排，避免两张 300px 图表纵向堆叠导致过长滚动。
+ * 容器仍保留确定高度，Chart.js 的 maintainAspectRatio:false 依赖它。
+ */
+@media (min-width: 1200px) {
+    .analysis-charts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--spacing-md);
+    }
+
+    .analysis-charts .section {
+        margin-bottom: 0;
+    }
+}
+
+/* 报告预览正文：后端返回的 HTML 片段，保证行距与段落节奏可读 */
+.report-preview {
+    line-height: 1.75;
+    color: var(--color-text);
+}
+
+.report-preview h1,
+.report-preview h2,
+.report-preview h3 {
+    margin: var(--spacing-md) 0 var(--spacing-sm);
+}
+
+.report-preview table {
+    margin: var(--spacing-md) 0;
+}
+
+.report-preview p {
+    margin-bottom: var(--spacing-sm);
+}
+
+/* 登录页 */
+.login-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /*
+     * 登录页嵌在 .app-main 的 main-content 内，下方还有 footer。
+     * 若仍用 100vh，会与主内容 padding、页脚叠加，必然出现纵向滚动条。
+     * 预留页脚与间距后按视口居中（数值需在 768px/375px 实测微调）。
+     */
+    min-height: calc(100vh - 8rem);
+    padding: var(--spacing-lg);
+}
+
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    padding: var(--spacing-xl);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+}
+
+.login-title {
+    text-align: center;
+    margin-bottom: var(--spacing-sm);
+}
+
+.login-subtitle {
+    text-align: center;
+    margin-bottom: var(--spacing-lg);
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+.login-form {
+    margin-top: var(--spacing-lg);
+}
+
+.login-footer {
+    margin-top: var(--spacing-lg);
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+}
+
+/* 首启改密：强度条与规则提示 */
+.password-change-section {
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.password-strength {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-xs);
+}
+
+.strength-bar {
+    flex: 1;
+    height: 4px;
+    background-color: var(--color-border);
+    border-radius: 9999px;
+    transition: background-color 0.2s;
+}
+
+.strength-bar.level-weak { background-color: var(--color-danger); }
+.strength-bar.level-medium { background-color: var(--color-warning); }
+.strength-bar.level-strong { background-color: var(--color-success); }
+
+.strength-text {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    white-space: nowrap;
+}
+
+.password-match {
+    margin-top: var(--spacing-xs);
+    font-size: 0.75rem;
+    color: var(--color-danger);
+}
+
+.password-rules {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+}
+
+.password-rules ul {
+    margin: var(--spacing-xs) 0 0 var(--spacing-md);
+}
+
+/* 自检结果 */
+.check-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.check-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    padding: var(--spacing-sm);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-md);
+}
+
+.check-status {
+    font-weight: 500;
+}
+
+/* 自检结论必须有可辨语义色：通过/未通过不能同色同形 */
+.check-status.status-ok { color: var(--color-success); }
+.check-status.status-fail { color: var(--color-danger); }
+
+/* ===== Dashboard 紧凑型仪表盘布局 ===== */
+
+.dashboard-compact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+
+/* KPI 指标条 */
+.kpi-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--spacing-sm);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-sm) var(--spacing-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.kpi-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--spacing-xs) 0;
+    border-right: 1px solid var(--color-border);
+}
+
+.kpi-item:last-child {
+    border-right: none;
+}
+
+.kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    line-height: 1.2;
+}
+
+.kpi-value.kpi-success { color: var(--color-success); }
+.kpi-value.kpi-warning { color: var(--color-warning); }
+
+.kpi-label {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    margin-top: 2px;
+}
+
+/* 四态容器（紧凑模式：loaded 后隐藏） */
+.state-compact {
+    min-height: auto;
+}
+
+.state-compact[data-state="loaded"] {
+    display: none;
+}
+
+.state-compact:not([data-state="loaded"]) {
+    padding: var(--spacing-xl);
+    text-align: center;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+/* 主区域：左 60% + 右 40% */
+.dashboard-main {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: var(--spacing-md);
+    align-items: stretch;
+}
+
+.dashboard-left,
+.dashboard-right {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.dashboard-right {
+    gap: var(--spacing-md);
+}
+
+/* 关注设备紧凑列表 */
+.equipment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-xs);
+    box-shadow: var(--shadow-sm);
+    flex: 1;
+    overflow: hidden;
+}
+
+.equipment-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.equipment-row:hover {
+    background-color: var(--color-bg);
+}
+
+.eq-name {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eq-score {
+    font-weight: 700;
+    font-size: 0.875rem;
+    min-width: 2rem;
+    text-align: right;
+}
+
+.eq-score.score-healthy { color: var(--color-success); }
+.eq-score.score-degraded { color: var(--color-warning); }
+.eq-score.score-risk { color: var(--color-danger); }
+
+.eq-status {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    white-space: nowrap;
+}
+
+.eq-warn {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    min-width: 1.5rem;
+    text-align: center;
+    background-color: var(--color-bg);
+    border-radius: 9999px;
+    padding: 1px 6px;
+}
+
+/* 小图表容器 */
+.chart-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.chart-sm {
+    height: 180px;
+    padding: var(--spacing-sm);
+}
+
+/* 底部预警统计 */
+.dashboard-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.warning-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--spacing-sm);
+}
+
+.warn-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-md);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    border-left: 3px solid var(--color-border);
+}
+
+.warn-item.warn-critical { border-left-color: var(--color-danger); }
+.warn-item.warn-major { border-left-color: #ea580c; }
+.warn-item.warn-minor { border-left-color: var(--color-warning); }
+.warn-item.warn-info { border-left-color: var(--color-info); }
+
+.warn-count {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.warn-label {
+    font-size: 0.8125rem;
+    color: var(--color-text-light);
+}
+
+/* ===== Dashboard 响应式适配 ===== */
+
+@media (max-width: 1024px) {
+    .dashboard-main {
+        grid-template-columns: 1fr;
+    }
+
+    .kpi-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .kpi-item:nth-child(2) {
+        border-right: none;
+    }
+
+    .warning-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .chart-sm {
+        height: 200px;
+    }
+}
+
+@media (max-width: 640px) {
+    .kpi-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .kpi-item {
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .kpi-item:last-child {
+        border-bottom: none;
+    }
+
+    .warning-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .equipment-row {
+        /*
+         * 窄屏保留预警计数：告警可见性优先。
+         * 4 个子项中仅隐藏 .eq-status，剩余名称/评分/计数按 1fr auto auto 排布。
+         */
+        grid-template-columns: 1fr auto auto;
+        font-size: 0.75rem;
+    }
+
+    .eq-status {
+        display: none;
+    }
+}

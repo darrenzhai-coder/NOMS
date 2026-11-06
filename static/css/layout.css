@@ -1,0 +1,394 @@
+/* 核电智能运维平台 - 布局 */
+
+.nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-sm) var(--spacing-md);
+    color: var(--color-text-light);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: background-color 0.2s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    background-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.nav-link.active {
+    color: var(--color-primary);
+    font-weight: 500;
+}
+
+.user-name {
+    font-weight: 500;
+}
+
+/* 主内容区：宽度上限由 .app-main .main-content{max-width:none} 与大屏 1600px 规则接管 */
+.main-content {
+    padding: var(--spacing-lg);
+    margin: 0 auto;
+}
+
+/* 页脚 */
+.footer {
+    margin-top: var(--spacing-xl);
+    padding: var(--spacing-lg);
+    border-top: 1px solid var(--color-border);
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+.footer-info {
+    display: flex;
+    justify-content: center;
+    gap: var(--spacing-lg);
+    margin-bottom: var(--spacing-sm);
+}
+
+.footer-disclaimer {
+    color: var(--color-warning);
+}
+
+/* 标题 */
+.page-title {
+    font-size: 1.75rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-lg);
+    color: var(--color-text);
+}
+
+/* 页面头部：标题与操作区同一行，避免按钮换行额外消耗一行高度 */
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm) var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+}
+
+.page-header .page-title {
+    margin-bottom: 0;
+}
+
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+/* 返回链接：在详情页独占首行，不与标题挤在一行 */
+.back-link {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+    text-decoration: none;
+}
+
+.back-link:hover {
+    color: var(--color-primary);
+}
+
+.section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-md);
+    color: var(--color-text);
+}
+
+/* 内容区块：统一多 section 页面之间的纵向节奏 */
+.section {
+    margin-bottom: var(--spacing-xl);
+}
+
+.section:last-child {
+    margin-bottom: 0;
+}
+
+/* 辅助文字：弱化“数据不足/待确认”等说明，同时保持 AA 对比度 */
+.text-muted {
+    color: var(--color-text-light);
+    font-size: 0.875rem;
+}
+
+@media (max-width: 1024px) {
+    /*
+     * 必须同时写 .app-main .main-content：SPA 布局那条规则特异性为 0,2,0，
+     * 只写 .main-content（0,1,0）会被永久压制，窄屏留白收不下来。
+     */
+    .main-content,
+    .app-main .main-content {
+        padding: var(--spacing-md);
+    }
+}
+
+/* 登录页不参与常规内容区留白，避免与 .login-container 再叠加一层 */
+.app-layout.is-login .app-main .main-content {
+    padding: 0;
+    max-width: none;
+}
+
+.app-layout.is-login .footer {
+    margin-top: 0;
+}
+
+/* ===== SPA 侧边栏布局 ===== */
+
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.app-layout.is-login {
+    display: block;
+}
+
+.app-layout.is-login .sidebar {
+    display: none;
+}
+
+/* 左侧导航栏 */
+.sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background-color: var(--color-bg-card);
+    border-right: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    /*
+     * 用户下拉菜单需向上溢出侧边栏；若这里用 overflow-y:auto，
+     * 按 CSS 规范 overflow-x 会被计算为 auto，形成双轴裁剪。
+     * 滚动职责下放给 .sidebar-nav。
+     */
+    overflow: visible;
+    z-index: 50;
+}
+
+.sidebar-header {
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    text-decoration: none;
+    color: var(--color-primary);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.brand-logo {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-nav {
+    flex: 1;
+    /* 允许 flex 子项收缩，否则内容超长时会把 sidebar-footer 顶出视口 */
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--spacing-sm);
+    overflow-y: auto;
+}
+
+.sidebar-nav .nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    color: var(--color-text-light);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: background-color 0.2s, color 0.2s;
+    font-size: 0.875rem;
+}
+
+.sidebar-nav .nav-link:hover {
+    background-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.sidebar-nav .nav-link.active {
+    background-color: var(--color-primary);
+    color: white;
+}
+
+.sidebar-nav .nav-icon {
+    font-size: 1.125rem;
+    width: 1.5rem;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.sidebar-nav .nav-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+    padding: var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+    flex-shrink: 0;
+}
+
+/* 右侧主区域 */
+.app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.app-main .main-content {
+    flex: 1;
+    padding: var(--spacing-lg);
+    max-width: none;
+    margin: 0;
+}
+
+/* 移动端顶栏与遮罩：桌面/平板不占位 */
+.mobile-topbar,
+.mobile-overlay {
+    display: none;
+}
+
+/*
+ * 侧边栏响应式：≤768px 改为抽屉式。
+ * 原方案折叠为 56px 图标条，但触屏没有 hover，
+ * 用户无法展开用户菜单、也无法退出登录，因此改为可滑出的抽屉。
+ */
+@media (max-width: 768px) {
+    .mobile-topbar {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-sm);
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        padding: var(--spacing-sm) var(--spacing-md);
+        background-color: var(--color-bg-card);
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        font-size: 1.125rem;
+        line-height: 1;
+        color: var(--color-text);
+        background: none;
+        border: none;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+    }
+
+    .mobile-menu-btn:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .mobile-brand {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-text);
+    }
+
+    .mobile-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.4);
+        z-index: 65;
+    }
+
+    .mobile-overlay[hidden] {
+        display: none;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 240px;
+        height: 100%;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        z-index: 70;
+        box-shadow: var(--shadow-md);
+    }
+
+    .sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    /* 抽屉内恢复完整导航文案与用户信息，不再折叠为图标条 */
+    .sidebar-brand .brand-name,
+    .sidebar-nav .nav-text {
+        display: inline;
+    }
+
+    .sidebar-footer .user-info {
+        display: flex;
+    }
+
+    .sidebar-nav .nav-link {
+        justify-content: flex-start;
+        padding: var(--spacing-sm) var(--spacing-md);
+    }
+
+    .user-menu {
+        justify-content: flex-start;
+    }
+
+    /* 触屏没有 hover：点击用户菜单区域即可展开下拉 */
+    .user-menu:focus-within .user-dropdown,
+    .user-menu.is-open .user-dropdown {
+        display: block;
+    }
+}
+
+/* 动效降级：抽屉不做位移动画 */
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
+}
+
+/* ===== 大屏适配（≥1600px） ===== */
+/*
+ * 侧边栏布局取消了 .main-content 的 1440px 上限，
+ * 值班大屏（2560px）下表格与表单会被拉满、行长过长。
+ * 此处重新约束内容宽度（1600px 为建议值，需按实际大屏实测微调）。
+ */
+@media (min-width: 1600px) {
+    .app-main .main-content {
+        width: 100%;
+        max-width: 1600px;
+        margin-inline: auto;
+    }
+}
