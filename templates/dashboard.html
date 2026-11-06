@@ -3,96 +3,126 @@
 {% block title %}首页态势 - 核电智能运维平台{% endblock %}
 
 {% block content %}
-<div class="dashboard">
-    <h1 class="page-title">首页态势</h1>
-    
-    <!-- 四态容器 -->
-    <div id="dashboard-state" class="state-container" data-state="loading">
+<div class="dashboard dashboard-compact">
+    <!-- KPI 指标条 -->
+    <div class="kpi-bar">
+        <div class="kpi-item">
+            <span class="kpi-value" id="kpi-total">-</span>
+            <span class="kpi-label">设备总数</span>
+        </div>
+        <div class="kpi-item">
+            <span class="kpi-value kpi-success" id="kpi-running">-</span>
+            <span class="kpi-label">运行中</span>
+        </div>
+        <div class="kpi-item">
+            <span class="kpi-value" id="kpi-health">-</span>
+            <span class="kpi-label">平均健康分</span>
+        </div>
+        <div class="kpi-item">
+            <span class="kpi-value kpi-warning" id="kpi-warnings">-</span>
+            <span class="kpi-label">活跃预警</span>
+        </div>
+    </div>
+
+    <!-- 四态容器（加载/错误态覆盖，loaded 后隐藏） -->
+    <div id="dashboard-state" class="state-container state-compact" data-state="loading">
         <div class="state-loading">加载中...</div>
         <div class="state-empty">暂无数据</div>
         <div class="state-error">加载失败</div>
         <div class="state-forbidden">无权限访问</div>
     </div>
-    
-    <!-- Top-N 关注设备 -->
-    <section class="section">
-        <h2 class="section-title">关注设备</h2>
-        <div id="top-equipment" class="card-grid"></div>
-    </section>
-    
-    <!-- 健康分布与趋势 -->
-    <section class="section">
-        <div class="row">
-            <div class="col-6">
+
+    <!-- 主区域：左关注设备 + 右图表 -->
+    <div class="dashboard-main">
+        <!-- 左列：关注设备紧凑列表 -->
+        <section class="dashboard-left">
+            <h2 class="section-title">关注设备</h2>
+            <div id="top-equipment" class="equipment-list"></div>
+        </section>
+
+        <!-- 右列：健康分布 + 健康趋势 -->
+        <section class="dashboard-right">
+            <div class="chart-block">
                 <h2 class="section-title">健康分布</h2>
-                <div class="chart-container">
+                <div class="chart-container chart-sm">
                     <canvas id="health-chart"></canvas>
                 </div>
             </div>
-            <div class="col-6">
+            <div class="chart-block">
                 <h2 class="section-title">健康趋势</h2>
-                <div class="chart-container">
+                <div class="chart-container chart-sm">
                     <canvas id="trend-chart"></canvas>
                 </div>
             </div>
-        </div>
-    </section>
-    
-    <!-- 预警等级统计 -->
-    <section class="section">
+        </section>
+    </div>
+
+    <!-- 底部：预警等级统计 -->
+    <section class="dashboard-bottom">
         <h2 class="section-title">预警等级统计</h2>
-        <div id="warning-stats" class="stats-grid"></div>
+        <div id="warning-stats" class="warning-bar"></div>
     </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// 页面加载完成后初始化图表
 document.addEventListener('DOMContentLoaded', async function() {
     const stateContainer = document.getElementById('dashboard-state');
-    
+
     try {
         stateContainer.dataset.state = 'loading';
-        
-        // 加载数据
-        const [equipmentRes, healthRes, trendRes, warningRes] = await Promise.all([
+
+        // 并行加载所有数据（含 overview 用于 KPI）
+        const [overviewRes, equipmentRes, healthRes, trendRes, warningRes] = await Promise.all([
+            fetch('/api/dashboard/overview'),
             fetch('/api/equipment/top'),
             fetch('/api/health/distribution'),
             fetch('/api/health/trend'),
             fetch('/api/warning/stats')
         ]);
-        
+
         if (!equipmentRes.ok) throw new Error('加载失败');
-        
+
+        const overview = await overviewRes.json();
         const equipment = await equipmentRes.json();
         const health = await healthRes.json();
         const trend = await trendRes.json();
         const warning = await warningRes.json();
-        
-        // 渲染关注设备
+
+        // 渲染 KPI 指标条
+        renderKPI(overview.data);
+
+        // 渲染关注设备（紧凑列表）
         renderTopEquipment(equipment.data);
-        
-        // 创建健康分布饼图
-        createChart('health-chart', 'pie', health.data, {
-            title: '设备健康分布'
-        });
-        
-        // 创建趋势折线图
-        createChart('trend-chart', 'line', trend.data, {
-            title: '健康趋势'
-        });
-        
-        // 渲染预警统计
+
+        // 创建健康分布饼图（dict → [{label, value}]）
+        const healthData = Object.entries(health.data).map(([k, v]) => ({label: k, value: v}));
+        createChart('health-chart', 'pie', healthData, { title: '设备健康分布' });
+
+        // 创建趋势折线图（{date, avgHealth} → {label, value}）
+        const trendData = trend.data.map(d => ({label: d.date, value: d.avgHealth}));
+        createChart('trend-chart', 'line', trendData, { title: '健康趋势' });
+
+        // 渲染预警统计（横条）
         renderWarningStats(warning.data);
-        
+
         stateContainer.dataset.state = 'loaded';
-        
+
     } catch (err) {
         console.error('Dashboard loading error:', err);
         stateContainer.dataset.state = 'error';
     }
 });
+
+function renderKPI(data) {
+    if (!data) return;
+    document.getElementById('kpi-total').textContent = data.totalEquipment ?? '-';
+    document.getElementById('kpi-running').textContent = data.runningEquipment ?? '-';
+    document.getElementById('kpi-health').textContent =
+        data.avgHealth != null ? Number(data.avgHealth).toFixed(1) : '-';
+    document.getElementById('kpi-warnings').textContent = data.totalWarnings ?? '-';
+}
 
 function renderTopEquipment(data) {
     const container = document.getElementById('top-equipment');
@@ -100,24 +130,33 @@ function renderTopEquipment(data) {
         container.innerHTML = '<p class="empty-text">暂无关注设备</p>';
         return;
     }
-    
-    container.innerHTML = data.map(eq => `
-        <div class="card equipment-card">
-            <h3>${eq.name}</h3>
-            <p>健康分: ${eq.health_score}</p>
-            <p>状态: ${eq.status}</p>
-        </div>
-    `).join('');
+
+    container.innerHTML = data.map(eq => {
+        const sc = eq.healthScore >= 80 ? 'score-healthy'
+                 : eq.healthScore >= 60 ? 'score-degraded'
+                 : 'score-risk';
+        return `
+            <div class="equipment-row" data-id="${eq.id}">
+                <span class="eq-name" title="${eq.name}">${eq.name}</span>
+                <span class="eq-score ${sc}">${eq.healthScore}</span>
+                <span class="eq-status">${eq.status}</span>
+                <span class="eq-warn">${eq.warningCount || 0}</span>
+            </div>
+        `;
+    }).join('');
 }
 
 function renderWarningStats(data) {
     const container = document.getElementById('warning-stats');
     if (!data) return;
-    
+
+    const labels = { critical: '严重', major: '重要', minor: '一般', info: '提示' };
+    const cls = { critical: 'warn-critical', major: 'warn-major', minor: 'warn-minor', info: 'warn-info' };
+
     container.innerHTML = Object.entries(data).map(([level, count]) => `
-        <div class="stat-card stat-${level.toLowerCase()}">
-            <span class="stat-count">${count}</span>
-            <span class="stat-label">${level}</span>
+        <div class="warn-item ${cls[level] || ''}">
+            <span class="warn-count">${count}</span>
+            <span class="warn-label">${labels[level] || level}</span>
         </div>
     `).join('');
 }

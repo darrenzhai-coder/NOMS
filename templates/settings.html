@@ -4,7 +4,9 @@
 
 {% block content %}
 <div class="settings-page">
-    <h1 class="page-title">设置</h1>
+    <div class="page-header">
+        <h1 class="page-title">设置</h1>
+    </div>
     
     <!-- 四态容器 -->
     <div id="settings-state" class="state-container" data-state="loaded">
@@ -20,80 +22,109 @@
             <h2>个人信息</h2>
             <div class="form-group">
                 <label for="user-name">用户名</label>
-                <input type="text" id="user-name" value="{{ current_user.name }}">
+                <input type="text" id="user-name" value="{{ current_user.name or '' }}" readonly>
+            </div>
+            <div class="form-group">
+                <label for="user-role">角色</label>
+                <input type="text" id="user-role" value="{{ current_user.role or '' }}" readonly>
             </div>
             <div class="form-group">
                 <label for="user-email">邮箱</label>
-                <input type="email" id="user-email" value="{{ current_user.email }}">
+                <input type="email" id="user-email" value="{{ current_user.email or '' }}" placeholder="未设置（待确认用户邮箱字段）" readonly>
             </div>
+            <p class="text-muted">个人信息由管理员维护，当前页面只读。</p>
         </div>
         
         <div class="form-section">
             <h2>修改密码</h2>
             <div class="form-group">
                 <label for="current-password">当前密码</label>
-                <input type="password" id="current-password">
+                <input type="password" id="current-password" autocomplete="current-password">
             </div>
             <div class="form-group">
                 <label for="new-password">新密码</label>
-                <input type="password" id="new-password">
+                <input type="password" id="new-password" autocomplete="new-password">
             </div>
             <div class="form-group">
                 <label for="confirm-password">确认新密码</label>
-                <input type="password" id="confirm-password">
+                <input type="password" id="confirm-password" autocomplete="new-password">
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" id="change-password-btn">修改密码</button>
             </div>
         </div>
         
         <div class="form-section">
             <h2>通知设置</h2>
             <div class="form-group checkbox-group">
-                <label>
-                    <input type="checkbox" checked> 邮件通知
-                </label>
+                <label><input type="checkbox" disabled> 邮件通知（演示环境未启用）</label>
             </div>
             <div class="form-group checkbox-group">
-                <label>
-                    <input type="checkbox" checked> 预警推送
-                </label>
+                <label><input type="checkbox" disabled> 预警推送（演示环境未启用）</label>
             </div>
-        </div>
-        
-        <div class="form-actions">
-            <button class="btn btn-primary" id="save-settings-btn">保存设置</button>
+            <p class="text-muted">待确认：通知渠道、订阅范围与发送策略。</p>
         </div>
     </div>
 </div>
+{% endblock %}
 
 {% block scripts %}
 <script>
-document.getElementById('save-settings-btn').addEventListener('click', async function() {
-    const btn = this;
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('change-password-btn').addEventListener('click', changePassword);
+});
+
+async function changePassword() {
+    const btn = document.getElementById('change-password-btn');
+    const oldPassword = document.getElementById('current-password').value;
+    const newPassword = document.getElementById('new-password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+
+    if (!oldPassword || !newPassword) {
+        showToast('请填写当前密码和新密码', 'error');
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        showToast('两次输入的新密码不一致', 'error');
+        return;
+    }
+
+    // CSRF 采用 double-submit：请求头须与 csrf_token Cookie 一致
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrfMeta && csrfMeta.content) {
+        headers['X-CSRF-Token'] = csrfMeta.content;
+    }
+
     btn.disabled = true;
-    btn.textContent = '保存中...';
-    
+    btn.textContent = '提交中...';
+
     try {
-        const response = await fetch('/api/settings', {
+        const response = await fetch('/api/auth/password', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: headers,
+            credentials: 'include',
             body: JSON.stringify({
-                name: document.getElementById('user-name').value,
-                email: document.getElementById('user-email').value,
-                current_password: document.getElementById('current-password').value,
-                new_password: document.getElementById('new-password').value
+                old_password: oldPassword,
+                new_password: newPassword
             })
         });
-        
+        const payload = await response.json().catch(function() { return {}; });
+
         if (response.ok) {
-            showToast('设置已保存', 'success');
+            showToast('密码已更新', 'success');
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
         } else {
-            showToast('保存失败', 'error');
+            showToast(payload.message || '修改失败', 'error');
         }
     } catch (err) {
         showToast('网络错误', 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = '保存设置';
+        btn.textContent = '修改密码';
     }
-});
+}
 </script>
 {% endblock %}

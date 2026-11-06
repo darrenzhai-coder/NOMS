@@ -1,51 +1,49 @@
-<nav class="navbar">
-    <div class="navbar-brand">
-        <a href="/">
-            <span class="brand-logo">⚛️</span>
-            <span class="brand-name">核电智能运维平台</span>
+<div class="sidebar-header">
+    <a href="/dashboard" class="sidebar-brand">
+        <span class="brand-logo">⚛️</span>
+        <span class="brand-name">核电智能运维平台</span>
+    </a>
+</div>
+
+<nav class="sidebar-nav">
+    {% for page in pages %}
+        {% if not page.requires_auth or current_user.is_authenticated %}
+        <a href="{{ page.route }}" class="nav-link {% if current_route == page.route %}active{% endif %}">
+            <span class="nav-icon">{{ page.icon }}</span>
+            <span class="nav-text">{{ page.name }}</span>
         </a>
-    </div>
-    
-    <div class="navbar-menu">
-        {% for page in pages %}
-            {% if not page.requires_auth or current_user.is_authenticated %}
-            <a href="{{ page.route }}" class="nav-link {% if current_route == page.route %}active{% endif %}">
-                <span class="nav-icon">{{ page.icon }}</span>
-                <span class="nav-text">{{ page.name }}</span>
-            </a>
-            {% endif %}
-        {% endfor %}
-    </div>
-    
-    <div class="navbar-right">
-        {% if current_user.is_authenticated %}
-        <div class="user-menu">
-            <div class="user-avatar">
-                {% if current_user.avatar %}
-                    <img src="{{ current_user.avatar }}" alt="{{ current_user.name }}">
-                {% else %}
-                    <div class="avatar-placeholder">{{ current_user.name[0:1] }}</div>
-                {% endif %}
-            </div>
-            <div class="user-info">
-                <span class="user-name">{{ current_user.name }}</span>
-                <span class="user-role">{{ current_user.role }}</span>
-            </div>
-            <div class="user-dropdown">
-                <a href="/settings" class="dropdown-item">个人信息</a>
-                <a href="/settings/password" class="dropdown-item">修改密码</a>
-                <div class="dropdown-divider"></div>
-                <form id="logout-form" action="/api/auth/logout" method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="dropdown-item dropdown-logout">退出登录</button>
-                </form>
-            </div>
-        </div>
-        {% else %}
-        <a href="/login" class="btn btn-login">登录</a>
         {% endif %}
-    </div>
+    {% endfor %}
 </nav>
+
+<div class="sidebar-footer">
+    {% if current_user.is_authenticated %}
+    <div class="user-menu">
+        <div class="user-avatar">
+            {% if current_user.avatar %}
+                <img src="{{ current_user.avatar }}" alt="{{ current_user.name }}">
+            {% else %}
+                <div class="avatar-placeholder">{{ current_user.name[0:1] }}</div>
+            {% endif %}
+        </div>
+        <div class="user-info">
+            <span class="user-name">{{ current_user.name }}</span>
+            <span class="user-role">{{ current_user.role }}</span>
+        </div>
+        <div class="user-dropdown">
+            <a href="/settings" class="dropdown-item">个人信息</a>
+            <a href="/settings/password" class="dropdown-item">修改密码</a>
+            <div class="dropdown-divider"></div>
+            <form id="logout-form" action="/api/auth/logout" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="dropdown-item dropdown-logout">退出登录</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <a href="/login" class="btn btn-login">登录</a>
+    {% endif %}
+</div>
 
 <style>
 .user-menu {
@@ -54,14 +52,22 @@
     align-items: center;
     gap: var(--spacing-sm);
     cursor: pointer;
+    padding: var(--spacing-sm);
+    border-radius: var(--radius-md);
+    transition: background-color 0.2s;
+}
+
+.user-menu:hover {
+    background-color: var(--color-bg);
 }
 
 .user-avatar {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     overflow: hidden;
     background-color: var(--color-primary);
+    flex-shrink: 0;
 }
 
 .user-avatar img {
@@ -78,16 +84,21 @@
     justify-content: center;
     color: white;
     font-weight: 600;
+    font-size: 0.875rem;
 }
 
 .user-info {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 
 .user-name {
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .user-role {
@@ -97,7 +108,8 @@
 
 .user-dropdown {
     position: absolute;
-    top: 100%;
+    bottom: 100%;
+    left: 0;
     right: 0;
     background-color: var(--color-bg-card);
     border-radius: var(--radius-md);
@@ -106,6 +118,7 @@
     display: none;
     min-width: 150px;
     z-index: 100;
+    margin-bottom: var(--spacing-xs);
 }
 
 .user-menu:hover .user-dropdown {

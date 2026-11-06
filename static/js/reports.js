@@ -200,13 +200,13 @@
             if (!dialog || !preview) return;
             if (title) title.textContent = report.title || '报告预览';
             preview.innerHTML = this._buildPreviewHtml(report);
-            dialog.style.display = 'block';
+            dialog.classList.add('is-open');
         }
 
         /** 隐藏预览对话框 */
         _hidePreviewDialog() {
             const dialog = this.container.querySelector('#report-dialog');
-            if (dialog) dialog.style.display = 'none';
+            if (dialog) dialog.classList.remove('is-open');
             this.currentReport = null;
         }
 

@@ -30,18 +30,23 @@
         }
 
         const ctx = canvas.getContext('2d');
-        const chart = new Chart(ctx, {
-            type: type,
-            data: _buildChartData(type, data, options),
-            options: _buildChartOptions(type, options)
-        });
+        const chartData = _buildChartData(type, data, options);
+        const chartOptions = _buildChartOptions(type, options);
+
+        let chart;
+        if (typeof Chart !== 'undefined') {
+            // Chart.js 可用 → 使用 Chart.js 渲染
+            chart = new Chart(ctx, { type: type, data: chartData, options: chartOptions });
+        } else {
+            // Chart.js 不可用 → Canvas 2D fallback
+            chart = _renderCanvasChart(canvas, ctx, type, chartData, chartOptions);
+        }
 
         _chartInstances.set(canvasId, chart);
 
-        // 添加 dispose 方法
         chart.dispose = function() {
             _chartInstances.delete(canvasId);
-            this.destroy();
+            if (this.destroy) this.destroy();
         };
 
         return chart;
@@ -154,6 +159,160 @@
         if (score >= 80) return '#059669'; // 绿
         if (score >= 60) return '#d97706'; // 黄
         return '#dc2626'; // 红
+    }
+
+    // ============================================================
+    // Canvas 2D fallback（Chart.js 不可用时使用原生 Canvas API）
+    // ============================================================
+
+    function _renderCanvasChart(canvas, ctx, type, data, options) {
+        if (!canvas.width || !canvas.height) {
+            const p = canvas.parentElement;
+            canvas.width = (p && p.clientWidth) || 400;
+            canvas.height = (p && p.clientHeight) || 300;
+        }
+        const w = canvas.width, h = canvas.height;
+        const fn = type === 'pie' ? _renderCanvasPie
+                 : type === 'line' ? _renderCanvasLine
+                 : type === 'bar'  ? _renderCanvasBar
+                 : _renderCanvasDefault;
+        fn(ctx, w, h, data, options);
+        return {
+            destroy: function() { ctx.clearRect(0, 0, w, h); },
+            update:  function() { fn(ctx, w, h, data, options); }
+        };
+    }
+
+    function _renderCanvasPie(ctx, w, h, data) {
+        ctx.clearRect(0, 0, w, h);
+        const labels = data.labels || [];
+        const ds = (data.datasets && data.datasets[0]) || {};
+        const values = ds.data || [];
+        const colors = ds.backgroundColor || [];
+        const total = values.reduce(function(s, v) { return s + (v || 0); }, 0);
+
+        if (total === 0) {
+            ctx.fillStyle = '#6b7280'; ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center'; ctx.fillText('暂无数据', w / 2, h / 2);
+            return;
+        }
+
+        var cx = w * 0.35, cy = h / 2, r = Math.min(w * 0.28, h * 0.38);
+        var angle = -Math.PI / 2;
+        values.forEach(function(val, i) {
+            var slice = ((val || 0) / total) * 2 * Math.PI;
+            ctx.beginPath(); ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, angle, angle + slice); ctx.closePath();
+            ctx.fillStyle = colors[i] || _getColor(i); ctx.fill();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+            angle += slice;
+        });
+
+        var lx = w * 0.68, ly = cy - labels.length * 11;
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
+        labels.forEach(function(label, i) {
+            ctx.fillStyle = colors[i] || _getColor(i);
+            ctx.fillRect(lx, ly, 12, 12);
+            ctx.fillStyle = '#374151';
+            ctx.fillText(label + ': ' + (values[i] || 0), lx + 16, ly + 10);
+            ly += 22;
+        });
+    }
+
+    function _renderCanvasLine(ctx, w, h, data) {
+        ctx.clearRect(0, 0, w, h);
+        var labels = data.labels || [];
+        var ds = (data.datasets && data.datasets[0]) || {};
+        var values = ds.data || [];
+        var color = ds.borderColor || '#1a56db';
+
+        if (values.length === 0) {
+            ctx.fillStyle = '#6b7280'; ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center'; ctx.fillText('暂无数据', w / 2, h / 2);
+            return;
+        }
+
+        var pad = { t: 20, r: 20, b: 35, l: 45 };
+        var cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+        var vals = values.map(function(v) { return v || 0; });
+        var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+        var range = hi - lo || 1;
+        var yMin = Math.floor(lo - range * 0.1), yMax = Math.ceil(hi + range * 0.1);
+
+        ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+        for (var i = 0; i <= 5; i++) {
+            var y = pad.t + ch - (i / 5) * ch;
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText((yMin + (yMax - yMin) * i / 5).toFixed(0), pad.l - 6, y + 3);
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        }
+
+        ctx.textAlign = 'center'; ctx.fillStyle = '#9ca3af';
+        var step = Math.max(1, Math.ceil(labels.length / 7));
+        labels.forEach(function(label, i) {
+            if (i % step !== 0 && i !== labels.length - 1) return;
+            var x = pad.l + (i / (labels.length - 1 || 1)) * cw;
+            ctx.fillText(label, x, h - pad.b + 14);
+        });
+
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        vals.forEach(function(val, i) {
+            var x = pad.l + (i / (vals.length - 1 || 1)) * cw;
+            var y = pad.t + ch - ((val - yMin) / (yMax - yMin)) * ch;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        vals.forEach(function(val, i) {
+            var x = pad.l + (i / (vals.length - 1 || 1)) * cw;
+            var y = pad.t + ch - ((val - yMin) / (yMax - yMin)) * ch;
+            ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.fill();
+        });
+    }
+
+    function _renderCanvasBar(ctx, w, h, data) {
+        ctx.clearRect(0, 0, w, h);
+        var labels = data.labels || [];
+        var ds = (data.datasets && data.datasets[0]) || {};
+        var values = ds.data || [];
+        var colors = ds.backgroundColor || [];
+
+        if (values.length === 0) {
+            ctx.fillStyle = '#6b7280'; ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center'; ctx.fillText('暂无数据', w / 2, h / 2);
+            return;
+        }
+
+        var pad = { t: 20, r: 20, b: 35, l: 45 };
+        var cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+        var max = Math.max.apply(null, values.map(function(v) { return v || 0; })) || 1;
+        var barW = cw / values.length * 0.7, gap = cw / values.length * 0.3;
+
+        ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+        for (var i = 0; i <= 5; i++) {
+            var y = pad.t + ch - (i / 5) * ch;
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText((max * i / 5).toFixed(0), pad.l - 6, y + 3);
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        }
+
+        values.forEach(function(val, i) {
+            var x = pad.l + i * (barW + gap) + gap / 2;
+            var barH = ((val || 0) / max) * ch, y = pad.t + ch - barH;
+            ctx.fillStyle = colors[i] || _getColor(i);
+            ctx.fillRect(x, y, barW, barH);
+            ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
+            ctx.fillText(labels[i] || '', x + barW / 2, h - pad.b + 14);
+        });
+    }
+
+    function _renderCanvasDefault(ctx, w, h) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#6b7280'; ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText('不支持的图表类型', w / 2, h / 2);
     }
 
     /**
@@ -304,6 +463,10 @@
     window.createConclusionCard = createConclusionCard;
     window.createStateContainer = createStateContainer;
     window.createPagination = createPagination;
+    window.destroyAllCharts = function() {
+        _chartInstances.forEach(function(chart) { if (chart.destroy) chart.destroy(); });
+        _chartInstances.clear();
+    };
 
     // 页面卸载时清理图表
     window.addEventListener('beforeunload', function() {

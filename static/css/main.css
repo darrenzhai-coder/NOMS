@@ -58,6 +58,12 @@ body {
     background-color: var(--color-bg);
 }
 
+/* 键盘焦点可见性基线（WCAG 2.4.7）：鼠标点击不出现焦点环，Tab 导航必须可见 */
+:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
 /* 导航栏 */
 .navbar {
     display: flex;
@@ -149,11 +155,102 @@ body {
     color: var(--color-text);
 }
 
+/* 页面头部：标题与操作区同一行，避免按钮换行额外消耗一行高度 */
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm) var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+}
+
+.page-header .page-title {
+    margin-bottom: 0;
+}
+
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+/* 返回链接：在详情页独占首行，不与标题挤在一行 */
+.back-link {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+    text-decoration: none;
+}
+
+.back-link:hover {
+    color: var(--color-primary);
+}
+
 .section-title {
     font-size: 1.125rem;
     font-weight: 600;
     margin-bottom: var(--spacing-md);
     color: var(--color-text);
+}
+
+/* 内容区块：统一多 section 页面之间的纵向节奏 */
+.section {
+    margin-bottom: var(--spacing-xl);
+}
+
+.section:last-child {
+    margin-bottom: 0;
+}
+
+/* 辅助文字：弱化“数据不足/待确认”等说明，同时保持 AA 对比度 */
+.text-muted {
+    color: var(--color-text-light);
+    font-size: 0.875rem;
+}
+
+/* 筛选栏：预警页多控件横向排列，避免紧贴排列 */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-lg);
+}
+
+/*
+ * 脱离 .form-group 的裸控件（筛选栏、搜索栏）此前没有任何样式，
+ * 与表单内控件外观不一致。这里统一为同一套输入外观。
+ */
+.filter-bar select,
+.filter-bar input,
+.search-bar input,
+.search-bar select {
+    padding: var(--spacing-sm) var(--spacing-md);
+    font: inherit;
+    font-size: 0.875rem;
+    min-height: 2.25rem;
+    color: var(--color-text);
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition: border-color 0.2s;
+}
+
+.filter-bar select:focus,
+.filter-bar input:focus,
+.search-bar input:focus,
+.search-bar select:focus {
+    border-color: var(--color-primary);
+}
+
+.filter-bar select:focus-visible,
+.filter-bar input:focus-visible,
+.search-bar input:focus-visible,
+.search-bar select:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
 }
 
 /* 卡片 */
@@ -164,11 +261,6 @@ body {
     box-shadow: var(--shadow-sm);
 }
 
-.card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: var(--spacing-md);
-}
 
 /* 按钮 */
 .btn {
@@ -239,14 +331,50 @@ body {
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-    outline: none;
     border-color: var(--color-primary);
+}
+
+/* 键盘焦点必须可见（WCAG 2.4.7）：鼠标点击不出框，Tab 导航显示焦点环 */
+.form-group input:focus-visible,
+.form-group select:focus-visible,
+.form-group textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
 }
 
 .checkbox-group label {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
+}
+
+/* 设置页：每个配置分组独立成卡片，避免多组表单连成一片无层次 */
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+    max-width: 720px;
+}
+
+.form-section {
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+.form-section h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: var(--spacing-md);
+    color: var(--color-text);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-md);
+    margin-top: var(--spacing-md);
 }
 
 /* 表格 */
@@ -301,6 +429,15 @@ tr:hover {
 .status-badge.status-active { background-color: #dbeafe; color: #1e40af; }
 .status-badge.status-acknowledged { background-color: #fef3c7; color: #92400e; }
 .status-badge.status-resolved { background-color: #d1fae5; color: #065f46; }
+/*
+ * 预警处置四态：待处理 → 处理中 → 已确认 → 已解决。
+ * 原样式表缺 pending/processing，导致两种状态退化为无背景纯文本。
+ * 色板为与现有体系对齐的建议值，最终配色待设计确认。
+ */
+.status-badge.status-pending { background-color: #fee2e2; color: #991b1b; }
+.status-badge.status-processing { background-color: #dbeafe; color: #1e40af; }
+/* 后端出现未登记状态值时的降级样式，避免徽章完全失去视觉 */
+.status-badge.status-unknown { background-color: #f3f4f6; color: #4b5563; }
 
 /* 预警等级颜色 */
 .level-badge.level-critical { background-color: #fee2e2; color: #991b1b; }
@@ -311,6 +448,15 @@ tr:hover {
 /* 四态容器 (C-FE-04) */
 .state-container {
     min-height: 200px;
+}
+
+/*
+ * 加载完成后容器退场，避免 Page Header 与正文之间残留 200px 死空白。
+ * 四态子元素在非对应状态下均为 display:none，若容器仍占位就会形成大块空白。
+ * dashboard 使用 .state-compact 覆盖 min-height，此规则对其无副作用。
+ */
+.state-container[data-state="loaded"] {
+    display: none;
 }
 
 .state-loading,
@@ -396,6 +542,22 @@ tr:hover {
     height: 100% !important;
 }
 
+/*
+ * 分析页双图：≥1200px 并排，避免两张 300px 图表纵向堆叠导致过长滚动。
+ * 容器仍保留确定高度，Chart.js 的 maintainAspectRatio:false 依赖它。
+ */
+@media (min-width: 1200px) {
+    .analysis-charts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--spacing-md);
+    }
+
+    .analysis-charts .section {
+        margin-bottom: 0;
+    }
+}
+
 /* 统计卡片 */
 .stats-grid,
 .savings-grid,
@@ -467,6 +629,11 @@ tr:hover {
 }
 
 /* 对话框 */
+/*
+ * 默认隐藏，打开时由 JS 加 .is-open。
+ * 禁止再用内联 style.display = 'block'：内联样式会覆盖这里的 display:flex，
+ * 使遮罩变成块级元素，弹窗贴到视口左上角而非居中。
+ */
 .dialog {
     position: fixed;
     top: 0;
@@ -474,10 +641,14 @@ tr:hover {
     width: 100%;
     height: 100%;
     background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     z-index: 100;
+}
+
+.dialog.is-open {
+    display: flex;
 }
 
 .dialog-content {
@@ -501,6 +672,26 @@ tr:hover {
     margin-top: var(--spacing-lg);
 }
 
+/* 报告预览正文：后端返回的 HTML 片段，保证行距与段落节奏可读 */
+.report-preview {
+    line-height: 1.75;
+    color: var(--color-text);
+}
+
+.report-preview h1,
+.report-preview h2,
+.report-preview h3 {
+    margin: var(--spacing-md) 0 var(--spacing-sm);
+}
+
+.report-preview table {
+    margin: var(--spacing-md) 0;
+}
+
+.report-preview p {
+    margin-bottom: var(--spacing-sm);
+}
+
 /* 分页 */
 .pagination {
     display: flex;
@@ -521,7 +712,12 @@ tr:hover {
         justify-content: center;
     }
     
-    .main-content {
+    /*
+     * 必须同时写 .app-main .main-content：SPA 布局那条规则特异性为 0,2,0，
+     * 只写 .main-content（0,1,0）会被永久压制，窄屏留白收不下来。
+     */
+    .main-content,
+    .app-main .main-content {
         padding: var(--spacing-md);
     }
     
@@ -537,18 +733,123 @@ tr:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 100vh;
+    /*
+     * 登录页嵌在 .app-main 的 main-content 内，下方还有 footer。
+     * 若仍用 100vh，会与主内容 padding、页脚叠加，必然出现纵向滚动条。
+     * 预留页脚与间距后按视口居中（数值需在 768px/375px 实测微调）。
+     */
+    min-height: calc(100vh - 8rem);
+    padding: var(--spacing-lg);
+}
+
+/* 登录页不参与常规内容区留白，避免与 .login-container 再叠加一层 */
+.app-layout.is-login .app-main .main-content {
+    padding: 0;
+    max-width: none;
+}
+
+.app-layout.is-login .footer {
+    margin-top: 0;
 }
 
 .login-card {
     width: 100%;
     max-width: 400px;
     padding: var(--spacing-xl);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
 }
 
 .login-title {
     text-align: center;
+    margin-bottom: var(--spacing-sm);
+}
+
+.login-subtitle {
+    text-align: center;
     margin-bottom: var(--spacing-lg);
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+.login-form {
+    margin-top: var(--spacing-lg);
+}
+
+.login-footer {
+    margin-top: var(--spacing-lg);
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+}
+
+/* 首启改密：强度条与规则提示 */
+.password-change-section {
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.password-strength {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-xs);
+}
+
+.strength-bar {
+    flex: 1;
+    height: 4px;
+    background-color: var(--color-border);
+    border-radius: 9999px;
+    transition: background-color 0.2s;
+}
+
+.strength-bar.level-weak { background-color: var(--color-danger); }
+.strength-bar.level-medium { background-color: var(--color-warning); }
+.strength-bar.level-strong { background-color: var(--color-success); }
+
+.strength-text {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    white-space: nowrap;
+}
+
+.password-match {
+    margin-top: var(--spacing-xs);
+    font-size: 0.75rem;
+    color: var(--color-danger);
+}
+
+.password-rules {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+}
+
+.password-rules ul {
+    margin: var(--spacing-xs) 0 0 var(--spacing-md);
+}
+
+/* 按钮加载态：文字与加载提示互斥显示，需保持水平对齐 */
+.btn-text,
+.btn-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.spinner {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
 /* 搜索栏 */
@@ -614,6 +915,10 @@ tr:hover {
     font-weight: 500;
 }
 
+/* 自检结论必须有可辨语义色：通过/未通过不能同色同形 */
+.check-status.status-ok { color: var(--color-success); }
+.check-status.status-fail { color: var(--color-danger); }
+
 /* 警告提示 */
 .alert {
     padding: var(--spacing-sm) var(--spacing-md);
@@ -629,4 +934,523 @@ tr:hover {
 .alert-error {
     background-color: #fee2e2;
     color: #991b1b;
+}
+/* ===== Dashboard 紧凑型仪表盘布局 ===== */
+
+.dashboard-compact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+
+/* KPI 指标条 */
+.kpi-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--spacing-sm);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-sm) var(--spacing-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.kpi-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--spacing-xs) 0;
+    border-right: 1px solid var(--color-border);
+}
+
+.kpi-item:last-child {
+    border-right: none;
+}
+
+.kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    line-height: 1.2;
+}
+
+.kpi-value.kpi-success { color: var(--color-success); }
+.kpi-value.kpi-warning { color: var(--color-warning); }
+
+.kpi-label {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    margin-top: 2px;
+}
+
+/* 四态容器（紧凑模式：loaded 后隐藏） */
+.state-compact {
+    min-height: auto;
+}
+
+.state-compact[data-state="loaded"] {
+    display: none;
+}
+
+.state-compact:not([data-state="loaded"]) {
+    padding: var(--spacing-xl);
+    text-align: center;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+/* 主区域：左 60% + 右 40% */
+.dashboard-main {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: var(--spacing-md);
+    align-items: stretch;
+}
+
+.dashboard-left,
+.dashboard-right {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.dashboard-right {
+    gap: var(--spacing-md);
+}
+
+/* 关注设备紧凑列表 */
+.equipment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-xs);
+    box-shadow: var(--shadow-sm);
+    flex: 1;
+    overflow: hidden;
+}
+
+.equipment-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: var(--spacing-sm);
+    align-items: center;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.equipment-row:hover {
+    background-color: var(--color-bg);
+}
+
+.eq-name {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eq-score {
+    font-weight: 700;
+    font-size: 0.875rem;
+    min-width: 2rem;
+    text-align: right;
+}
+
+.eq-score.score-healthy { color: var(--color-success); }
+.eq-score.score-degraded { color: var(--color-warning); }
+.eq-score.score-risk { color: var(--color-danger); }
+
+.eq-status {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    white-space: nowrap;
+}
+
+.eq-warn {
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+    min-width: 1.5rem;
+    text-align: center;
+    background-color: var(--color-bg);
+    border-radius: 9999px;
+    padding: 1px 6px;
+}
+
+/* 小图表容器 */
+.chart-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.chart-sm {
+    height: 180px;
+    padding: var(--spacing-sm);
+}
+
+/* 底部预警统计 */
+.dashboard-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.warning-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--spacing-sm);
+}
+
+.warn-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-md);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    border-left: 3px solid var(--color-border);
+}
+
+.warn-item.warn-critical { border-left-color: var(--color-danger); }
+.warn-item.warn-major { border-left-color: #ea580c; }
+.warn-item.warn-minor { border-left-color: var(--color-warning); }
+.warn-item.warn-info { border-left-color: var(--color-info); }
+
+.warn-count {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.warn-label {
+    font-size: 0.8125rem;
+    color: var(--color-text-light);
+}
+
+/* ===== Dashboard 响应式适配 ===== */
+
+@media (max-width: 1024px) {
+    .dashboard-main {
+        grid-template-columns: 1fr;
+    }
+
+    .kpi-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .kpi-item:nth-child(2) {
+        border-right: none;
+    }
+
+    .warning-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .chart-sm {
+        height: 200px;
+    }
+}
+
+@media (max-width: 640px) {
+    .kpi-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .kpi-item {
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .kpi-item:last-child {
+        border-bottom: none;
+    }
+
+    .warning-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .equipment-row {
+        /*
+         * 窄屏保留预警计数：告警可见性优先。
+         * 4 个子项中仅隐藏 .eq-status，剩余名称/评分/计数按 1fr auto auto 排布。
+         */
+        grid-template-columns: 1fr auto auto;
+        font-size: 0.75rem;
+    }
+
+    .eq-status {
+        display: none;
+    }
+}
+/* ===== SPA 侧边栏布局 ===== */
+
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.app-layout.is-login {
+    display: block;
+}
+
+.app-layout.is-login .sidebar {
+    display: none;
+}
+
+/* 左侧导航栏 */
+.sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background-color: var(--color-bg-card);
+    border-right: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    /*
+     * 用户下拉菜单需向上溢出侧边栏；若这里用 overflow-y:auto，
+     * 按 CSS 规范 overflow-x 会被计算为 auto，形成双轴裁剪。
+     * 滚动职责下放给 .sidebar-nav。
+     */
+    overflow: visible;
+    z-index: 50;
+}
+
+.sidebar-header {
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    text-decoration: none;
+    color: var(--color-primary);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.brand-logo {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-nav {
+    flex: 1;
+    /* 允许 flex 子项收缩，否则内容超长时会把 sidebar-footer 顶出视口 */
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--spacing-sm);
+    overflow-y: auto;
+}
+
+.sidebar-nav .nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    color: var(--color-text-light);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: background-color 0.2s, color 0.2s;
+    font-size: 0.875rem;
+}
+
+.sidebar-nav .nav-link:hover {
+    background-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.sidebar-nav .nav-link.active {
+    background-color: var(--color-primary);
+    color: white;
+}
+
+.sidebar-nav .nav-icon {
+    font-size: 1.125rem;
+    width: 1.5rem;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.sidebar-nav .nav-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+    padding: var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+    flex-shrink: 0;
+}
+
+/* 右侧主区域 */
+.app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.app-main .main-content {
+    flex: 1;
+    padding: var(--spacing-lg);
+    max-width: none;
+    margin: 0;
+}
+
+/* 移动端顶栏与遮罩：桌面/平板不占位 */
+.mobile-topbar,
+.mobile-overlay {
+    display: none;
+}
+
+/*
+ * 侧边栏响应式：≤768px 改为抽屉式。
+ * 原方案折叠为 56px 图标条，但触屏没有 hover，
+ * 用户无法展开用户菜单、也无法退出登录，因此改为可滑出的抽屉。
+ */
+@media (max-width: 768px) {
+    .mobile-topbar {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-sm);
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        padding: var(--spacing-sm) var(--spacing-md);
+        background-color: var(--color-bg-card);
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        font-size: 1.125rem;
+        line-height: 1;
+        color: var(--color-text);
+        background: none;
+        border: none;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+    }
+
+    .mobile-menu-btn:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .mobile-brand {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-text);
+    }
+
+    .mobile-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background-color: rgba(0, 0, 0, 0.4);
+        z-index: 65;
+    }
+
+    .mobile-overlay[hidden] {
+        display: none;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 240px;
+        height: 100%;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        z-index: 70;
+        box-shadow: var(--shadow-md);
+    }
+
+    .sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    /* 抽屉内恢复完整导航文案与用户信息，不再折叠为图标条 */
+    .sidebar-brand .brand-name,
+    .sidebar-nav .nav-text {
+        display: inline;
+    }
+
+    .sidebar-footer .user-info {
+        display: flex;
+    }
+
+    .sidebar-nav .nav-link {
+        justify-content: flex-start;
+        padding: var(--spacing-sm) var(--spacing-md);
+    }
+
+    .user-menu {
+        justify-content: flex-start;
+    }
+
+    /* 触屏没有 hover：点击用户菜单区域即可展开下拉 */
+    .user-menu:focus-within .user-dropdown,
+    .user-menu.is-open .user-dropdown {
+        display: block;
+    }
+}
+
+/* 动效降级：抽屉不做位移动画 */
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
+}
+/* ===== 大屏适配（≥1600px） ===== */
+/*
+ * 侧边栏布局取消了 .main-content 的 1440px 上限，
+ * 值班大屏（2560px）下表格与表单会被拉满、行长过长。
+ * 此处重新约束内容宽度（1600px 为建议值，需按实际大屏实测微调）。
+ */
+@media (min-width: 1600px) {
+    .app-main .main-content {
+        width: 100%;
+        max-width: 1600px;
+        margin-inline: auto;
+    }
+}
+
+/* ===== 动效降级（无障碍 / WCAG 2.3.3） ===== */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

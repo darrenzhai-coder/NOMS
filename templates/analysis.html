@@ -4,7 +4,9 @@
 
 {% block content %}
 <div class="analysis-page">
-    <h1 class="page-title">分析与节能</h1>
+    <div class="page-header">
+        <h1 class="page-title">分析与节能</h1>
+    </div>
     
     <!-- 四态容器 -->
     <div id="analysis-state" class="state-container" data-state="loading">
@@ -14,14 +16,28 @@
         <div class="state-forbidden">无权限访问</div>
     </div>
     
-    <!-- 设备利用率 -->
+    <!-- 概览统计 -->
     <section class="section">
-        <h2 class="section-title">设备利用率</h2>
-        <div class="chart-container">
-            <canvas id="utilization-chart"></canvas>
-        </div>
-        <div id="utilization-stats" class="stats-grid"></div>
+        <h2 class="section-title">设备概览</h2>
+        <div id="analysis-stats" class="stats-grid"></div>
     </section>
+    
+    <!-- 健康分布 + 健康趋势：≥1200px 并排，减少纵向滚动 -->
+    <div class="analysis-charts">
+        <section class="section">
+            <h2 class="section-title">健康等级分布</h2>
+            <div class="chart-container">
+                <canvas id="distribution-chart"></canvas>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">近 7 天平均健康分</h2>
+            <div class="chart-container">
+                <canvas id="trend-chart"></canvas>
+            </div>
+        </section>
+    </div>
     
     <!-- 节能测算 -->
     <section class="section">
@@ -39,20 +55,28 @@
 
 {% block scripts %}
 <script>
+// 健康等级英文码 → 中文标签
+const HEALTH_LABELS = {
+    HEALTHY: '健康',
+    DEGRADED: '退化',
+    AT_RISK: '风险',
+    CRITICAL: '严重',
+    FAILED: '失效'
+};
+
 document.addEventListener('DOMContentLoaded', async function() {
     const stateContainer = document.getElementById('analysis-state');
-    
+
     try {
         stateContainer.dataset.state = 'loading';
-        
-        const response = await fetch('/api/analysis');
-        
+
+        // 使用真实存在的分析概览端点
+        const response = await fetch('/api/analysis/summary');
         if (!response.ok) throw new Error('加载失败');
-        
+
         const result = await response.json();
-        renderAnalysis(result.data);
+        renderAnalysis(result.data || {});
         stateContainer.dataset.state = 'loaded';
-        
     } catch (err) {
         console.error('Load analysis error:', err);
         stateContainer.dataset.state = 'error';
@@ -60,47 +84,61 @@ document.addEventListener('DOMContentLoaded', async function() {
 });
 
 function renderAnalysis(data) {
-    // 设备利用率
-    createChart('utilization-chart', 'bar', data.utilization || [], {
-        title: '设备利用率',
-        xLabel: '设备',
-        yLabel: '利用率',
-        max: 100
-    });
-    
-    // 利用率统计
-    document.getElementById('utilization-stats').innerHTML = `
+    const distribution = data.healthDistribution || {};
+    const trend = data.trend || [];
+
+    // 概览统计
+    document.getElementById('analysis-stats').innerHTML = `
         <div class="stat-card">
-            <span class="stat-value">${data.avg_utilization || 0}%</span>
-            <span class="stat-label">平均利用率</span>
-        </div>
-        <div class="stat-card">
-            <span class="stat-value">${data.total_equipment || 0}</span>
+            <span class="stat-value">${data.totalEquipment || 0}</span>
             <span class="stat-label">设备总数</span>
         </div>
         <div class="stat-card">
-            <span class="stat-value">${data.running_equipment || 0}</span>
+            <span class="stat-value">${data.runningEquipment || 0}</span>
             <span class="stat-label">运行设备</span>
         </div>
+        <div class="stat-card">
+            <span class="stat-value">${data.avgHealth === null || data.avgHealth === undefined ? '-' : data.avgHealth}</span>
+            <span class="stat-label">平均健康分</span>
+        </div>
     `;
-    
-    // 节能测算
+
+    // 健康分布：{ HEALTHY: 5, ... } → [{ label, value }]
+    const distributionData = Object.keys(distribution).map(function(key) {
+        return { label: HEALTH_LABELS[key] || key, value: distribution[key] || 0 };
+    });
+    createChart('distribution-chart', 'bar', distributionData, {
+        title: '健康等级分布',
+        xLabel: '健康等级',
+        yLabel: '设备数'
+    });
+
+    // 趋势：[{ date, avgHealth }] → [{ label, value }]
+    const trendData = trend.map(function(point) {
+        return {
+            label: (point.date || '').slice(5),
+            value: point.avgHealth || 0
+        };
+    });
+    createChart('trend-chart', 'line', trendData, {
+        title: '平均健康分',
+        xLabel: '日期',
+        yLabel: '健康分'
+    });
+
+    // 能耗 / 碳减排：后端未接入能耗数据源，按“数据不足”展示，不编造数值
     document.getElementById('energy-savings').innerHTML = `
         <div class="savings-card">
-            <h3>预计年节能量</h3>
-            <p class="savings-value">${formatNumber(data.energy?.kwh, 0)} kWh</p>
-        </div>
-        <div class="savings-card">
-            <h3>预计年节省电费</h3>
-            <p class="savings-value">${formatNumber(data.energy?.cost, 0)} 元</p>
+            <h3>数据不足</h3>
+            <p class="savings-value">暂未接入电量/热耗数据源</p>
+            <p class="text-muted">待确认：节能测算口径与数据来源（需业务方提供）。</p>
         </div>
     `;
-    
-    // 碳减排测算
     document.getElementById('carbon-reduction').innerHTML = `
         <div class="savings-card">
-            <h3>预计年碳减排</h3>
-            <p class="savings-value">${formatNumber(data.carbon?.co2, 0)} kg CO₂</p>
+            <h3>数据不足</h3>
+            <p class="savings-value">暂未接入燃料/排放因子数据</p>
+            <p class="text-muted">待确认：碳减排核算方法与排放因子版本。</p>
         </div>
     `;
 }

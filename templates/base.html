@@ -6,9 +6,8 @@
     <meta name="csrf-token" content="{{ csrf_token }}">
     <meta name="client-tz" content="{{ client_tz }}">
     <title>{% block title %}核电智能运维平台{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/main.css?v={{ asset_version }}">
     <script>
-        // 全局配置
         var CURRENT_USER = {{ current_user|tojson }};
         var APP_CONFIG = {
             version: "{{ version }}",
@@ -17,33 +16,57 @@
     </script>
 </head>
 <body>
-    <!-- 导航栏 -->
-    {% include "partials/navbar.html" %}
+    <div class="app-layout{% if current_route == '/login' %} is-login{% endif %}">
+        <!-- 左侧导航栏（登录页隐藏） -->
+        {% if current_route != '/login' %}
+        <aside class="sidebar" id="app-sidebar">
+            {% include "partials/navbar.html" %}
+        </aside>
+        {% endif %}
 
-    <!-- 主内容区 -->
-    <main class="main-content">
-        {% block content %}{% endblock %}
-    </main>
+        <!-- 右侧主区域 -->
+        <div class="app-main">
+            {% if current_route != '/login' %}
+            <!-- 移动端顶栏：>768px 隐藏，≤768px 提供抽屉入口 -->
+            <header class="mobile-topbar">
+                <button class="mobile-menu-btn" id="mobile-menu-btn" type="button"
+                        aria-label="打开导航菜单" aria-controls="app-sidebar" aria-expanded="false">☰</button>
+                <span class="mobile-brand">核电智能运维平台</span>
+            </header>
+            <div class="mobile-overlay" id="mobile-overlay" hidden></div>
+            {% endif %}
+            <main class="main-content">
+                <div id="app-content">
+                    {% block content %}{% endblock %}
+                </div>
+            </main>
 
-    <!-- 页脚 -->
-    <footer class="footer">
-        <div class="footer-info">
-            <span>核电智能运维平台 v{{ version }}</span>
-            <span>© 2026 核能运维</span>
+            <!-- 页脚 -->
+            <footer class="footer">
+                <div class="footer-info">
+                    <span>核电智能运维平台 v{{ version }}</span>
+                    <span>© 2026 核能运维</span>
+                </div>
+                <div class="footer-disclaimer">
+                    本平台仅供参考，诊断结论不作为生产控制指令。如需操作，请按正式规程并经值长/运行人员确认。
+                </div>
+            </footer>
         </div>
-        <div class="footer-disclaimer">
-            本平台仅供参考，诊断结论不作为生产控制指令。如需操作，请按正式规程并经值长/运行人员确认。
-        </div>
-    </footer>
+    </div>
 
     <!-- Toast 容器 -->
     <div id="toast-container" class="toast-container"></div>
 
-    <!-- 脚本 -->
-    <script src="/static/js/runtime.js"></script>
-    <script src="/static/js/request.js"></script>
-    <script src="/static/js/components.js"></script>
-    <script src="/static/js/app.js"></script>
-    {% block scripts %}{% endblock %}
+    <!-- 全局脚本（只加载一次） -->
+    <script src="/static/js/vendor/chart.js?v={{ asset_version }}"></script>
+    <script src="/static/js/runtime.js?v={{ asset_version }}"></script>
+    <script src="/static/js/request.js?v={{ asset_version }}"></script>
+    <script src="/static/js/components.js?v={{ asset_version }}"></script>
+    <script src="/static/js/app.js?v={{ asset_version }}"></script>
+
+    <!-- 页面特定脚本（template 包裹不自动执行，由 app.js 提取执行） -->
+    <template id="page-scripts">
+        {% block scripts %}{% endblock %}
+    </template>
 </body>
 </html>

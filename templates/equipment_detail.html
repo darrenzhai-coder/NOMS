@@ -29,12 +29,10 @@
         <div id="health-card" class="conclusion-card"></div>
     </section>
     
-    <!-- 时序曲线 -->
+    <!-- 传感器读数 -->
     <section class="section">
-        <h2 class="section-title">时序曲线</h2>
-        <div class="chart-container">
-            <canvas id="time-series-chart"></canvas>
-        </div>
+        <h2 class="section-title">传感器读数</h2>
+        <div id="sensor-readings" class="table-container"></div>
     </section>
     
     <!-- 诊断历史 -->
@@ -51,7 +49,7 @@
     
     <!-- 数据质量 -->
     <section class="section">
-        <h2 class="section-title">数据质量</h2>
+        <h2 class="section-title">数据质量与 RUL</h2>
         <div id="data-quality"></div>
     </section>
 </div>
@@ -61,28 +59,25 @@
 <script>
 document.addEventListener('DOMContentLoaded', async function() {
     const pathParts = window.location.pathname.split('/');
-    const equipmentId = pathParts[pathParts.length - 1];
-    
+    const equipmentId = decodeURIComponent(pathParts[pathParts.length - 1]);
     const stateContainer = document.getElementById('detail-state');
-    
+
     try {
         stateContainer.dataset.state = 'loading';
-        
-        const response = await fetch(`/api/equipment/${equipmentId}`);
-        
+        const response = await fetch(`/api/equipment/${encodeURIComponent(equipmentId)}`);
+
         if (!response.ok) {
-            if (response.status === 404) {
-                stateContainer.dataset.state = 'empty';
-            } else {
-                stateContainer.dataset.state = 'error';
-            }
+            stateContainer.dataset.state = response.status === 404 ? 'empty' : 'error';
             return;
         }
-        
+
         const result = await response.json();
+        if (!result.data) {
+            stateContainer.dataset.state = 'empty';
+            return;
+        }
         renderEquipmentDetail(result.data);
         stateContainer.dataset.state = 'loaded';
-        
     } catch (err) {
         console.error('Load equipment detail error:', err);
         stateContainer.dataset.state = 'error';
@@ -90,55 +85,138 @@ document.addEventListener('DOMContentLoaded', async function() {
 });
 
 function renderEquipmentDetail(data) {
-    // 基本信息
-    document.getElementById('equipment-name').textContent = data.name;
-    
-    const infoContainer = document.getElementById('basic-info');
-    infoContainer.innerHTML = `
-        <div class="info-item">
-            <span class="info-label">设备编码</span>
-            <span class="info-value">${data.code}</span>
+    document.getElementById('equipment-name').textContent = data.name || '设备详情';
+
+    // 基本信息（字段与后端驼峰命名一致）
+    document.getElementById('basic-info').innerHTML = `
+        <div class="info-item"><span class="info-label">设备编码</span><span class="info-value">${data.code || '-'}</span></div>
+        <div class="info-item"><span class="info-label">分类</span><span class="info-value">${data.category || '-'}</span></div>
+        <div class="info-item"><span class="info-label">所属系统</span><span class="info-value">${data.system || '-'}</span></div>
+        <div class="info-item"><span class="info-label">安装位置</span><span class="info-value">${data.location || '-'}</span></div>
+        <div class="info-item"><span class="info-label">运行状态</span><span class="info-value">${data.status || '-'}</span></div>
+        <div class="info-item"><span class="info-label">关联预警</span><span class="info-value">${data.warningCount || 0} 条</span></div>
+    `;
+
+    renderHealthCard(data);
+    renderSensors(data.sensors || []);
+    renderDiagnosisHistory(data);
+    renderWarningHistory(data.warnings || []);
+    renderDataQuality(data);
+}
+
+function renderHealthCard(data) {
+    const score = (data.healthScore === null || data.healthScore === undefined) ? null : data.healthScore;
+    const card = document.getElementById('health-card');
+
+    if (score === null) {
+        card.innerHTML = '<p class="text-muted">数据不足：未获取到健康分。</p>';
+        return;
+    }
+
+    const level = score >= 80
+        ? { text: '健康', cls: 'confirmed' }
+        : score >= 60
+            ? { text: '退化', cls: 'uncertain' }
+            : { text: '风险', cls: 'insufficient' };
+
+    const evidence = (data.diagnosis && data.diagnosis.evidence) || '无';
+
+    card.innerHTML = `
+        <div class="conclusion-header">
+            <span class="conclusion-status ${level.cls}">${level.text}</span>
+            <span class="conclusion-confidence">健康分 ${score} / 100</span>
         </div>
-        <div class="info-item">
-            <span class="info-label">分类</span>
-            <span class="info-value">${data.category}</span>
+        <div class="evidence-list">
+            <h4>判据</h4>
+            <div class="evidence-item"><span>${evidence}</span></div>
         </div>
-        <div class="info-item">
-            <span class="info-label">状态</span>
-            <span class="info-value">${data.status}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">额定功率</span>
-            <span class="info-value">${data.rated_power || '-'} kW</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">设计寿命</span>
-            <span class="info-value">${data.design_life_hours || '-'} 小时</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">投运时间</span>
-            <span class="info-value">${formatDateTime(data.commissioned_at)}</span>
+        <div class="suggestions-list">
+            <h4>建议</h4>
+            <ul><li>${score < 60 ? '建议尽快安排检修评估，并报值长确认。' : '按既定监测频次跟踪，异常时人工复核。'}</li></ul>
         </div>
     `;
-    
-    // 健康评分卡片
-    const healthCard = document.getElementById('health-card');
-    const conclusion = {
-        status: data.health_score >= 80 ? 'confirmed' : data.health_score >= 60 ? 'uncertain' : 'insufficient',
-        confidence: data.health_score / 100,
-        evidence: [{ source: '健康评估', value: `健康分 ${data.health_score}`, contribution: 1 }],
-        suggestions: data.health_score < 60 ? ['建议进行设备检修'] : ['运行正常'],
-        similarCases: [],
-        actions: [{ label: '查看详情', url: `/diagnosis/${data.id}` }]
-    };
-    createConclusionCard(healthCard, conclusion);
-    
-    // 时序曲线
-    createChart('time-series-chart', 'line', data.timeSeries || [], {
-        title: '健康趋势',
-        xLabel: '时间',
-        yLabel: '健康分'
-    });
+}
+
+function renderSensors(sensors) {
+    const container = document.getElementById('sensor-readings');
+    if (sensors.length === 0) {
+        container.innerHTML = '<p class="text-muted">暂无传感器读数。</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table>
+            <thead><tr><th>测点</th><th>读数</th><th>单位</th><th>限值</th><th>状态</th></tr></thead>
+            <tbody>
+                ${sensors.map(function(s) {
+                    return `<tr>
+                        <td>${s.name || '-'}</td>
+                        <td>${s.value === null || s.value === undefined ? '-' : s.value}</td>
+                        <td>${s.unit || '-'}</td>
+                        <td>${s.limit === null || s.limit === undefined ? '-' : s.limit}</td>
+                        <td>${s.status || '-'}</td>
+                    </tr>`;
+                }).join('')}
+            </tbody>
+        </table>`;
+}
+
+function renderDiagnosisHistory(data) {
+    const container = document.getElementById('diagnosis-history');
+    const diagnosis = data.diagnosis;
+    if (!diagnosis) {
+        container.innerHTML = '<p class="text-muted">暂无诊断记录。</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="info-grid">
+            <div class="info-item"><span class="info-label">结论</span><span class="info-value">${diagnosis.verdict || '-'}</span></div>
+            <div class="info-item"><span class="info-label">规则版本</span><span class="info-value">${diagnosis.ruleVersion || '-'}</span></div>
+            <div class="info-item"><span class="info-label">数据来源</span><span class="info-value">${diagnosis.dataSource || '-'}</span></div>
+        </div>`;
+}
+
+function renderWarningHistory(warnings) {
+    const container = document.getElementById('warning-history');
+    if (warnings.length === 0) {
+        container.innerHTML = '<p class="text-muted">暂无关联预警。</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="table-container">
+            <table>
+                <thead><tr><th>等级</th><th>标题</th><th>状态</th><th>触发时间</th></tr></thead>
+                <tbody>
+                    ${warnings.map(function(w) {
+                        return `<tr>
+                            <td>${w.level || '-'}</td>
+                            <td>${w.title || '-'}</td>
+                            <td>${w.status || '-'}</td>
+                            <td>${formatDateTime(w.raisedAt)}</td>
+                        </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        </div>`;
+}
+
+function renderDataQuality(data) {
+    const rul = data.rul || {};
+    const rulText = rul.estimable
+        ? `可估计，剩余约 ${rul.remainingDays} 天（置信度 ${rul.confidence || '-'}）`
+        : '不可估计（缺少 run-to-failure 数据，C-AI 约束）';
+
+    document.getElementById('data-quality').innerHTML = `
+        <div class="info-grid">
+            <div class="info-item"><span class="info-label">数据来源</span><span class="info-value">${data.dataSource || '-'}（仿真数据）</span></div>
+            <div class="info-item"><span class="info-label">最近活跃</span><span class="info-value">${formatDateTime(data.lastActiveAt)}</span></div>
+            <div class="info-item"><span class="info-label">RUL</span><span class="info-value">${rulText}</span></div>
+            <div class="info-item"><span class="info-label">模型版本</span><span class="info-value">${rul.modelVersion || '-'}</span></div>
+        </div>
+        <p class="text-muted">本页数据为仿真演示数据，结论不构成生产控制指令，操作前须按规程并经值长/运行人员确认。</p>
+    `;
 }
 </script>
 {% endblock %}

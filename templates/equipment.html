@@ -7,7 +7,7 @@
     <div class="page-header">
         <h1 class="page-title">设备台账</h1>
         <div class="page-actions">
-            <button class="btn btn-primary" id="add-equipment-btn">新增设备</button>
+            <button class="btn" id="add-equipment-btn" disabled title="演示环境只读">新增设备（演示只读）</button>
         </div>
     </div>
     
@@ -16,15 +16,15 @@
         <input type="text" id="search-input" placeholder="搜索设备名称/编码...">
         <select id="status-filter">
             <option value="">全部状态</option>
-            <option value="online">在线</option>
-            <option value="maintenance">维护中</option>
-            <option value="retired">已退役</option>
+            <option value="运行中">运行中</option>
+            <option value="维护中">维护中</option>
+            <option value="已退役">已退役</option>
         </select>
         <select id="category-filter">
             <option value="">全部分类</option>
-            <option value="pump">泵</option>
-            <option value="valve">阀门</option>
-            <option value="motor">电机</option>
+            <option value="核岛主设备">核岛主设备</option>
+            <option value="常规岛主设备">常规岛主设备</option>
+            <option value="常规岛辅助设备">常规岛辅助设备</option>
         </select>
         <button class="btn" id="search-btn">搜索</button>
     </div>
@@ -61,71 +61,90 @@
 
 {% block scripts %}
 <script>
+let equipmentItems = [];
 let currentPage = 1;
 const pageSize = 20;
 
+// 中文状态 → CSS class（C-FE-04 四态样式）
+const STATUS_CLASS = {
+    '运行中': 'online',
+    '维护中': 'maintenance',
+    '已退役': 'retired'
+};
+
 document.addEventListener('DOMContentLoaded', async function() {
     await loadEquipment();
-    
-    // 绑定搜索事件
-    document.getElementById('search-btn').addEventListener('click', () => {
-        currentPage = 1;
-        loadEquipment();
+
+    document.getElementById('search-btn').addEventListener('click', applyFilters);
+    document.getElementById('search-input').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') applyFilters();
     });
 });
 
 async function loadEquipment() {
     const stateContainer = document.getElementById('equipment-state');
-    const searchParams = new URLSearchParams({
-        page: currentPage,
-        pageSize: pageSize,
-        search: document.getElementById('search-input').value,
-        status: document.getElementById('status-filter').value,
-        category: document.getElementById('category-filter').value
-    });
-    
     try {
         stateContainer.dataset.state = 'loading';
-        const response = await fetch(`/api/equipment?${searchParams}`);
-        
+        const response = await fetch('/api/equipment');
         if (!response.ok) throw new Error('加载失败');
-        
+
         const result = await response.json();
-        renderEquipmentList(result.data.items);
-        renderPagination(result.data.total, currentPage);
-        stateContainer.dataset.state = 'loaded';
+        equipmentItems = (result.data && result.data.items) || [];
+        applyFilters();
+        stateContainer.dataset.state = equipmentItems.length ? 'loaded' : 'empty';
     } catch (err) {
         console.error('Load equipment error:', err);
         stateContainer.dataset.state = 'error';
     }
 }
 
+// 演示数据量小，筛选用本地过滤，保证搜索/状态/分类即时生效
+function applyFilters() {
+    const keyword = (document.getElementById('search-input').value || '').trim().toLowerCase();
+    const status = document.getElementById('status-filter').value;
+    const category = document.getElementById('category-filter').value;
+
+    const filtered = equipmentItems.filter(function(eq) {
+        const name = (eq.name || '').toLowerCase();
+        const code = (eq.code || '').toLowerCase();
+        const matchKeyword = !keyword || name.indexOf(keyword) >= 0 || code.indexOf(keyword) >= 0;
+        const matchStatus = !status || eq.status === status;
+        const matchCategory = !category || eq.category === category;
+        return matchKeyword && matchStatus && matchCategory;
+    });
+
+    renderEquipmentList(filtered);
+    renderPagination(filtered.length, 1);
+}
+
 function renderEquipmentList(items) {
     const tbody = document.getElementById('equipment-list');
     if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">暂无设备数据</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">暂无匹配设备</td></tr>';
         return;
     }
-    
-    tbody.innerHTML = items.map(eq => `
+
+    tbody.innerHTML = items.map(function(eq) {
+        const statusClass = STATUS_CLASS[eq.status] || 'unknown';
+        const health = (eq.healthScore === null || eq.healthScore === undefined) ? '-' : eq.healthScore;
+        return `
         <tr>
-            <td>${eq.code}</td>
-            <td>${eq.name}</td>
-            <td>${eq.category}</td>
-            <td><span class="status-badge status-${eq.status}">${eq.status}</span></td>
-            <td>${eq.health_score || '-'}</td>
+            <td>${eq.code || '-'}</td>
+            <td>${eq.name || '-'}</td>
+            <td>${eq.category || '-'}</td>
+            <td><span class="status-badge status-${statusClass}">${eq.status || '-'}</span></td>
+            <td>${health}</td>
             <td>
-                <a href="/equipment/${eq.id}" class="btn btn-small">查看</a>
+                <a href="/equipment/${encodeURIComponent(eq.id)}" class="btn btn-small">查看</a>
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 function renderPagination(total, page) {
     const container = document.getElementById('pagination');
-    createPagination(container, total, page, pageSize, (newPage) => {
-        currentPage = newPage;
-        loadEquipment();
+    createPagination(container, total, page, pageSize, function() {
+        // 本地过滤场景下数据量不超过一页，分页不触发重新请求
     });
 }
 </script>

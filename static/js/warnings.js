@@ -186,7 +186,7 @@
             this.currentWarning = warning;
             const dialog = this.container.querySelector('#handle-dialog');
             if (dialog) {
-                dialog.style.display = 'block';
+                dialog.classList.add('is-open');
                 dialog.querySelector('#handle-note').value = '';
             }
         }
@@ -197,7 +197,7 @@
         _closeHandleDialog() {
             const dialog = this.container.querySelector('#handle-dialog');
             if (dialog) {
-                dialog.style.display = 'none';
+                dialog.classList.remove('is-open');
             }
             this.currentWarning = null;
         }

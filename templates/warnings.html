@@ -7,7 +7,7 @@
     <div class="page-header">
         <h1 class="page-title">预警待办</h1>
         <div class="page-actions">
-            <button class="btn" id="export-btn">导出预警</button>
+            <button class="btn" id="export-btn" disabled title="演示环境只读">导出预警（演示只读）</button>
         </div>
     </div>
     
@@ -22,9 +22,10 @@
         </select>
         <select id="status-filter">
             <option value="">全部状态</option>
-            <option value="active">待处理</option>
-            <option value="acknowledged">已确认</option>
-            <option value="resolved">已解决</option>
+            <option value="待处理">待处理</option>
+            <option value="处理中">处理中</option>
+            <option value="已确认">已确认</option>
+            <option value="已解决">已解决</option>
         </select>
         <select id="equipment-filter">
             <option value="">全部设备</option>
@@ -59,9 +60,10 @@
     </div>
     
     <!-- 处理对话框 -->
-    <div id="handle-dialog" class="dialog" style="display: none;">
+    <div id="handle-dialog" class="dialog">
         <div class="dialog-content">
             <h3>处理预警</h3>
+            <p class="text-muted" id="handle-hint"></p>
             <div class="form-group">
                 <label for="handle-note">处理备注</label>
                 <textarea id="handle-note" rows="3" placeholder="请输入处理备注"></textarea>
@@ -79,100 +81,117 @@
 {% block scripts %}
 <script>
 let currentWarningId = null;
+let warningItems = [];
+
+// 等级英文码 → 中文标签
+const LEVEL_LABELS = { critical: '严重', major: '重要', minor: '一般', info: '提示' };
+// 中文状态 → CSS class（后端返回中文状态值）
+const STATUS_CLASS = {
+    '待处理': 'pending',
+    '处理中': 'processing',
+    '已确认': 'acknowledged',
+    '已解决': 'resolved'
+};
 
 document.addEventListener('DOMContentLoaded', async function() {
     await loadWarnings();
-    
-    // 绑定筛选事件
-    document.getElementById('filter-btn').addEventListener('click', loadWarnings);
-    
-    // 对话框事件
-    document.getElementById('cancel-btn').addEventListener('click', () => {
-        document.getElementById('handle-dialog').style.display = 'none';
+
+    document.getElementById('filter-btn').addEventListener('click', applyFilters);
+    document.getElementById('level-filter').addEventListener('change', applyFilters);
+    document.getElementById('status-filter').addEventListener('change', applyFilters);
+    document.getElementById('equipment-filter').addEventListener('change', applyFilters);
+
+    document.getElementById('cancel-btn').addEventListener('click', function() {
+        document.getElementById('handle-dialog').classList.remove('is-open');
+    });
+    // 事件委托：脚本被 IIFE 包裹后函数不再挂到 window，不能用内联 onclick
+    document.getElementById('warnings-list').addEventListener('click', function(e) {
+        const btn = e.target.closest('button[data-warning-id]');
+        if (btn) openHandleDialog(btn.dataset.warningId);
+    });
+    document.getElementById('acknowledge-btn').addEventListener('click', function() {
+        showToast('演示环境为只读仿真数据，确认操作未启用', 'info');
+    });
+    document.getElementById('resolve-btn').addEventListener('click', function() {
+        showToast('演示环境为只读仿真数据，解决操作未启用', 'info');
     });
 });
 
 async function loadWarnings() {
     const stateContainer = document.getElementById('warnings-state');
-    const params = new URLSearchParams({
-        level: document.getElementById('level-filter').value,
-        status: document.getElementById('status-filter').value,
-        equipment_id: document.getElementById('equipment-filter').value
-    });
-    
     try {
         stateContainer.dataset.state = 'loading';
-        const response = await fetch(`/api/warnings?${params}`);
-        
+        const response = await fetch('/api/warnings');
         if (!response.ok) throw new Error('加载失败');
-        
+
         const result = await response.json();
-        renderWarningsList(result.data);
-        stateContainer.dataset.state = 'loaded';
+        // 后端结构：{ code, message, data: { items, total, stats } }
+        warningItems = (result.data && result.data.items) || [];
+
+        fillEquipmentFilter(warningItems);
+        applyFilters();
+        stateContainer.dataset.state = warningItems.length ? 'loaded' : 'empty';
     } catch (err) {
         console.error('Load warnings error:', err);
         stateContainer.dataset.state = 'error';
     }
 }
 
+function fillEquipmentFilter(items) {
+    const select = document.getElementById('equipment-filter');
+    const names = [];
+    items.forEach(function(w) {
+        if (w.equipmentName && names.indexOf(w.equipmentName) < 0) names.push(w.equipmentName);
+    });
+    select.innerHTML = '<option value="">全部设备</option>'
+        + names.map(function(n) { return `<option value="${n}">${n}</option>`; }).join('');
+}
+
+function applyFilters() {
+    const level = document.getElementById('level-filter').value;
+    const status = document.getElementById('status-filter').value;
+    const equipment = document.getElementById('equipment-filter').value;
+
+    const filtered = warningItems.filter(function(w) {
+        return (!level || w.level === level)
+            && (!status || w.status === status)
+            && (!equipment || w.equipmentName === equipment);
+    });
+
+    renderWarningsList(filtered);
+}
+
 function renderWarningsList(items) {
     const tbody = document.getElementById('warnings-list');
     if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">暂无预警</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">暂无匹配预警</td></tr>';
         return;
     }
-    
-    tbody.innerHTML = items.map(w => `
+
+    tbody.innerHTML = items.map(function(w) {
+        const statusClass = STATUS_CLASS[w.status] || 'pending';
+        return `
         <tr>
-            <td><span class="level-badge level-${w.level}">${w.level}</span></td>
-            <td>${w.equipment_name || '-'}</td>
-            <td>${w.fault_mode_code}</td>
-            <td><span class="status-badge status-${w.status}">${w.status}</span></td>
-            <td>${formatDateTime(w.first_seen_at)}</td>
-            <td>${formatDateTime(w.last_seen_at)}</td>
+            <td><span class="level-badge level-${w.level || 'info'}">${LEVEL_LABELS[w.level] || w.level || '-'}</span></td>
+            <td>${w.equipmentName || '-'}</td>
+            <td>${w.title || '-'}</td>
+            <td><span class="status-badge status-${statusClass}">${w.status || '-'}</span></td>
+            <td>${formatDateTime(w.raisedAt)}</td>
+            <td>-</td>
             <td>
-                <button class="btn btn-small" onclick="openHandleDialog('${w.id}')">处理</button>
+                <button class="btn btn-small" data-warning-id="${w.id}">处理</button>
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 function openHandleDialog(warningId) {
     currentWarningId = warningId;
-    document.getElementById('handle-dialog').style.display = 'block';
+    const target = warningItems.filter(function(w) { return w.id === warningId; })[0];
+    const title = target ? target.title : '';
+    document.getElementById('handle-hint').textContent =
+        `预警 ${warningId}${title ? '：' + title : ''}。演示环境不落库，处理动作未启用。`;
+    document.getElementById('handle-dialog').classList.add('is-open');
 }
-
-async function acknowledgeWarning() {
-    const note = document.getElementById('handle-note').value;
-    const response = await fetch(`/api/warnings/${currentWarningId}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note })
-    });
-    
-    if (response.ok) {
-        showToast('已确认', 'success');
-        document.getElementById('handle-dialog').style.display = 'none';
-        loadWarnings();
-    }
-}
-
-async function resolveWarning() {
-    const note = document.getElementById('handle-note').value;
-    const response = await fetch(`/api/warnings/${currentWarningId}/resolve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note })
-    });
-    
-    if (response.ok) {
-        showToast('已解决', 'success');
-        document.getElementById('handle-dialog').style.display = 'none';
-        loadWarnings();
-    }
-}
-
-document.getElementById('acknowledge-btn').addEventListener('click', acknowledgeWarning);
-document.getElementById('resolve-btn').addEventListener('click', resolveWarning);
 </script>
 {% endblock %}

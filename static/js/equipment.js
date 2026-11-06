@@ -427,8 +427,7 @@
         _showEditDialog(title, data) {
             return new Promise((resolve) => {
                 const dialog = document.createElement('div');
-                dialog.className = 'dialog';
-                dialog.style.display = 'block';
+                dialog.className = 'dialog is-open';
                 dialog.innerHTML = `
                     <div class="dialog-content">
                         <h3>${title}</h3>

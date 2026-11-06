@@ -36,12 +36,12 @@
     </div>
     
     <!-- 报告预览对话框 -->
-    <div id="report-dialog" class="dialog" style="display: none;">
+    <div id="report-dialog" class="dialog">
         <div class="dialog-content dialog-large">
             <h3 id="report-title">报告预览</h3>
             <div id="report-preview" class="report-preview"></div>
             <div class="dialog-actions">
-                <button class="btn" id="download-pdf-btn">下载 PDF</button>
+                <button class="btn" id="download-pdf-btn" disabled title="演示环境未接入导出服务">下载 PDF（未启用）</button>
                 <button class="btn" id="close-dialog-btn">关闭</button>
             </div>
         </div>
@@ -53,28 +53,30 @@
 <script>
 document.addEventListener('DOMContentLoaded', async function() {
     await loadReports();
-    
-    // 生成报告按钮
+
     document.getElementById('generate-report-btn').addEventListener('click', generateReport);
-    
-    // 关闭对话框
-    document.getElementById('close-dialog-btn').addEventListener('click', () => {
-        document.getElementById('report-dialog').style.display = 'none';
+    // 事件委托：脚本被 IIFE 包裹后函数不再挂到 window，不能用内联 onclick
+    document.getElementById('reports-list').addEventListener('click', function(e) {
+        const btn = e.target.closest('button[data-report-id]');
+        if (btn) previewReport(btn.dataset.reportId);
+    });
+    document.getElementById('close-dialog-btn').addEventListener('click', function() {
+        document.getElementById('report-dialog').classList.remove('is-open');
     });
 });
 
 async function loadReports() {
     const stateContainer = document.getElementById('reports-state');
-    
     try {
         stateContainer.dataset.state = 'loading';
         const response = await fetch('/api/reports');
-        
         if (!response.ok) throw new Error('加载失败');
-        
+
         const result = await response.json();
-        renderReportsList(result.data);
-        stateContainer.dataset.state = 'loaded';
+        // 后端结构：{ code, message, data: { items, total, page, page_size } }
+        const items = (result.data && result.data.items) || [];
+        renderReportsList(items);
+        stateContainer.dataset.state = items.length ? 'loaded' : 'empty';
     } catch (err) {
         console.error('Load reports error:', err);
         stateContainer.dataset.state = 'error';
@@ -87,35 +89,36 @@ function renderReportsList(items) {
         tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">暂无报告</td></tr>';
         return;
     }
-    
-    tbody.innerHTML = items.map(r => `
+
+    tbody.innerHTML = items.map(function(r) {
+        return `
         <tr>
-            <td>${r.title}</td>
-            <td>${r.period_start} ~ ${r.period_end}</td>
-            <td>${formatDateTime(r.generated_at)}</td>
-            <td>${r.generated_by}</td>
+            <td>${r.title || '-'}</td>
+            <td>${r.period || '-'}</td>
+            <td>${formatDateTime(r.createdAt)}</td>
+            <td>${r.author || '-'}</td>
             <td>
-                <button class="btn btn-small" onclick="previewReport('${r.id}')">预览</button>
+                <button class="btn btn-small" data-report-id="${r.id}">预览</button>
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 async function generateReport() {
     const btn = document.getElementById('generate-report-btn');
     btn.disabled = true;
     btn.textContent = '生成中...';
-    
+
     try {
-        const response = await fetch('/api/reports/generate', {
-            method: 'POST'
-        });
-        
+        const response = await fetch('/api/reports/generate', { method: 'POST' });
+        const payload = await response.json().catch(function() { return {}; });
+
         if (response.ok) {
             showToast('报告生成成功', 'success');
             loadReports();
         } else {
-            showToast('报告生成失败', 'error');
+            // 演示环境返回 403 + 明确原因，不做假成功
+            showToast(payload.message || '报告生成失败', 'error');
         }
     } catch (err) {
         showToast('网络错误', 'error');
@@ -126,12 +129,22 @@ async function generateReport() {
 }
 
 async function previewReport(id) {
-    const response = await fetch(`/api/reports/${id}`);
-    if (response.ok) {
-        const result = await response.json();
-        const preview = document.getElementById('report-preview');
-        preview.innerHTML = result.data.content_html || '<p>无内容</p>';
-        document.getElementById('report-dialog').style.display = 'block';
+    try {
+        const response = await fetch(`/api/reports/${encodeURIComponent(id)}`);
+        const payload = await response.json().catch(function() { return {}; });
+
+        if (!response.ok) {
+            showToast(payload.message || '报告不存在', 'error');
+            return;
+        }
+
+        const report = payload.data || {};
+        document.getElementById('report-title').textContent = report.title || '报告预览';
+        document.getElementById('report-preview').innerHTML =
+            report.contentHtml || '<p class="text-muted">暂无内容</p>';
+        document.getElementById('report-dialog').classList.add('is-open');
+    } catch (err) {
+        showToast('网络错误', 'error');
     }
 }
 </script>

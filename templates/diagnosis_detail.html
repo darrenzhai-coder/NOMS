@@ -23,18 +23,16 @@
         <div id="conclusion-card" class="conclusion-card"></div>
     </section>
     
-    <!-- 判据贡献度图表 -->
+    <!-- 判据 -->
     <section class="section">
-        <h2 class="section-title">判据贡献度</h2>
-        <div class="chart-container">
-            <canvas id="evidence-chart"></canvas>
-        </div>
+        <h2 class="section-title">判据</h2>
+        <div id="evidence-list" class="evidence-list"></div>
     </section>
     
-    <!-- 三态标识 -->
+    <!-- 建议 -->
     <section class="section">
-        <h2 class="section-title">诊断状态</h2>
-        <div id="status-indicator" class="status-indicator"></div>
+        <h2 class="section-title">建议</h2>
+        <div id="recommendation" class="suggestions-list"></div>
     </section>
     
     <!-- 诊断信息 -->
@@ -47,30 +45,42 @@
 
 {% block scripts %}
 <script>
+// 后端 verdict → 三态展示（C-AI-09：结论必须三态）
+const VERDICT_META = {
+    normal: { status: 'confirmed', label: '明确判定：正常' },
+    degraded: { status: 'uncertain', label: '不确定：存在退化迹象' },
+    fault: { status: 'confirmed', label: '明确判定：故障' },
+    insufficient: { status: 'insufficient', label: '数据不足' }
+};
+
+// 置信度枚举 → 百分比（不伪造具体概率，仅展示区间中值）
+const CONFIDENCE_META = {
+    high: { value: 0.9, label: '高' },
+    medium: { value: 0.6, label: '中' },
+    low: { value: 0.3, label: '低' }
+};
+
 document.addEventListener('DOMContentLoaded', async function() {
     const pathParts = window.location.pathname.split('/');
-    const diagnosisId = pathParts[pathParts.length - 1];
-    
+    const diagnosisId = decodeURIComponent(pathParts[pathParts.length - 1]);
     const stateContainer = document.getElementById('diagnosis-state');
-    
+
     try {
         stateContainer.dataset.state = 'loading';
-        
-        const response = await fetch(`/api/diagnosis/${diagnosisId}`);
-        
+        const response = await fetch(`/api/diagnosis/${encodeURIComponent(diagnosisId)}`);
+
         if (!response.ok) {
-            if (response.status === 404) {
-                stateContainer.dataset.state = 'empty';
-            } else {
-                stateContainer.dataset.state = 'error';
-            }
+            stateContainer.dataset.state = response.status === 404 ? 'empty' : 'error';
             return;
         }
-        
+
         const result = await response.json();
+        if (!result.data) {
+            stateContainer.dataset.state = 'empty';
+            return;
+        }
         renderDiagnosisDetail(result.data);
         stateContainer.dataset.state = 'loaded';
-        
     } catch (err) {
         console.error('Load diagnosis error:', err);
         stateContainer.dataset.state = 'error';
@@ -78,69 +88,46 @@ document.addEventListener('DOMContentLoaded', async function() {
 });
 
 function renderDiagnosisDetail(data) {
-    // 结论卡片（C-FE-05）
-    const conclusionCard = document.getElementById('conclusion-card');
-    const conclusion = {
-        status: data.status,
-        confidence: data.confidence,
-        evidence: data.evidence || [],
-        suggestions: data.suggestions || [],
-        similarCases: data.similar_cases || [],
-        actions: data.actions || []
+    const verdictMeta = VERDICT_META[data.verdict] || {
+        status: 'insufficient',
+        label: '数据不足'
     };
-    createConclusionCard(conclusionCard, conclusion);
-    
-    // 判据贡献度图表
-    const evidenceData = (data.evidence || []).map(e => ({
-        label: e.source || e.metric,
-        value: e.contribution || 0
-    }));
-    createChart('evidence-chart', 'bar', evidenceData, {
-        title: '判据贡献度',
-        xLabel: '判据',
-        yLabel: '贡献度'
-    });
-    
-    // 三态标识
-    const statusIndicator = document.getElementById('status-indicator');
-    const statusConfig = {
-        confirmed: { label: '明确判定', color: 'green' },
-        uncertain: { label: '不确定', color: 'yellow' },
-        insufficient: { label: '数据不足', color: 'gray' }
-    };
-    const status = statusConfig[data.status] || statusConfig.insufficient;
-    statusIndicator.innerHTML = `
-        <span class="status-badge status-${data.status}">${status.label}</span>
+    const confidenceMeta = CONFIDENCE_META[data.confidence] || { value: 0, label: '-' };
+
+    // 结论卡片
+    document.getElementById('conclusion-card').innerHTML = `
+        <div class="conclusion-header">
+            <span class="conclusion-status ${verdictMeta.status}">${verdictMeta.label}</span>
+            <span class="conclusion-confidence">置信度：${confidenceMeta.label}</span>
+        </div>
     `;
-    
+
+    // 判据（后端返回字符串数组）
+    const evidence = data.evidence || [];
+    document.getElementById('evidence-list').innerHTML = evidence.length === 0
+        ? '<p class="text-muted">数据不足：暂无判据。</p>'
+        : '<h4>判据</h4><ul>' + evidence.map(function(item) {
+            return `<li>${item}</li>`;
+        }).join('') + '</ul>';
+
+    // 建议
+    document.getElementById('recommendation').innerHTML = data.recommendation
+        ? `<h4>建议</h4><p>${data.recommendation}</p>`
+        : '<p class="text-muted">暂无建议。</p>';
+
     // 诊断信息
-    const infoContainer = document.getElementById('diagnosis-info');
-    infoContainer.innerHTML = `
-        <div class="info-item">
-            <span class="info-label">设备</span>
-            <span class="info-value">${data.equipment_name || '-'}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">故障模式</span>
-            <span class="info-value">${data.fault_mode_code || '-'}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">异常分数</span>
-            <span class="info-value">${data.anomaly_score || 0}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">健康评分</span>
-            <span class="info-value">${data.health_score || '-'}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">诊断时间</span>
-            <span class="info-value">${formatDateTime(data.observed_at)}</span>
-        </div>
-        <div class="info-item">
-            <span class="info-label">数据来源</span>
-            <span class="info-value">${data.data_source || '-'}</span>
-        </div>
+    document.getElementById('diagnosis-info').innerHTML = `
+        <div class="info-item"><span class="info-label">诊断编号</span><span class="info-value">${data.id || '-'}</span></div>
+        <div class="info-item"><span class="info-label">设备</span><span class="info-value">${data.equipmentName || '-'}</span></div>
+        <div class="info-item"><span class="info-label">设备编码</span><span class="info-value">${data.equipmentId || '-'}</span></div>
+        <div class="info-item"><span class="info-label">诊断时间</span><span class="info-value">${formatDateTime(data.createdAt)}</span></div>
+        <div class="info-item"><span class="info-label">规则版本</span><span class="info-value">${data.ruleVersion || '-'}</span></div>
+        <div class="info-item"><span class="info-label">模型版本</span><span class="info-value">${data.modelVersion || '-'}</span></div>
+        <div class="info-item"><span class="info-label">数据来源</span><span class="info-value">${data.dataSource || '-'}</span></div>
     `;
+
+    document.getElementById('diagnosis-info').insertAdjacentHTML('afterend',
+        '<p class="text-muted">本结论为辅助决策信息，不构成生产控制指令；涉及运行操作须按规程并经值长/运行人员确认。</p>');
 }
 </script>
 {% endblock %}
