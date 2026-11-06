@@ -180,10 +180,25 @@ def test_page(client: httpx.Client, path: str) -> dict[str, Any]:
         return {"path": path, "status": 0, "ok": False, "error": str(exc)}
 
 
-def test_static_assets(client: httpx.Client) -> list[dict[str, Any]]:
+def discover_static_paths(nom_exe: Path) -> list[str]:
+    """优先从产物中枚举全部静态资源；无产物时回退到关键资源列表。"""
+    artifact_root = nom_exe.parent
+    for candidate in (artifact_root / "_internal" / "static", artifact_root / "static"):
+        if candidate.is_dir():
+            paths = [
+                "/static/" + path.relative_to(candidate).as_posix()
+                for path in sorted(candidate.rglob("*"))
+                if path.is_file()
+            ]
+            if paths:
+                return paths
+    return STATIC_PREFIXES
+
+
+def test_static_assets(client: httpx.Client, paths: list[str]) -> list[dict[str, Any]]:
     """测试静态资源。"""
     results = []
-    for path in STATIC_PREFIXES:
+    for path in paths:
         try:
             resp = client.get(path)
             results.append(
@@ -226,6 +241,7 @@ def run_smoke_test(
     """运行完整冒烟测试。"""
     all_ok = True
     proc: subprocess.Popen[str] | None = None
+    static_paths = discover_static_paths(nom_exe)
 
     print(f"=== 冒烟测试: {base_url} ===\n")
 
@@ -272,7 +288,7 @@ def run_smoke_test(
                     all_ok = False
 
             print("\n[4/6] 静态资源 200...")
-            static_results = test_static_assets(client)
+            static_results = test_static_assets(client, static_paths)
             static_ok = sum(1 for result in static_results if result["ok"])
             print(f"  {static_ok}/{len(static_results)} 通过")
             for result in static_results:
