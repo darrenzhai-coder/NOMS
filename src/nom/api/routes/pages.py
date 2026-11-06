@@ -36,14 +36,15 @@ def create_pages_router(
     templates = Jinja2Templates(directory=str(templates_dir))
 
     # 上下文处理器：注入公共变量
-    @templates.context_processors
-    def inject_common() -> dict[str, object]:
+    def inject_common(request: Request) -> dict[str, object]:
         """为所有模板注入公共变量。"""
         return {
             "app_name": settings.app.name,
             "app_version": settings.app.version,
             "csrf_token": "",  # 由 CSRF 中间件填充
         }
+
+    templates.context_processors.append(inject_common)
 
     # 挂载静态资源
     router.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
