@@ -85,11 +85,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --require-hashes -r requirements.lock
       - run: pip-audit -r requirements.lock
-  release:
-    name: 发布流水线（C-GEN-07、C-DOC-03）
-    runs-on: ubuntu-22.04
+  # 发布流水线按平台拆成两个作业：产物必须在目标平台上原生构建，
+  # 否则 BUILD-INFO 的平台标签与实际产物不符（A-05）。
+  release-windows:
+    name: 发布构建 Windows（C-GEN-07）
+    runs-on: windows-latest
     needs: [lint-test, headless, static-assets, dependency-audit]
     if: startsWith(github.ref, 'refs/tags/v')
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,50 +102,125 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: 安装依赖
+      - name: 安装锁定依赖（C-DEP-02/03）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install --require-hashes -r requirements-build.txt
+          python -m pip install -e . --no-deps
+      - name: 版本一致性检查（C-DOC-03）
+        run: python scripts/check_release_version.py --tag "${GITHUB_REF}"
+      - name: 构建 Windows 产物（原生构建，C-PKG-01）
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          BUILDER_IMAGE: native-windows
+        run: python scripts/package.py --platform windows
+      - name: 校验产物标签与 BUILD-INFO（C-PKG-03/10）
+        run: |
+          ARTIFACT="$(ls -d dist/nom-*-windows-x86_64 | head -1)"
+          test -n "${ARTIFACT}"
+          test -f "${ARTIFACT}/nom.exe"
+          grep -q "^platform=windows-x86_64$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^commit_sha=${GITHUB_SHA}$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^builder_image=native-windows$" "${ARTIFACT}/BUILD-INFO.txt"
+          echo "NOM_ARTIFACT_WINDOWS=${ARTIFACT}" >> "$GITHUB_ENV"
+      - name: 产物冒烟（10 页面 + 全部静态资源 + 核心 API）
+        run: python -m pytest -q tests/package_smoke/test_windows_artifact.py
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: nom-windows-${{ github.ref_name }}
+          path: dist/nom-*-windows-x86_64*
+          if-no-files-found: error
+
+  release-linux:
+    name: 发布构建 Linux（glibc 2.28 基线）
+    runs-on: ubuntu-22.04
+    needs: [lint-test, headless, static-assets, dependency-audit]
+    if: startsWith(github.ref, 'refs/tags/v')
+    env:
+      # ubuntu-22.04 的 glibc 是 2.35，不能作为构建基线（C-PKG-02）；
+      # 产物一律在 glibc 2.28 镜像内构建，宿主机只负责运行冒烟。
+      BUILDER_IMAGE: quay.io/pypa/manylinux_2_28_x86_64
+      CONTAINER_PYTHON: /opt/python/cp311-cp311/bin/python3.11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 解析构建镜像 digest（C-DEP-09）
+        run: |
+          docker pull "${BUILDER_IMAGE}"
+          DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "${BUILDER_IMAGE}")"
+          if [ -z "${DIGEST}" ]; then
+            echo "::error::无法解析 ${BUILDER_IMAGE} 的 digest"
+            exit 1
+          fi
+          echo "BUILDER_DIGEST=${DIGEST}" >> "$GITHUB_ENV"
+          echo "构建镜像：${BUILDER_IMAGE} @ ${DIGEST}"
+      - name: 在 glibc 2.28 容器内构建（C-PKG-02）
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            -e GITHUB_SHA \
+            -e BUILDER_IMAGE -e BUILDER_DIGEST \
+            -e PYTHON_BIN="${CONTAINER_PYTHON}" \
+            "${BUILDER_IMAGE}" \
+            bash deploy/linux/build.sh
+          sudo chown -R "$(id -u):$(id -g)" dist build .venv-linux
+      - name: 校验产物标签与 BUILD-INFO（C-PKG-03/10）
+        run: |
+          ARTIFACT="$(ls -d dist/nom-*-x86_64-linux-gnu | head -1)"
+          test -n "${ARTIFACT}"
+          test -f "${ARTIFACT}/nom"
+          test -f "${ARTIFACT}/install.sh"
+          grep -q "^platform=x86_64-linux-gnu$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^glibc_minimum=2.28$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^glibc_build=2.28$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^commit_sha=${GITHUB_SHA}$" "${ARTIFACT}/BUILD-INFO.txt"
+          grep -q "^builder_digest=sha256:" "${ARTIFACT}/BUILD-INFO.txt"
+          echo "NOM_ARTIFACT_LINUX=${ARTIFACT}" >> "$GITHUB_ENV"
+      - name: 安装锁定依赖（冒烟用）
         run: |
           python -m pip install --upgrade pip
           python -m pip install --require-hashes -r requirements.lock
           python -m pip install -e . --no-deps
-      - name: 版本一致性检查（C-DOC-03）
-        run: |
-          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
-          PKG_VERSION=$(python -c "from nom import __version__; print(__version__)")
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "::error::版本不一致: tag=$TAG_VERSION pkg=$PKG_VERSION"
-            exit 1
-          fi
-          echo "版本一致: $TAG_VERSION"
-      - name: 构建 Windows 产物
-        run: |
-          python scripts/package.py --platform windows
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          BUILDER_IMAGE: "windows-latest"
-      - name: 构建 Linux 产物
-        run: |
-          python scripts/package.py --platform linux
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          BUILDER_IMAGE: "rockylinux:8"
+      - name: 产物冒烟（10 页面 + 全部静态资源 + 核心 API）
+        run: python -m pytest -q tests/package_smoke/test_linux_artifact.py
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: nom-${{ github.ref_name }}-artifacts
-          path: dist/nom-*
+          name: nom-linux-${{ github.ref_name }}
+          path: dist/nom-*-x86_64-linux-gnu*
+          if-no-files-found: error
+
+  release-publish:
+    name: 发布说明与 GitHub Release（C-DOC-03）
+    runs-on: ubuntu-22.04
+    needs: [release-windows, release-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: 生成发布说明
         run: |
           python -c "
           from pathlib import Path
           changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
-          # 提取当前版本说明
-          with open('RELEASE_NOTES.md', 'w', encoding='utf-8') as f:
-            f.write(changelog[:5000])
+          Path('RELEASE_NOTES.md').write_text(changelog[:5000], encoding='utf-8')
           "
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/nom-*
+          files: dist/*.tar.gz
           body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+

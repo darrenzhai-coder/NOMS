@@ -5,6 +5,13 @@
 # 用法:
 #   bash deploy/linux/build.sh
 #
+# 可选环境变量:
+#   PYTHON_BIN         Python 3.11 解释器（默认 python3.11；manylinux 镜像内
+#                      需显式指向 /opt/python/cp311-cp311/bin/python3.11）
+#   BUILDER_IMAGE      构建镜像名（默认 rockylinux:8）
+#   BUILDER_DIGEST     构建镜像 digest，必填（C-DEP-09）
+#   OUTPUT_DIR         产物输出目录（默认 <repo>/dist）
+#
 # 产物:
 #   dist/nom-{version}-x86_64-linux-gnu/
 #   dist/nom-{version}-x86_64-linux-gnu.tar.gz
@@ -36,9 +43,16 @@ if [[ -z "${BUILDER_DIGEST}" ]]; then
 fi
 
 # 干净虚拟环境，保证一条命令可复现
+PYTHON_BIN="${PYTHON_BIN:-python3.11}"
+if ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; then
+  echo "错误：找不到 Python 解释器 ${PYTHON_BIN}（需 3.11.x，可用 PYTHON_BIN 指定）" >&2
+  exit 1
+fi
+echo "  python: $("${PYTHON_BIN}" -V 2>&1)"
+
 VENV_DIR="${REPO_ROOT}/.venv-linux"
 rm -rf "${VENV_DIR}"
-python3.11 -m venv "${VENV_DIR}"
+"${PYTHON_BIN}" -m venv "${VENV_DIR}"
 # shellcheck disable=SC1091
 source "${VENV_DIR}/bin/activate"
 trap 'deactivate 2>/dev/null || true' EXIT
