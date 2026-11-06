@@ -32,13 +32,17 @@ from nom.adapters.probes import (
     check_writable,
     find_free_port,
 )
+from nom.adapters.rng_system import SystemRng
 from nom.api.app import create_app
 from nom.application.config import Settings
 from nom.application.self_check import CheckItem, CheckReport, summarize
 from nom.db.backup import create_backup
 from nom.db.schema import current_revision, expected_head, is_known_revision, upgrade_to_head
+from nom.ports.auth_repository import UserRepository
+from nom.ports.clock import Clock
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
+from nom.ports.rng import Rng
 
 __all__ = [
     "ConfigError",
@@ -47,6 +51,7 @@ __all__ = [
     "create_idgen",
     "create_platform",
     "guard_filesystem",
+    "initialize_users",
     "load_settings",
     "resolve_listen_port",
     "resource_dir",
@@ -122,6 +127,59 @@ def apply_migrations(settings: Settings) -> Path | None:
             _LOGGER.info("迁移前备份完成：%s", backup_path)
     upgrade_to_head(db_path)
     return backup_path
+
+
+def _write_bootstrap_token(settings: Settings, token: str) -> None:
+    """把首启随机口令写入 ``data_dir/bootstrap-token``（权限 0600）。"""
+    import contextlib
+
+    data_dir = settings.data.db_path.parent
+    data_dir.mkdir(parents=True, exist_ok=True)
+    path = data_dir / "bootstrap-token"
+    path.write_text(token, encoding="utf-8")
+    # Windows 上 chmod 受限，忽略；NTFS 默认 ACL 已限制为当前用户。
+    with contextlib.suppress(OSError):
+        path.chmod(0o600)
+
+
+def initialize_users(
+    settings: Settings,
+    *,
+    repository: UserRepository,
+    rng: Rng,
+    idgen: IdGen,
+    clock: Clock,
+) -> None:
+    """首启用户初始化（F-SEC-01）：用户表为空时写入预置管理员。
+
+    - 始终创建预置测试用户 ``admin`` / ``Nom@2026admin``（``is_first_login=0``），
+      便于开发与自动化测试。
+    - ``auth.bootstrap_admin == "random"`` 时额外生成随机口令并写入
+      ``<data_dir>/bootstrap-token``（权限 0600），作为首启存档令牌；
+      不创建同名用户，避免与预置 admin 冲突（见风险与待确认）。
+    """
+    from nom.domain.auth import generate_salt, hash_password
+
+    if repository.count_users() > 0:
+        _LOGGER.debug("用户表非空，跳过首启初始化")
+        return
+
+    now = clock.now_utc()
+    salt = generate_salt(rng)
+    repository.create_user(
+        id=idgen.new_id(),
+        username="admin",
+        password_hash=hash_password("Nom@2026admin", salt),
+        salt=salt.hex(),
+        role="admin",
+        is_first_login=False,
+        now=now,
+    )
+
+    if settings.auth.bootstrap_admin == "random":
+        _write_bootstrap_token(settings, rng.token_urlsafe(16))
+
+    _LOGGER.info("首启用户已创建（预置 admin）")
 
 
 def run_backup(settings: Settings) -> int:
@@ -272,10 +330,26 @@ def serve(settings: Settings) -> int:
         _LOGGER.exception("数据库迁移失败，拒绝启动：%s", exc)
         return EXIT_FAILED
 
+    # 首启用户初始化（F-SEC-01）
+    idgen = create_idgen()
+    clock = SystemClock()
+    rng = SystemRng()
+    try:
+        from nom.adapters.auth_repository import AuthRepository
+
+        auth_repo = AuthRepository(settings.data.db_path)
+        initialize_users(settings, repository=auth_repo, rng=rng, idgen=idgen, clock=clock)
+    except Exception as exc:  # noqa: BLE001 - 首启失败必须拒绝启动
+        _LOGGER.exception("首启用户初始化失败，拒绝启动：%s", exc)
+        return EXIT_FAILED
+
     app = create_app(
         settings=settings,
         platform=platform,
-        idgen=create_idgen(),
+        idgen=idgen,
+        clock=clock,
+        rng=rng,
+        auth_repository=auth_repo,
         collect=lambda: collect_checks(settings, platform=platform),
     )
 

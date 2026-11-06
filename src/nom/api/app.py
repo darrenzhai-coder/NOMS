@@ -11,18 +11,22 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.requests import Request
 from fastapi.responses import PlainTextResponse
 
 from nom.api.errors_handlers import register_exception_handlers
 from nom.api.middleware import RequestContextMiddleware
+from nom.api.routes.auth import create_auth_router
+from nom.api.routes.data_stub import create_data_router
 from nom.api.routes.health import create_health_router
 from nom.api.routes.pages import create_pages_router
 from nom.application.config import Settings
 from nom.application.metrics import MetricsRegistry
 from nom.application.self_check import CheckReport
+from nom.ports.auth_repository import UserRepository
+from nom.ports.clock import Clock
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
+from nom.ports.rng import Rng
 
 __all__ = ["create_app"]
 
@@ -34,12 +38,17 @@ def create_app(
     settings: Settings,
     platform: Platform,
     idgen: IdGen,
+    clock: Clock | None = None,
+    rng: Rng | None = None,
+    auth_repository: UserRepository | None = None,
     metrics: MetricsRegistry | None = None,
     collect: Callable[[], CheckReport] | None = None,
 ) -> FastAPI:
     """组装 API 应用。
 
     ``collect`` 必须来自与 ``--check`` 相同的自检实现（C-OBS-07）。
+    ``clock``/``rng``/``auth_repository`` 三者齐备时挂载认证路由；
+    由 ``bootstrap.serve`` 注入，未传入时不挂载（保持 health/pages 测试最小侵入）。
     """
     registry = metrics or MetricsRegistry()
     registry.set_gauge(
@@ -78,10 +87,32 @@ def create_app(
         templates_dir=templates_dir,
         static_dir=static_dir,
         settings=settings,
+        clock=clock,
+        auth_repository=auth_repository,
     )
 
-
     app.include_router(pages_router)
+
+    # 业务数据 stub 路由（演示仿真数据；自检明细与 --check 共用 collector）
+    app.include_router(
+        create_data_router(
+            settings=settings,
+            platform=platform,
+            collect=collector,
+        )
+    )
+
+    # 认证路由：clock/rng/repository 三者齐备才挂载（由 bootstrap.serve 注入）。
+    if clock is not None and rng is not None and auth_repository is not None:
+        app.include_router(
+            create_auth_router(
+                settings=settings,
+                clock=clock,
+                rng=rng,
+                repository=auth_repository,
+            ),
+            prefix="/api",
+        )
 
     @app.get(
         "/metrics",

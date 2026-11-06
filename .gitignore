@@ -44,3 +44,10 @@ bootstrap-token
 .env.*
 # 独立项目（鸿蒙端）的文档副本，不属于本仓库交付物
 harmonyos/
+# 工具产物与本地备忘（不入库）
+.arts/
+.merkle-snapshot.json
+start.txt
+
+# 重复的前端静态副本（正式资源在根 static/，避免双份维护）
+src/static/

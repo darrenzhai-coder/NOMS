@@ -2,6 +2,10 @@
 
 将 10 个页面模板注册为 FastAPI 路由，
 所有页面由 Jinja2 模板渲染，静态资源由 StaticFiles 提供。
+
+``current_user`` 由签名会话 Cookie 解析（与认证路由共用同一套
+``derive_session_secret`` + ``parse_session_cookie``），确保左侧导航
+在已登录时能正常渲染。
 """
 
 from __future__ import annotations
@@ -10,42 +14,126 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import Request
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from nom.application.config import Settings
+from nom.domain.auth import derive_session_secret, parse_session_cookie
+from nom.ports.auth_repository import UserRepository
+from nom.ports.clock import Clock
 
 _LOGGER = logging.getLogger("nom.api.routes.pages")
+
+# 导航菜单项（navbar.html 遍历 pages）
+_NAV_PAGES: list[dict[str, Any]] = [
+    {"route": "/dashboard", "icon": "📊", "name": "首页态势", "requires_auth": True},
+    {"route": "/equipment", "icon": "⚙️", "name": "设备台账", "requires_auth": True},
+    {"route": "/warnings", "icon": "⚠️", "name": "预警待办", "requires_auth": True},
+    {"route": "/analysis", "icon": "📈", "name": "分析节能", "requires_auth": True},
+    {"route": "/reports", "icon": "📄", "name": "报告", "requires_auth": True},
+    {"route": "/settings", "icon": "🔧", "name": "设置", "requires_auth": True},
+    {"route": "/self-check", "icon": "✅", "name": "自检", "requires_auth": True},
+]
+
+# 未登录用户占位对象
+_GUEST_USER: dict[str, Any] = {
+    "is_authenticated": False,
+    "name": "",
+    "username": "",
+    "email": "",
+    "role": "",
+    "avatar": None,
+}
+
+
+def _session_secret(settings: Settings) -> bytes:
+    """派生会话签名密钥（与 auth.py 保持一致）。"""
+    seed = settings.app.probe_token or f"{settings.app.name}:{settings.app.version}"
+    return derive_session_secret(seed)
 
 
 def create_pages_router(
     templates_dir: Path,
     static_dir: Path,
     settings: Settings,
+    *,
+    clock: Clock | None = None,
+    auth_repository: UserRepository | None = None,
 ) -> tuple[Any, Jinja2Templates]:
     """创建页面路由与 Jinja2 模板引擎。
 
     返回:
         (router, templates): APIRouter 实例与 Jinja2Templates 实例
     """
-    from fastapi import APIRouter
-
     router = APIRouter()
     templates = Jinja2Templates(directory=str(templates_dir))
 
-    # 全局变量：注入公共变量
-    templates.env.globals["app_name"] = settings.app.name
-    templates.env.globals["app_version"] = settings.app.version
-    templates.env.globals["csrf_token"] = ""
+    # 静态资源版本：取关键文件最新 mtime，避免前端改动后被浏览器缓存命中旧文件。
+    asset_files = [
+        static_dir / "css" / "main.css",
+        static_dir / "js" / "app.js",
+        static_dir / "js" / "components.js",
+        static_dir / "js" / "runtime.js",
+        static_dir / "js" / "request.js",
+        static_dir / "js" / "vendor" / "chart.js",
+    ]
+    asset_version = str(
+        int(max((p.stat().st_mtime for p in asset_files if p.exists()), default=0))
+    )
+
+    def _resolve_user(request: Request) -> dict[str, Any]:
+        """从签名会话 Cookie 解析当前用户；失败返回 guest。"""
+        if clock is None or auth_repository is None:
+            return _GUEST_USER
+        cookie_value = request.cookies.get(settings.auth.cookie_name)
+        if not cookie_value:
+            return _GUEST_USER
+        claims = parse_session_cookie(cookie_value, _session_secret(settings), clock.now_utc())
+        if claims is None:
+            return _GUEST_USER
+        row = auth_repository.get_user_by_id(claims.user_id)
+        if row is None:
+            return _GUEST_USER
+        return {
+            "is_authenticated": True,
+            "name": row.username,
+            "username": row.username,
+            # 用户表当前无邮箱字段（Q-xx 待确认），保留空值避免模板未定义变量。
+            "email": "",
+            "role": row.role,
+            "avatar": None,
+        }
+
+    def _ctx(request: Request, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+        """构建模板上下文，注入公共变量。
+
+        Starlette >=0.29 的 TemplateResponse(request, name, context) 内部
+        会自动将 request 放入 context，此处无需手动添加。
+        """
+        ctx: dict[str, Any] = {
+            "app_name": settings.app.name,
+            "app_version": settings.app.version,
+            "version": settings.app.version,
+            "asset_version": asset_version,
+            # 从 cookie 回填，保证 <meta name="csrf-token"> 与 double-submit 校验一致。
+            "csrf_token": request.cookies.get("csrf_token", ""),
+            "client_tz": "Asia/Shanghai",
+            "current_user": _resolve_user(request),
+            "current_route": request.url.path,
+            "pages": _NAV_PAGES,
+        }
+        if extra:
+            ctx.update(extra)
+        return ctx
 
     # 挂载静态资源
     router.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-
     # ------------------------------------------------------------------
     # 10 个页面路由
+    # Starlette >=0.29 API: TemplateResponse(request, name, context)
     # ------------------------------------------------------------------
 
     @router.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -56,59 +144,56 @@ def create_pages_router(
     @router.get("/login", response_class=HTMLResponse, name="login")
     async def login_page(request: Request) -> Any:
         """登录页。"""
-        return templates.TemplateResponse("login.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "login.html", _ctx(request))
 
     @router.get("/dashboard", response_class=HTMLResponse, name="dashboard")
     async def dashboard_page(request: Request) -> Any:
         """首页态势。"""
-        return templates.TemplateResponse("dashboard.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "dashboard.html", _ctx(request))
 
     @router.get("/equipment", response_class=HTMLResponse, name="equipment")
     async def equipment_page(request: Request) -> Any:
         """设备台账。"""
-        return templates.TemplateResponse("equipment.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "equipment.html", _ctx(request))
 
     @router.get("/equipment/{equipment_id}", response_class=HTMLResponse, name="equipment_detail")
     async def equipment_detail_page(request: Request, equipment_id: str) -> Any:
         """设备 360 详情。"""
         return templates.TemplateResponse(
-            "equipment_detail.html",
-            _ctx({"request": request, "equipment_id": equipment_id}),
+            request, "equipment_detail.html", _ctx(request, {"equipment_id": equipment_id}),
         )
 
     @router.get("/warnings", response_class=HTMLResponse, name="warnings")
     async def warnings_page(request: Request) -> Any:
         """预警待办。"""
-        return templates.TemplateResponse("warnings.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "warnings.html", _ctx(request))
 
     @router.get("/diagnosis/{diagnosis_id}", response_class=HTMLResponse, name="diagnosis_detail")
     async def diagnosis_detail_page(request: Request, diagnosis_id: str) -> Any:
         """诊断详情。"""
         return templates.TemplateResponse(
-            "diagnosis_detail.html",
-            _ctx({"request": request, "diagnosis_id": diagnosis_id}),
+            request, "diagnosis_detail.html", _ctx(request, {"diagnosis_id": diagnosis_id}),
         )
 
     @router.get("/analysis", response_class=HTMLResponse, name="analysis")
     async def analysis_page(request: Request) -> Any:
         """分析与节能。"""
-        return templates.TemplateResponse("analysis.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "analysis.html", _ctx(request))
 
     @router.get("/reports", response_class=HTMLResponse, name="reports")
     async def reports_page(request: Request) -> Any:
         """报告。"""
-        return templates.TemplateResponse("reports.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "reports.html", _ctx(request))
 
     @router.get("/settings", response_class=HTMLResponse, name="settings")
     async def settings_page(request: Request) -> Any:
         """设置。"""
-        return templates.TemplateResponse("settings.html", _ctx({"request": request}))
+        return templates.TemplateResponse(request, "settings.html", _ctx(request))
 
     @router.get("/self-check", response_class=HTMLResponse, name="self_check")
     async def self_check_page(request: Request) -> Any:
         """自检与平台信息。"""
-        return templates.TemplateResponse("self_check.html", _ctx({"request": request}))
-
+        return templates.TemplateResponse(request, "self_check.html", _ctx(request))
 
     _LOGGER.debug("页面路由已注册：10 个页面")
     return router, templates
