@@ -85,3 +85,62 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --require-hashes -r requirements.lock
       - run: pip-audit -r requirements.lock
+  release:
+    name: 发布流水线（C-GEN-07、C-DOC-03）
+    runs-on: ubuntu-22.04
+    needs: [lint-test, headless, static-assets, dependency-audit]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install -e . --no-deps
+      - name: 版本一致性检查（C-DOC-03）
+        run: |
+          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+          PKG_VERSION=$(python -c "from nom import __version__; print(__version__)")
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::版本不一致: tag=$TAG_VERSION pkg=$PKG_VERSION"
+            exit 1
+          fi
+          echo "版本一致: $TAG_VERSION"
+      - name: 构建 Windows 产物
+        run: |
+          python scripts/package.py --platform windows
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          BUILDER_IMAGE: "windows-latest"
+      - name: 构建 Linux 产物
+        run: |
+          python scripts/package.py --platform linux
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          BUILDER_IMAGE: "rockylinux:8"
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: nom-${{ github.ref_name }}-artifacts
+          path: dist/nom-*
+      - name: 生成发布说明
+        run: |
+          python -c "
+          from pathlib import Path
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
+          # 提取当前版本说明
+          with open('RELEASE_NOTES.md', 'w', encoding='utf-8') as f:
+            f.write(changelog[:5000])
+          "
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/nom-*
+          body_path: RELEASE_NOTES.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
