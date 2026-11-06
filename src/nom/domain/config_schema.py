@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -52,6 +53,10 @@ class ConfidenceThresholds:
     def __post_init__(self) -> None:
         """自校验：确保 0 ≤ low < high ≤ 1。"""
         errors: list[str] = []
+        if math.isnan(self.low) or math.isnan(self.high):
+            errors.append("值不能为 NaN")
+        if math.isinf(self.low) or math.isinf(self.high):
+            errors.append("值不能为 Inf")
         if self.low < 0:
             errors.append("low 必须 ≥ 0")
         if self.high > 1:
@@ -82,6 +87,14 @@ class HealthWeights:
     def __post_init__(self) -> None:
         """自校验：权重非负且之和 = 100。"""
         errors: list[str] = []
+
+        # NaN / Inf 校验
+        for name, val in (("anomaly", self.anomaly), ("fault_prob", self.fault_prob),
+                          ("life_consumed", self.life_consumed), ("rul_low", self.rul_low)):
+            if math.isnan(val):
+                errors.append(f"{name} 权重不能为 NaN")
+            if math.isinf(val):
+                errors.append(f"{name} 权重不能为 Inf")
 
         # 非负校验
         if self.anomaly < 0:

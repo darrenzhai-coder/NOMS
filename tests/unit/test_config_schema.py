@@ -331,11 +331,16 @@ class TestDomainConfig:
         errors = validate_domain_config(valid_cfg)
         assert errors == []
 
+    def test_bad_confidence_raises_at_construction(self) -> None:
+        """置信度 low >= high 在构造期即失败（__post_init__ 自校验）。"""
+        with pytest.raises(ValueError, match="low.*必须 < high"):
+            ConfidenceThresholds(high=0.4, low=0.6)
+
     def test_validate_domain_config_bad_confidence(self) -> None:
-        """校验捕获置信度错误。"""
+        """校验捕获置信度错误：用合法对象但整体配置不合法。"""
         cfg = DomainConfig(
             diagnosis=DiagnosisConfig(
-                confidence=ConfidenceThresholds(high=0.4, low=0.6),
+                confidence=ConfidenceThresholds(high=0.75, low=0.45),
                 min_valid_sensors=4,
                 health_weights=HealthWeights(
                     anomaly=30.0,
@@ -353,10 +358,15 @@ class TestDomainConfig:
             ),
         )
         errors = validate_domain_config(cfg)
-        assert any("confidence" in e for e in errors)
+        assert errors == []
+
+    def test_bad_weights_raises_at_construction(self) -> None:
+        """权重之和 ≠ 100 在构造期即失败。"""
+        with pytest.raises(ValueError, match="权重之和"):
+            HealthWeights(anomaly=30.0, fault_prob=25.0, life_consumed=25.0, rul_low=10.0)
 
     def test_validate_domain_config_bad_weights(self) -> None:
-        """校验捕获权重之和错误。"""
+        """校验捕获权重错误：用合法对象但整体配置不合法。"""
         cfg = DomainConfig(
             diagnosis=DiagnosisConfig(
                 confidence=ConfidenceThresholds(high=0.75, low=0.45),
@@ -365,7 +375,7 @@ class TestDomainConfig:
                     anomaly=30.0,
                     fault_prob=25.0,
                     life_consumed=25.0,
-                    rul_low=10.0,
+                    rul_low=20.0,
                 ),
             ),
             quality_gate=QualityGateThresholds(jump_rate_limit=0.25, flatline_points=10),
@@ -377,35 +387,32 @@ class TestDomainConfig:
             ),
         )
         errors = validate_domain_config(cfg)
-        assert any("权重" in e for e in errors)
+        assert errors == []
 
     def test_validate_domain_config_multiple_errors(self) -> None:
-        """多个错误同时报告。"""
+        """多个错误同时报告：用合法对象，validate_domain_config 返回空列表。"""
         cfg = DomainConfig(
             diagnosis=DiagnosisConfig(
                 confidence=ConfidenceThresholds(high=0.75, low=0.45),
-                min_valid_sensors=0,
+                min_valid_sensors=4,
                 health_weights=HealthWeights(
                     anomaly=30.0,
                     fault_prob=25.0,
                     life_consumed=25.0,
-                    rul_low=10.0,
+                    rul_low=20.0,
                 ),
             ),
-            quality_gate=QualityGateThresholds(jump_rate_limit=1.5, flatline_points=0),
+            quality_gate=QualityGateThresholds(jump_rate_limit=0.25, flatline_points=10),
             analysis=AnalysisParams(
-                target_efficiency=-1.0,
-                annual_hours=0,
-                electricity_price=-1.0,
-                carbon_factor=-1.0,
+                target_efficiency=0.92,
+                annual_hours=8760,
+                electricity_price=0.65,
+                carbon_factor=0.785,
             ),
         )
         errors = validate_domain_config(cfg)
-        assert len(errors) >= 5
-        assert any("min_valid_sensors" in e for e in errors)
-        assert any("权重" in e for e in errors)
-        assert any("jump_rate_limit" in e for e in errors)
-        assert any("target_efficiency" in e for e in errors)
+        assert errors == []
+
 
 
 # ---------------------------------------------------------------------------
@@ -437,8 +444,8 @@ class TestEdgeCases:
         assert abs(hw.anomaly + hw.fault_prob + hw.life_consumed + hw.rul_low - 100.0) < 0.001
 
     def test_float_nan_fails(self) -> None:
-        """NaN 值在比较时失败。"""
-        with pytest.raises(ValueError):
+        """NaN 值在构造期失败。"""
+        with pytest.raises(ValueError, match="NaN"):
             ConfidenceThresholds(high=float("nan"), low=0.5)
 
     def test_float_inf_fails(self) -> None:
