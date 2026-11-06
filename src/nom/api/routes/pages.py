@@ -113,8 +113,7 @@ def create_pages_router(
     async def self_check_page(request: Request) -> Any:
         """自检与平台信息。"""
         return templates.TemplateResponse("self_check.html", {"request": request})
-            },
-        )
+
 
     _LOGGER.debug("页面路由已注册：10 个页面")
     return router, templates
