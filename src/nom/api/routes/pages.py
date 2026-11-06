@@ -36,7 +36,7 @@ def create_pages_router(
     templates = Jinja2Templates(directory=str(templates_dir))
 
     # 上下文处理器：注入公共变量
-    @templates.context_processor
+    @templates.context_processors
     def inject_common() -> dict[str, object]:
         """为所有模板注入公共变量。"""
         return {
