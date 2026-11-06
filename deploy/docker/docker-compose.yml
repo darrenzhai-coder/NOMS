@@ -1,0 +1,52 @@
+# NOM Docker Compose 样例 (C-PKG-14)
+#
+# 用法:
+#   docker-compose up -d
+
+version: "3.8"
+
+services:
+  nom:
+    image: nom:0.1.0
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    container_name: nom
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - nom-data:/var/lib/nom
+      - nom-logs:/var/log/nom
+    environment:
+      - PYTHONUTF8=1
+      - LANG=C.UTF-8
+      - LC_ALL=C.UTF-8
+    healthcheck:
+      test: ["CMD", "python", "-m", "nom", "--check", "--data-dir", "/var/lib/nom"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  nom-backup:
+    image: nom:0.1.0
+    container_name: nom-backup
+    restart: "no"
+    volumes:
+      - nom-data:/var/lib/nom:ro
+      - nom-backups:/backups
+    environment:
+      - PYTHONUTF8=1
+    command: ["--backup", "--data-dir", "/var/lib/nom"]
+    depends_on:
+      nom:
+        condition: service_healthy
+
+volumes:
+  nom-data:
+    driver: local
+  nom-logs:
+    driver: local
+  nom-backups:
+    driver: local
