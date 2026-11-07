@@ -54,7 +54,7 @@
 - 无 `quality` 列 → 填 `unknown`，并在批次级标记来源（如 `quality_source="absent"`），禁止在统计中把它计为 `good`；
 - 版本不兼容（MAJOR 高于程序支持）→ 抛 `DataSourceError`，不做静默降级。
 
-> **实现状态（2026-11-07）**：本节读取侧（列探测、`unknown` 回填、MAJOR 校验）**尚未实现**，属下一阶段契约层；生成侧（F-DATA-03）已完成。在读取侧落地前，不得据此宣称 GB/T 46129 6.1.4.2 符合。
+> **实现状态（2026-11-07）**：生成侧（F-DATA-03）与读取侧（`ReplayDataSource` 列探测、`unknown` 回填、MAJOR 校验、`quality_source` 标记）均已落地，单测见 `tests/adapters/test_data_sources.py::TestReplayQualityContract`。**但 D-08 命名映射未打通，生成产物尚不能被回放直接消费**，6.1.4.2 仍不得宣称符合。
 
 ### 3. 端口与领域对象
 
