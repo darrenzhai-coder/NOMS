@@ -33,7 +33,7 @@
 | quality | TEXT | 是 | `good/suspect/bad/missing/unknown` |
 | unit | TEXT | 否 | 工程单位 |
 
-- **枚举扩展**：在数据字典 §1 的四值基础上新增 `unknown`，语义为"数据源未提供质量信息"，**不等于 good**。
+- **枚举扩展（★1 已裁定，2026-11-07）**：在数据字典原四值基础上新增 `unknown`，语义为"数据源未提供质量信息"，**不等于 good**；旧文件与 `live_file` 无质量位时统一落 `unknown`。
 
 **枚举现状不一致（本 ADR 必须一并暴露）**：
 
@@ -42,7 +42,7 @@
 | `docs/data-dictionary.md:21/42` | `good/suspect/bad/missing`（四值） | 声明"对齐 domain 层 `QualityGrade` 现状取值" |
 | `src/nom/adapters/quality_gate.py:36` | `good/degraded/bad`（三值） | `QualityGrade` **只存在于 adapters 层**，`domain/` 无同名类型 |
 
-即：字典中的 `suspect` 与代码中的 `degraded` 语义重叠但字面不同，`missing` 在代码中仅作为 `QualityIssue` 的值存在。数据字典的"对齐 domain 层"表述不成立（待核）。在枚举口径未统一前，`quality` 列落地会导致字典与代码二义。本 ADR 提议的口径为 `good/suspect/bad/missing/unknown`，需同步修改 `QualityGrade`（见待确认 9）。
+即：字典中的 `suspect` 与代码中的 `degraded` 语义重叠但字面不同，`missing` 在代码中仅作为 `QualityIssue` 的值存在。数据字典的"对齐 domain 层"表述不成立（待核）。在枚举口径未统一前，`quality` 列落地会导致字典与代码二义。本 ADR 采纳的口径为 `good/suspect/bad/missing/unknown`；`QualityGrade` 由 `adapters/quality_gate.py` 迁至 `domain`（★9 已裁定，2026-11-07）。
 - **版本文件**：每个数据集目录放 `schema.json`，至少含 `schema_version`、`columns`、`generated_at`、`generator`。新增可选列升 MINOR，删除列或改类型升 MAJOR。
 - **不可变**：原始 Parquet 只追加、不改写。
 
@@ -104,7 +104,7 @@
 
 ## 待确认事项
 
-1. 是否同意在质量位枚举中新增 `unknown`（当前数据字典固定四值）。
+1. ~~是否同意在质量位枚举中新增 `unknown`~~ **已裁定（2026-11-07）：同意**。语义为"数据源未提供质量信息"，不等于 `good`；旧文件与 `live_file` 统一落 `unknown`。
 2. sidecar 目录命名取 `datasets/quality/` 还是按设备放 `datasets/{equipment_id}.quality.parquet`。
 3. `schema_version` 不兼容时的强度：启动拒绝（推荐）还是告警后继续只读。
 4. 旧文件是否回填质量位（建议不回填，统一按 `unknown` 处理）。
@@ -112,10 +112,10 @@
 6. 质量位是否参与特征计算（建议不参与，仅用于过滤与置信度降级）。
 7. `unit` 列是否本期一并落地。
 8. `live_file` 数据源的实际质量信息格式（当前无样本，待确认）。
-9. 质量位枚举统一口径：取 `good/suspect/bad/missing/unknown`（改 `QualityGrade`，保留 `suspect`/`missing` 字面）还是 `good/degraded/bad/unknown`（以代码为准，改数据字典）？**本项未定则 `quality` 列不得落地**。附带确认：是否将 `QualityGrade` 从 `adapters` 迁至 `domain`，并修正数据字典"对齐 domain 层"的表述。
+9. ~~质量位枚举统一口径~~ **已裁定（2026-11-07）：采用 `good/suspect/bad/missing/unknown`**；`QualityGrade` 从 `adapters` 迁至 `domain`，并修正数据字典"对齐 domain 层"的不实表述。
 
 ## 变更记录
 
 | 日期 | 变更 | 依据 |
 |---|---|---|
-| 2026-11-07 | 起草，状态提议 | G22、数据字典 D-02/D-04、GB/T 46129 6.1.4.2 |
+| 2026-11-07 | 起草，状态提议 | G22、数据字典 D-02/D-04、GB/T 46129 6.1.4.2 || 2026-11-07 | ★1、★9 已裁定：新增 `unknown`；枚举取 `good/suspect/bad/missing/unknown`，`QualityGrade` 迁 `domain` | 用户裁决 |

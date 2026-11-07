@@ -18,7 +18,8 @@
 | `unstructured` | 非结构化数据 | 数据目录下的文件 | 报告附件、知识库文档等大对象，以摘要寻址 |
 
 命名约定：字段名一律 `snake_case`；时间一律 UTC ISO 8601 字符串；布尔用 `INTEGER 0/1`；
-质量位枚举固定为 `good|suspect|bad|missing`（对齐 `domain` 层 `QualityGrade` 的现状取值）。
+质量位枚举固定为 `good|suspect|bad|missing|unknown`（`unknown` 表示数据源未提供质量信息，**不等于 `good`**）。
+说明：`QualityGrade` 当前定义在 `adapters/quality_gate.py`（三值 `good/degraded/bad`），与本节口径不一致；按 ADR-0007 ★9 裁定迁至 `domain` 并统一为本节五值，实施前以本节为口径（见 §5 D-07）。
 
 ## 2. 通用字段约定
 
@@ -39,7 +40,7 @@
 | metric | TEXT | 是 | 监测变量名，如 `vibration_rms` |
 | observed_at | TEXT | 是 | 采样时间戳，UTC ISO 8601 |
 | value | REAL | 是 | 测量值，统一 SI 单位 |
-| quality | TEXT | 是 | 质量位：`good/suspect/bad/missing` |
+| quality | TEXT | 是 | 质量位：`good/suspect/bad/missing/unknown` |
 | unit | TEXT | 否 | 工程单位 |
 
 ### 3.2 结构化数据（structured）
@@ -80,11 +81,12 @@
 | 编号 | 差异 | 影响 | 关联 |
 |---|---|---|---|
 | D-01 | ~~五张表无 Alembic 迁移~~ **已修复（0003_operations_tables，2026-11-07）** | 生产库启动后写入不再因 `no such table` 失败 | C-05、G22 |
-| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10、待 ADR-0007 |
+| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10、ADR-0007（★1/★9 已裁定，待实施） |
 | D-03 | ~~五个结构化实体缺 `created_at/updated_at`~~ **已修复（0003 + 仓储显式写入）** | 审计与保留期清理具备时间基准 | C-04、G11、G22 |
 | D-04 | `datasets/` 为空，无 schema 版本文件 | 时序格式变更无法追溯 | C-13 |
 | D-05 | 非结构化数据无落盘实现 | 报告附件、知识库文档无统一完整性校验 | M-05、G16 |
 | D-06 | `diagnosis/feature_set/data_quality` 用自增 INTEGER 主键，与 §3.2 的 TEXT 主键约定不一致（**待确认**） | 备份恢复后 ID 可能漂移，跨表引用不稳 | C-DATA-07、G22 |
+| D-07 | `QualityGrade` 位于 `adapters/quality_gate.py` 且为三值 `good/degraded/bad`，与 §1 五值口径不一致 | 枚举二义；`quality` 列落地前必须先统一；`domain/` 无质量等级类型 | ADR-0007 ★9、C-DATA-02 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。
