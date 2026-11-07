@@ -136,9 +136,39 @@ class TestSensorSpec:
             sampling_interval_seconds=60,
             noise_amplitude=0.5,
             noise_seed=1,
+            baseline=10.0,
         )
         with pytest.raises((AttributeError, TypeError)):
             s.metric = Metric.CURRENT  # type: ignore[misc]
+
+    def test_baseline_within_range_ok(self) -> None:
+        s = SensorSpec.from_metric(
+            Metric.VIBRATION_RMS,
+            sampling_interval_seconds=60,
+            noise_amplitude=0.1,
+            noise_seed=1,
+            baseline=2.8,
+        )
+        assert s.baseline == 2.8
+
+    def test_baseline_none_allowed(self) -> None:
+        s = SensorSpec.from_metric(
+            Metric.PRESSURE,
+            sampling_interval_seconds=60,
+            noise_amplitude=0.1,
+            noise_seed=1,
+        )
+        assert s.baseline is None
+
+    def test_baseline_out_of_range_raises(self) -> None:
+        with pytest.raises(ValueError, match=r"baseline"):
+            SensorSpec.from_metric(
+                Metric.VIBRATION_RMS,
+                sampling_interval_seconds=60,
+                noise_amplitude=0.1,
+                noise_seed=1,
+                baseline=50.1,
+            )
 
 
 # ===========================================================================

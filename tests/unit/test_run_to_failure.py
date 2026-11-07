@@ -62,6 +62,7 @@ def _make_sensor_spec() -> SensorSpec:
         sampling_interval_seconds=100,
         noise_amplitude=0.1,
         noise_seed=7,
+        baseline=2.8,
     )
 
 

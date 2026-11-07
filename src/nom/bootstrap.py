@@ -10,7 +10,7 @@ import logging
 import sqlite3
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +38,10 @@ from nom.application.config import Settings
 from nom.application.self_check import CheckItem, CheckReport, summarize
 from nom.db.backup import create_backup
 from nom.db.schema import current_revision, expected_head, is_known_revision, upgrade_to_head
+from nom.domain.dataset import GeneratedDataset
 from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
+from nom.ports.dataset_writer import DatasetWriter
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
 from nom.ports.rng import Rng
@@ -47,6 +49,8 @@ from nom.ports.rng import Rng
 __all__ = [
     "ConfigError",
     "apply_migrations",
+    "build_dataset_generation",
+    "build_dataset_writer",
     "collect_checks",
     "create_idgen",
     "create_platform",
@@ -78,6 +82,23 @@ def create_platform() -> Platform:
 def create_idgen() -> IdGen:
     """返回标识生成器实现（业务代码不得直接使用 ``uuid``）。"""
     return UuidIdGen()
+
+
+def build_dataset_writer(schema_version: str = "1.0.0") -> DatasetWriter:
+    """装配数据集写入器（F-DATA-03）。
+
+    延迟导入 pyarrow 实现，避免 ``--check`` 等只读路径加载重型依赖。
+    """
+    from nom.adapters.parquet_dataset_writer import ParquetDatasetWriter
+
+    return ParquetDatasetWriter(schema_version=schema_version)
+
+
+def build_dataset_generation() -> Callable[..., GeneratedDataset]:
+    """返回数据集生成函数（application 层纯内存实现）。"""
+    from nom.application.dataset_generation import generate_dataset
+
+    return generate_dataset
 
 
 def load_settings(

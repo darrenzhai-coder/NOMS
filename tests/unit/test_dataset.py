@@ -6,12 +6,18 @@ GeneratedDataset 过滤、边界值。
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
+from nom.domain.dataset import (
+    QUALITY_VALUES,
+    DataPoint,
+    DatasetManifest,
+    GeneratedDataset,
+    RulLabel,
+)
 from nom.domain.scenario import Metric
-from nom.domain.dataset import DataPoint, DatasetManifest, GeneratedDataset, RulLabel
 
 pytestmark = pytest.mark.unit
 
@@ -20,7 +26,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 def _make_point(
@@ -85,6 +91,17 @@ class TestDataPoint:
     def test_degradation_ok(self) -> None:
         p = _make_point(degradation=0.5)
         assert p.degradation == 0.5
+
+    def test_default_quality_is_unknown(self) -> None:
+        assert _make_point().quality == "unknown"
+
+    @pytest.mark.parametrize("quality", sorted(QUALITY_VALUES))
+    def test_quality_legal_values(self, quality: str) -> None:
+        assert _make_point(quality=quality).quality == quality
+
+    def test_quality_illegal_value_fails(self) -> None:
+        with pytest.raises(ValueError, match=r"quality"):
+            _make_point(quality="degraded")
 
     def test_frozen(self) -> None:
         p = _make_point()

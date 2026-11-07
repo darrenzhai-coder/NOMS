@@ -1,0 +1,27 @@
+# 首版基线为占位值，待业务校核。
+id: normal_pump
+kind: normal
+name_zh: 泵机组正常工况
+description: 泵机组正常工况仿真场景（F-DATA-03 首版），固定种子可复现。
+equipment_model: PUMP
+duration_seconds: 3600
+epoch_start: "2026-01-01T00:00:00Z"
+seed: 42
+quality: good
+sensors:
+  - metric: vibration_rms
+    sampling_interval_seconds: 60
+    noise_amplitude: 0.2
+    noise_seed: 1001
+    baseline: 2.8
+  - metric: temperature
+    sampling_interval_seconds: 60
+    noise_amplitude: 0.8
+    noise_seed: 1002
+    baseline: 65
+  - metric: pressure
+    sampling_interval_seconds: 60
+    noise_amplitude: 0.05
+    noise_seed: 1003
+    baseline: 1.6
+params: {}

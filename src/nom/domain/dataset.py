@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,11 +14,18 @@ from datetime import datetime
 from nom.domain.scenario import Metric
 
 __all__ = [
+    "QUALITY_VALUES",
     "DataPoint",
     "RulLabel",
     "DatasetManifest",
     "GeneratedDataset",
 ]
+
+
+# ADR-0007 ★1/★9 裁定：质量位统一为五值（新增 unknown，不等于 good）。
+QUALITY_VALUES: frozenset[str] = frozenset(
+    {"good", "suspect", "bad", "missing", "unknown"}
+)
 
 
 # ---------------------------------------------------------------------------
@@ -30,7 +36,8 @@ __all__ = [
 class DataPoint:
     """单条遥测数据点（不可变）。
 
-    校验：t_seconds >= 0；is_anomalous=True 时 fault_mode_code 非空。
+    校验：t_seconds >= 0；is_anomalous=True 时 fault_mode_code 非空；
+    quality 必须属于 ``QUALITY_VALUES``。``quality`` 放在末尾以兼容旧构造点。
     """
 
     equipment_id: str
@@ -41,6 +48,7 @@ class DataPoint:
     is_anomalous: bool
     fault_mode_code: str | None = None
     degradation: float | None = None
+    quality: str = "unknown"
 
     def __post_init__(self) -> None:
         if self.t_seconds < 0:
@@ -49,6 +57,10 @@ class DataPoint:
             raise ValueError("异常数据点必须指定 fault_mode_code")
         if self.degradation is not None and not (0.0 <= self.degradation <= 1.0):
             raise ValueError("degradation 必须在 [0, 1] 范围内")
+        if self.quality not in QUALITY_VALUES:
+            raise ValueError(
+                f"非法 quality: {self.quality!r}，允许值：{sorted(QUALITY_VALUES)}"
+            )
 
 
 # ---------------------------------------------------------------------------

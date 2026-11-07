@@ -107,6 +107,7 @@ class SensorSpec:
 
     由 ``from_metric`` 从 ``Metric`` 自动填入量程与单位，
     退化函数系数来自 ScenarioSpec.params，**禁止代码字面量**。
+    ``baseline`` 为正常基线，必须由场景 YAML 显式声明，不得用代码量程中点。
     """
 
     metric: Metric
@@ -116,6 +117,7 @@ class SensorSpec:
     sampling_interval_seconds: int
     noise_amplitude: float
     noise_seed: int
+    baseline: float | None = None
 
     def __post_init__(self) -> None:
         if self.range_min >= self.range_max:
@@ -126,6 +128,13 @@ class SensorSpec:
             raise ValueError("sampling_interval_seconds 必须 > 0")
         if self.noise_amplitude < 0:
             raise ValueError("noise_amplitude 必须 ≥ 0")
+        if self.baseline is not None and not (
+            self.range_min <= self.baseline <= self.range_max
+        ):
+            raise ValueError(
+                f"baseline({self.baseline}) 必须在量程 "
+                f"[{self.range_min}, {self.range_max}] 内"
+            )
 
     @staticmethod
     def from_metric(
@@ -134,6 +143,7 @@ class SensorSpec:
         sampling_interval_seconds: int,
         noise_amplitude: float,
         noise_seed: int,
+        baseline: float | None = None,
     ) -> SensorSpec:
         """从 ``Metric`` 自动填入量程与单位构造测点规格。
 
@@ -142,6 +152,7 @@ class SensorSpec:
             sampling_interval_seconds: 采样间隔（秒），必须 > 0。
             noise_amplitude: 噪声幅度，必须 ≥ 0。
             noise_seed: 固定随机种子，保证噪声可复现。
+            baseline: 正常基线；生成器要求非空，必须来自场景 YAML。
         """
         return SensorSpec(
             metric=metric,
@@ -151,6 +162,7 @@ class SensorSpec:
             sampling_interval_seconds=sampling_interval_seconds,
             noise_amplitude=noise_amplitude,
             noise_seed=noise_seed,
+            baseline=baseline,
         )
 
 
@@ -189,9 +201,8 @@ class ScenarioSpec:
                 raise ValueError(
                     f"{self.kind.value} 场景必须指定 fault_mode_code"
                 )
-        elif self.kind == ScenarioKind.NORMAL:
-            if self.fault_mode_code is not None:
-                raise ValueError("NORMAL 场景不能指定 fault_mode_code")
+        elif self.kind == ScenarioKind.NORMAL and self.fault_mode_code is not None:
+            raise ValueError("NORMAL 场景不能指定 fault_mode_code")
 
 
 # ---------------------------------------------------------------------------
