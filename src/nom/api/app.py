@@ -16,14 +16,17 @@ from fastapi.responses import PlainTextResponse
 from nom.api.errors_handlers import register_exception_handlers
 from nom.api.middleware import RequestContextMiddleware
 from nom.api.routes.auth import create_auth_router
+from nom.api.routes.data_catalog import create_data_catalog_router
 from nom.api.routes.data_stub import create_data_router
 from nom.api.routes.health import create_health_router
 from nom.api.routes.pages import create_pages_router
 from nom.application.config import Settings
 from nom.application.metrics import MetricsRegistry
 from nom.application.self_check import CheckReport
+from nom.domain.data_classification import DataClassificationCatalog
 from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
+from nom.ports.data_catalog import DataCatalogProbe
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
 from nom.ports.rng import Rng
@@ -43,12 +46,15 @@ def create_app(
     auth_repository: UserRepository | None = None,
     metrics: MetricsRegistry | None = None,
     collect: Callable[[], CheckReport] | None = None,
+    data_catalog: tuple[DataClassificationCatalog, DataCatalogProbe] | None = None,
 ) -> FastAPI:
     """组装 API 应用。
 
     ``collect`` 必须来自与 ``--check`` 相同的自检实现（C-OBS-07）。
     ``clock``/``rng``/``auth_repository`` 三者齐备时挂载认证路由；
     由 ``bootstrap.serve`` 注入，未传入时不挂载（保持 health/pages 测试最小侵入）。
+    ``data_catalog`` 为分类规则目录与核验端口的组合，未传入时不挂载
+    ``/api/data-catalog``（保持既有测试最小侵入）。
     """
     registry = metrics or MetricsRegistry()
     registry.set_gauge(
@@ -101,6 +107,11 @@ def create_app(
             collect=collector,
         )
     )
+
+    # 数据分类与存储规则目录（F-DATA-04）：规则与探测端口由 bootstrap 注入。
+    if data_catalog is not None:
+        catalog, probe = data_catalog
+        app.include_router(create_data_catalog_router(catalog=catalog, probe=probe))
 
     # 认证路由：clock/rng/repository 三者齐备才挂载（由 bootstrap.serve 注入）。
     if clock is not None and rng is not None and auth_repository is not None:

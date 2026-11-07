@@ -38,9 +38,11 @@ from nom.application.config import Settings
 from nom.application.self_check import CheckItem, CheckReport, summarize
 from nom.db.backup import create_backup
 from nom.db.schema import current_revision, expected_head, is_known_revision, upgrade_to_head
+from nom.domain.data_classification import DataClassificationCatalog
 from nom.domain.dataset import GeneratedDataset
 from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
+from nom.ports.data_catalog import DataCatalogProbe
 from nom.ports.dataset_publisher import DatasetPublisher
 from nom.ports.dataset_writer import DatasetWriter
 from nom.ports.idgen import IdGen
@@ -53,11 +55,13 @@ __all__ = [
     "build_dataset_generation",
     "build_dataset_publisher",
     "build_dataset_writer",
+    "build_data_catalog_probe",
     "collect_checks",
     "create_idgen",
     "create_platform",
     "guard_filesystem",
     "initialize_users",
+    "load_data_classification_config",
     "load_settings",
     "resolve_listen_port",
     "resource_dir",
@@ -122,6 +126,34 @@ def load_settings(
         platform=create_platform(),
         config_path=config_path,
         cli_overrides=cli_overrides,
+    )
+
+
+def load_data_classification_config(
+    path: Path | None = None,
+) -> DataClassificationCatalog:
+    """加载数据分类与存储规则（F-DATA-04）。
+
+    缺省路径为仓库/安装目录下的 ``config/data-classification.yaml``；
+    配置非法时抛出 ``DataClassificationConfigError``，不静默降级。
+    """
+    from nom.adapters.data_classification_loader import load_data_classification
+
+    resolved = path or (resource_dir() / "config" / "data-classification.yaml")
+    return load_data_classification(resolved)
+
+
+def build_data_catalog_probe(settings: Settings, *, data_dir: Path) -> DataCatalogProbe:
+    """装配数据分类核验端口（只读探测文件系统与 SQLite）。"""
+    from nom.adapters.data_catalog_probe import FilesystemSqliteCatalogProbe
+
+    ts_dir = settings.data.ts_dir
+    if not ts_dir.is_absolute():
+        ts_dir = data_dir / ts_dir
+    return FilesystemSqliteCatalogProbe(
+        data_dir=data_dir,
+        db_path=settings.data.db_path,
+        ts_dir=ts_dir,
     )
 
 
@@ -376,6 +408,15 @@ def serve(settings: Settings) -> int:
         _LOGGER.exception("首启用户初始化失败，拒绝启动：%s", exc)
         return EXIT_FAILED
 
+    try:
+        data_catalog = (
+            load_data_classification_config(),
+            build_data_catalog_probe(settings, data_dir=data_dir),
+        )
+    except Exception as exc:  # noqa: BLE001 - 分类规则非法必须拒绝启动
+        _LOGGER.exception("数据分类规则加载失败，拒绝启动：%s", exc)
+        return EXIT_FAILED
+
     app = create_app(
         settings=settings,
         platform=platform,
@@ -384,6 +425,7 @@ def serve(settings: Settings) -> int:
         rng=rng,
         auth_repository=auth_repo,
         collect=lambda: collect_checks(settings, platform=platform),
+        data_catalog=data_catalog,
     )
 
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
