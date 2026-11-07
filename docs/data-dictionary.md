@@ -1,0 +1,96 @@
+# 数据字典（G10）
+
+> 依据：GB/T 46129—2025 第 6.1.4.2 条（按位号、时间戳、数据值、质量位等规则存储调用）；
+> `# NOM 文档 v1.md` 的 C-DATA-02~19；`docs/compliance/gbt46129-matrix.md` 第 6.1.4.2 条。
+>
+> 编制日期：2026-11-07　｜　状态：草稿，未经评审不构成验收依据。
+> 本字典定义**目标 schema**；第 5 节如实登记现状差异。目标字段存在不等于已实现，
+> 现状列标"不满足"的条目不得对外宣称符合标准。
+
+---
+
+## 1. 数据分类
+
+| 分类码 | 名称 | 存储形态 | 判定边界 |
+|---|---|---|---|
+| `time_series` | 时序数据 | Parquet + DuckDB | 按时间戳顺序产生的测点采样值，含质量位 |
+| `structured` | 结构化数据 | SQLite（WAL） | 有固定列与主键的业务实体，经 Alembic 迁移建表 |
+| `unstructured` | 非结构化数据 | 数据目录下的文件 | 报告附件、知识库文档等大对象，以摘要寻址 |
+
+命名约定：字段名一律 `snake_case`；时间一律 UTC ISO 8601 字符串；布尔用 `INTEGER 0/1`；
+质量位枚举固定为 `good|suspect|bad|missing`（对齐 `domain` 层 `QualityGrade` 的现状取值）。
+
+## 2. 通用字段约定
+
+- 所有结构化实体必须有稳定主键 `id`（TEXT，非自增），便于备份恢复与跨表引用。
+- 所有结构化实体必须记录 `created_at`、`updated_at`（TEXT，UTC ISO 8601）。
+- 并发编辑类实体（设备台账、预警、用户、报告）必须有 `version`（INTEGER，C-DATA-07）。
+- 时序数据必须携带质量位；无质量位的采样值不得进入分析链路（C-DATA-02）。
+- 非结构化对象以 `sha256` 作为内容完整性凭据，路径字段必须为相对数据目录的 ASCII 路径。
+
+## 3. 必备字段
+
+### 3.1 时序数据（time_series）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| equipment_id | TEXT | 是 | 设备唯一标识，与结构化实体一致 |
+| sensor_id | TEXT | 是 | 测点/位号标识（国标 6.1.4.2 的"位号"） |
+| metric | TEXT | 是 | 监测变量名，如 `vibration_rms` |
+| observed_at | TEXT | 是 | 采样时间戳，UTC ISO 8601 |
+| value | REAL | 是 | 测量值，统一 SI 单位 |
+| quality | TEXT | 是 | 质量位：`good/suspect/bad/missing` |
+| unit | TEXT | 否 | 工程单位 |
+
+### 3.2 结构化数据（structured）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| id | TEXT | 是 | 业务主键，非自增 |
+| created_at | TEXT | 是 | 创建时间，UTC ISO 8601 |
+| updated_at | TEXT | 是 | 最近更新时间 |
+| version | INTEGER | 否 | 乐观锁；并发编辑类实体必填 |
+
+### 3.3 非结构化数据（unstructured）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| id | TEXT | 是 | 对象主键 |
+| sha256 | TEXT | 是 | 内容摘要，用于完整性校验 |
+| mime_type | TEXT | 是 | 媒体类型 |
+| storage_path | TEXT | 是 | 相对数据目录的 ASCII 路径 |
+| size_bytes | INTEGER | 是 | 字节数 |
+| created_at | TEXT | 是 | 落盘时间 |
+
+## 4. 现状实体清单
+
+| 实体 | 分类 | 存储 | 迁移状态 | 字段齐备情况 |
+|---|---|---|---|---|
+| users | structured | SQLite `users` | 0002_users | `id/created_at/updated_at` 齐备；缺 `version` |
+| diagnosis | structured | SQLite `diagnosis` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| feature_set | structured | SQLite `feature_set` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| warning | structured | SQLite `warning` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| data_quality | structured | SQLite `data_quality` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| report | structured | SQLite `report` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| telemetry | time_series | Parquet `{equipment_id}.parquet` | 无 schema 版本 | **缺 `quality`**；无 `equipment_id` 列（落在文件名） |
+| knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
+
+## 5. 现状差异与风险
+
+| 编号 | 差异 | 影响 | 关联 |
+|---|---|---|---|
+| D-01 | `diagnosis/feature_set/warning/data_quality/report` 五张表**没有任何 Alembic 迁移**，仅测试内建表 | 生产库启动后写入会因 `no such table` 失败；违反 C-DATA-08 的建表路径要求 | C-05、G10 |
+| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10 |
+| D-03 | 五个结构化实体缺 `created_at/updated_at` | 不满足本字典 §2；审计与保留期清理无时间基准 | C-04、G11 |
+| D-04 | `datasets/` 为空，无 schema 版本文件 | 时序格式变更无法追溯 | C-13 |
+| D-05 | 非结构化数据无落盘实现 | 报告附件、知识库文档无统一完整性校验 | M-05、G16 |
+
+> D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
+> 本字典不因此降低目标字段要求。
+
+## 6. 变更流程
+
+1. 新增或修改实体字段，先改本字典并说明依据；
+2. 结构化变更必须同时提交 Alembic 迁移（C-DATA-08），禁止 `create_all`；
+3. 时序字段变更须升 `schema_version` 并保留旧文件可读；
+4. 运行 `python scripts/check_schema.py` 校验本字典与代码引用一致。
