@@ -21,6 +21,8 @@
 质量位枚举固定为 `good|suspect|bad|missing|unknown`（`unknown` 表示数据源未提供质量信息，**不等于 `good`**）。
 说明：`QualityGrade` 已按 ADR-0007 ★9 迁至 `domain/quality.py` 并统一为本节五值；旧值 `degraded` 在读取侧映射为 `suspect`（见 §5 D-07）。
 
+**可执行规则（v1.5）**：上表三类的判定边界、存储形态、必备字段与质量位取值域已落为 `config/data-classification.yaml`，由 `GET /api/data-catalog` 只读提供、`scripts/check_data_classification.py` 核验（F-DATA-04、ADR-0008）。新增分类或字段只改该 YAML 并同步本节，不改 `domain/` 代码。
+
 ## 2. 通用字段约定
 
 - 所有结构化实体必须有稳定主键 `id`（TEXT，非自增），便于备份恢复与跨表引用。
@@ -88,6 +90,7 @@
 | D-06 | `diagnosis/feature_set/data_quality` 用自增 INTEGER 主键，与 §3.2 的 TEXT 主键约定不一致（**待确认**） | 备份恢复后 ID 可能漂移，跨表引用不稳 | C-DATA-07、G22 |
 | D-07 | ~~`QualityGrade` 位于 `adapters/quality_gate.py` 且为三值 `good/degraded/bad`~~ **已修复（2026-11-07）**：迁至 `domain/quality.py`，统一五值；读取侧将旧 `degraded` 映射为 `suspect` | 枚举二义已消除 | ADR-0007 ★9、C-DATA-02 |
 | D-08 | ~~生成产物按 `{scenario_id}.parquet`，运行/回放按 `{equipment_id}.parquet`，无法直接消费~~ **已明确（2026-11-07）**：新增发布步骤 `scripts/publish_dataset.py`，按 ADR-0007 §6 投递为 `<data_dir>/ts/<equipment_id>.parquet`；默认拒绝覆盖，`--force` 才覆盖；首版仅单设备 | 生成数据集可被回放消费；多设备拆分待后续 | ADR-0007 §6、F-DATA-03 |
+| D-09 | ~~数据分类仅存在于文档表格，无可执行的规则注册~~ **已修复（2026-11-07）**：新增 `config/data-classification.yaml`、`GET /api/data-catalog` 与只读校验脚本，三类必备字段可核验 | 6.1.4.2 的分类与存储规则具备机器可读证据；非结构化仍无落盘（D-05） | C-13、F-DATA-04、ADR-0008 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。
@@ -97,4 +100,5 @@
 1. 新增或修改实体字段，先改本字典并说明依据；
 2. 结构化变更必须同时提交 Alembic 迁移（C-DATA-08），禁止 `create_all`；
 3. 时序字段变更须升 `schema_version` 并保留旧文件可读；
-4. 运行 `python scripts/check_schema.py` 校验本字典与代码引用一致。
+4. 运行 `python scripts/check_schema.py` 校验本字典与代码引用一致；
+5. 数据分类或字段变更必须同步 `config/data-classification.yaml` 与本节，并运行 `python scripts/check_data_classification.py`。
