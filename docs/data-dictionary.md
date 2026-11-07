@@ -73,7 +73,7 @@
 | warning | structured | SQLite `warning` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
 | data_quality | structured | SQLite `data_quality` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
 | report | structured | SQLite `report` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
-| telemetry | time_series | Parquet `{equipment_id}.parquet` | 无 schema 版本 | **缺 `quality`**；无 `equipment_id` 列（落在文件名） |
+| telemetry | time_series | 生成侧 Parquet `{scenario_id}.parquet`（F-DATA-03）；运行侧 Parquet `{equipment_id}.parquet` | 生成侧有 `schema.json`（1.0.0）；运行侧无 schema 版本 | 生成侧含 `quality` 七列（ADR-0007 §5）；运行侧**缺 `quality`**且无 `equipment_id` 列（落在文件名）；两套命名映射待确认（D-08） |
 | knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
 
 ## 5. 现状差异与风险
@@ -81,12 +81,13 @@
 | 编号 | 差异 | 影响 | 关联 |
 |---|---|---|---|
 | D-01 | ~~五张表无 Alembic 迁移~~ **已修复（0003_operations_tables，2026-11-07）** | 生产库启动后写入不再因 `no such table` 失败 | C-05、G22 |
-| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10、ADR-0007（★1/★9 已裁定，待实施） |
+| D-02 | 运行侧时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位**；生成侧（F-DATA-03）已产 7 列含 `quality`，但**读取侧未实现** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10、ADR-0007（★1/★9 已裁定；生成侧已实施，读取侧待实施） |
 | D-03 | ~~五个结构化实体缺 `created_at/updated_at`~~ **已修复（0003 + 仓储显式写入）** | 审计与保留期清理具备时间基准 | C-04、G11、G22 |
-| D-04 | `datasets/` 为空，无 schema 版本文件 | 时序格式变更无法追溯 | C-13 |
+| D-04 | 生成侧已有 `datasets/scenarios/normal_pump.yaml`、`datasets/generated/schema.json`（1.0.0）与 `manifest.json`；`datasets/generated/` 运行产物仍为空，`labels.parquet` 未实现 | 时序格式变更可追溯（生成侧）；完整数据集与读取侧仍缺失 | C-13、M1-06 |
 | D-05 | 非结构化数据无落盘实现 | 报告附件、知识库文档无统一完整性校验 | M-05、G16 |
 | D-06 | `diagnosis/feature_set/data_quality` 用自增 INTEGER 主键，与 §3.2 的 TEXT 主键约定不一致（**待确认**） | 备份恢复后 ID 可能漂移，跨表引用不稳 | C-DATA-07、G22 |
 | D-07 | `QualityGrade` 位于 `adapters/quality_gate.py` 且为三值 `good/degraded/bad`，与 §1 五值口径不一致 | 枚举二义；`quality` 列落地前必须先统一；`domain/` 无质量等级类型 | ADR-0007 ★9、C-DATA-02 |
+| D-08 | 生成产物按 `{scenario_id}.parquet`，运行/回放按 `{equipment_id}.parquet`，且生成文件内 `equipment_id` 取设备型号（如 `PUMP`） | 生成数据集无法直接被回放消费；需明确“构建产物→运行数据目录”的拷贝/改名规则 | ADR-0007 §5、F-DATA-03 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。

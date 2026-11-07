@@ -54,6 +54,8 @@
 - 无 `quality` 列 → 填 `unknown`，并在批次级标记来源（如 `quality_source="absent"`），禁止在统计中把它计为 `good`；
 - 版本不兼容（MAJOR 高于程序支持）→ 抛 `DataSourceError`，不做静默降级。
 
+> **实现状态（2026-11-07）**：本节读取侧（列探测、`unknown` 回填、MAJOR 校验）**尚未实现**，属下一阶段契约层；生成侧（F-DATA-03）已完成。在读取侧落地前，不得据此宣称 GB/T 46129 6.1.4.2 符合。
+
 ### 3. 端口与领域对象
 
 - `ports.data_source.DataPoint` 末尾新增 `quality: str = "unknown"`，带默认值以兼容现有构造点；
@@ -67,6 +69,39 @@
 - 不实现 DCS 实时质量位采集；
 - 不改写历史 Parquet 文件；
 - **不因此宣称 6.1.4.2 符合**：需数据集重新生成且质量位覆盖率可验证后，才可更新矩阵状态。
+
+### 5. 生成器实现约束（F-DATA-03，2026-11-07 追加）
+
+> 本节依据用户 2026-11-07 裁定：以扩写本 ADR 代替新增 ADR-0008；首版只生成 `normal` 场景；`epoch_start` 定义在场景 YAML。
+
+**分层落点**（C-ARCH-01/02/05）：
+
+| 层 | 文件 | 职责 |
+|---|---|---|
+| ports | `src/nom/ports/dataset_writer.py` | `DatasetWriter` Protocol：写 Parquet、写 `schema.json`、写 `manifest.json` |
+| application | `src/nom/application/dataset_generation.py` | 读场景规格 → 调用 `domain.scenario` 退化函数 → 构造 `domain.dataset.DataPoint` → 交给 writer；不 import pyarrow、不做文件 I/O |
+| adapters | `src/nom/adapters/parquet_dataset_writer.py` | 唯一使用 pyarrow 的实现；显式 `encoding="utf-8"`；只追加不改写 |
+| bootstrap | `src/nom/bootstrap.py` | 新增 `build_dataset_writer()` / `build_dataset_generation()` 装配函数 |
+| scripts | `scripts/gen_dataset.py` | 仅做 CLI 解析与调用 bootstrap；不直接 import `adapters` |
+
+依赖方向：`scripts → bootstrap → application → domain`；`adapters` 只允许被 `bootstrap` 装配。
+
+**场景数据**：`datasets/scenarios/*.yaml`，首版仅 `kind: normal`。字段：`id`、`kind`、`name_zh`、`description`、`equipment_model`、`duration_seconds`、`epoch_start`（UTC ISO 8601，固定值）、`seed`（整数，必填，生成器不使用未声明种子）、`sensors[]`（`metric` / `sampling_interval_seconds` / `noise_amplitude` / `noise_seed` / `baseline`（必填，正常工况基线，须在量程内；**禁止用代码中的量程中点代替**））、`quality`（可选，默认 `good`，取值须在 §1 五值内）、`params{}`。场景参数一律来自 YAML，禁止代码字面量（C-DOM-03/05）。首版 YAML 的 `baseline` 数值标注为“待业务校核”。
+
+**确定性**：
+
+- `observed_at = epoch_start + t_seconds`，`epoch_start` 取自场景 YAML；
+- manifest 的 `generated_at` 取 `epoch_start`（数据集逻辑生成时间），**不写入运行时刻**；运行时刻只进日志；
+- 同场景、同种子、同 YAML 两次生成，**全部产物字节一致**（满足 AC-DATA-05，含 manifest 自身）。
+
+**产物清单**：
+
+- `datasets/generated/<scenario_id>.parquet`（7 列，见 §1）；
+- `datasets/generated/schema.json`（`schema_version`=1.0.0、`columns`、`generated_at`、`generator`）；
+- `datasets/generated/manifest.json`（`seed`、`generated_at`、`scenario_id`、`epoch_start`、`schema_version`、`files[{path, sha256, rows}]`）；
+- `datasets/quality/`：生成器**只创建目录**，不写 sidecar；sidecar 由质量门按 §3 写入。
+
+**范围**：首版不含 `GRADUAL` / `ABRUPT` / `COMMON_CAUSE` 场景（依赖 TBD-06 故障分类法签署）；后续只新增场景 YAML，不改 `domain/`（C-DOM-09）。
 
 ## 备选方案
 
@@ -118,4 +153,9 @@
 
 | 日期 | 变更 | 依据 |
 |---|---|---|
-| 2026-11-07 | 起草，状态提议 | G22、数据字典 D-02/D-04、GB/T 46129 6.1.4.2 || 2026-11-07 | ★1、★9 已裁定：新增 `unknown`；枚举取 `good/suspect/bad/missing/unknown`，`QualityGrade` 迁 `domain` | 用户裁决 || 2026-11-07 | ★2~★8 已裁定（sidecar 路径、MAJOR 失败、不回填、domain 同步、不参与特征、unit 本期、`live_file` 暂 `unknown`）；状态 提议 → 接受 | 用户裁决 |
+| 2026-11-07 | 起草，状态提议 | G22、数据字典 D-02/D-04、GB/T 46129 6.1.4.2 |
+| 2026-11-07 | ★1、★9 已裁定：新增 `unknown`；枚举取 `good/suspect/bad/missing/unknown`，`QualityGrade` 迁 `domain` | 用户裁决 |
+| 2026-11-07 | ★2~★8 已裁定（sidecar 路径、MAJOR 失败、不回填、domain 同步、不参与特征、unit 本期、`live_file` 暂 `unknown`）；状态 提议 → 接受 | 用户裁决 |
+| 2026-11-07 | 追加 §5 生成器实现约束（F-DATA-03）：分层落点、场景 YAML、确定性、产物清单 | 用户裁决（扩写本 ADR；首版仅 normal；`epoch_start` 入场景 YAML） |
+| 2026-11-07 | 追加 §5 `baseline` 必填约束：正常基线由场景 YAML 声明，禁止量程中点回退 | 用户裁决 |
+| 2026-11-07 | 生成侧 F-DATA-03 首版落地；读取侧（§2）仍为未实现 | 安全合规复核（有条件放行） |

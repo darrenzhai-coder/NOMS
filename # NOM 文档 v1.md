@@ -805,7 +805,7 @@ flowchart TB
 - **实现要求**：
   - 产物列为 `equipment_id` / `sensor_id` / `metric` / `observed_at` / `value` / `quality` / `unit`（ADR-0007 已裁定）；`quality` 取值域为 `good/suspect/bad/missing/unknown`。
   - 生成必须**固定随机种子**并记录到清单；同种子两次生成的产物 sha256 必须一致。
-  - 输出 `<数据集目录>/schema.json`（含 `schema_version`、列定义、取值域）与 `manifest.json`（含种子、生成时间、各文件 sha256、`schema_version`）；质量 sidecar 写入 `datasets/quality/`。
+  - 输出 `<数据集目录>/schema.json`（含 `schema_version`、列定义、取值域）与 `manifest.json`（含种子、`generated_at`（取场景 `epoch_start`）、各文件 sha256、`schema_version`）；生成器只创建 `datasets/quality/` 目录，sidecar 由质量门写入（ADR-0007 §3/§5）。
   - 产物落 `datasets/generated/`，场景定义落 `datasets/scenarios/`；全部文件名 ASCII（C-DATA-17），I/O 显式 `encoding="utf-8"`。
   - 生成器为**离线脚本**，不引入运行时联网依赖。
 - **接口**：`scripts/gen_dataset.py`（CLI 参数与退出码在实现时登记；本编号不包含数据服务 API）。
@@ -1163,7 +1163,9 @@ datasets/
 │   ├── valve_stuck_step.yaml       # 突变
 │   ├── common_cause.yaml           # 同系统多设备同时异常
 │   └── run_to_failure_<mode>.yaml   # ← v1.2：运行至失效的全寿命轨迹（RUL 训练与验收的前提，TBD-18）
-└── generated/v1/<scenario>/{telemetry.parquet, labels.parquet, manifest.json}
+└── generated/
+    ├── v1/<scenario>/{telemetry.parquet, labels.parquet, manifest.json}   # 目标完整布局；labels 待 M1-06
+    └── <scenario_id>.parquet + schema.json + manifest.json                # F-DATA-03 首版布局（ADR-0007 §5；仅 normal，无 labels）
 ```
 
 **RUL 数据前提（v1.2 新增，TBD-18）**：F-RUL-01 的可验收性依赖"运行至失效"的全寿命轨迹。若 `run_to_failure_*` 场景不存在或不能覆盖目标故障模式，F-RUL-01 **必须**降级为"退化速率 / 剩余裕度估计"，输出三态中的 `insufficient`，且**不得**在界面或报告中宣称 RUL 精度（C-SCOPE-03）。`manifest.json` 必须记录退化函数、失效判据与真值标注方式，供 C-AI-03 训练元数据校验使用。
@@ -1554,7 +1556,7 @@ volumes:
 | **AC-SYS-08** | F-SYS-10 | 注入偏差超阈值时 `/api/health` 与 `--check` 均非 0；无源时输出 `time_source=local` | 是 |
 | **AC-DASH-04** | F-DASH-04 | `/wallboard` 返回 200、无控制台错误；轮播周期可断言；1920×1080 无滚动条；无写控件 | 是 |
 | **AC-DASH-05** | F-DASH-05 | 1920/1366/768 三档截图无横向滚动；移动端视图无写入口 | 是 |
-| **AC-DATA-05** | F-DATA-03 | 同种子两次生成的全部产物 sha256 一致；`schema.json` 含 `schema_version` 与 7 列定义；产物含 `quality` 列且取值域为五值；manifest 记录种子与各文件 sha256 | 是 |
+| **AC-DATA-05** | F-DATA-03 | 同场景、同种子两次生成的**全部产物**（Parquet + `schema.json` + `manifest.json`）sha256 一致；`generated_at` 取场景 `epoch_start`，运行时刻不写入产物；`schema.json` 含 `schema_version` 与 7 列定义；产物含 `quality` 列且取值域为五值；manifest 记录种子与各文件 sha256 | 是 |
 
 > **覆盖闭合声明（v1.4）**：上表共 **52 条 AC 记录、52 个唯一编号**（其中 39 条记录对应 `F-xxx`，13 条为全局/约束类），已覆盖功能总表全部 **37 个 `F-xxx`**，满足 C-TEST-07。P2 功能（F-DIAG-03、F-REP-02、F-KB-01/02、F-DASH-05）的 AC 同样必须执行，不得以优先级为由豁免；若确需延期，走第 17 章豁免流程登记。
 
