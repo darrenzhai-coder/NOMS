@@ -38,6 +38,9 @@ class DataPoint:
     metric: str
     observed_at: datetime
     value: float
+    #: 质量位，取值见 ``nom.domain.quality.QUALITY_VALUES``；
+    #: 数据源未提供质量信息时为 ``unknown``，禁止默认成 ``good``（ADR-0007 §2）。
+    quality: str = "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +51,9 @@ class TelemetryBatch:
     window_start: datetime
     window_end: datetime
     points: tuple[DataPoint, ...]
+    #: 质量位来源：``present`` 表示数据源显式提供；``absent`` 表示回填
+    #: ``unknown``。统计与验收禁止把 ``absent`` 计入 ``good``（ADR-0007 §2）。
+    quality_source: str = "absent"
 
 
 class DataSourceError(Exception):

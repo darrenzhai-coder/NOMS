@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from nom.domain.quality import QUALITY_VALUES
 from nom.domain.scenario import Metric
 
 __all__ = [
@@ -21,11 +22,6 @@ __all__ = [
     "GeneratedDataset",
 ]
 
-
-# ADR-0007 ★1/★9 裁定：质量位统一为五值（新增 unknown，不等于 good）。
-QUALITY_VALUES: frozenset[str] = frozenset(
-    {"good", "suspect", "bad", "missing", "unknown"}
-)
 
 
 # ---------------------------------------------------------------------------

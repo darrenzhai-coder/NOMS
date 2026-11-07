@@ -1,15 +1,24 @@
-"""回放数据源适配器（F-DATA-01）。
+"""回放数据源适配器（F-DATA-01、ADR-0007 §2）。
 
 从 Parquet 文件按时间区间读取历史遥测数据。
-DuckDB 为可选依赖，不可用时 ``is_available=False``。
+
+读取契约：
+
+- 先探测列：有 ``quality`` 列则原值透传，无则回填 ``unknown`` 并标记
+  ``quality_source="absent"``，禁止把缺失质量位当成 ``good``；
+- 同目录存在 ``schema.json`` 时校验 MAJOR，高于程序支持则抛
+  ``DataSourceError``，不静默降级；
+- DuckDB 为可选依赖，不可用时 ``is_available=False``。
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
+from nom.domain.quality import QUALITY_VALUES, QualityGrade
 from nom.ports.clock import Clock
 from nom.ports.data_source import (
     DataPoint,
@@ -22,6 +31,9 @@ from nom.ports.idgen import IdGen
 
 __all__ = ["ReplayDataSource"]
 
+#: 本程序支持的 Parquet schema 主版本（ADR-0007 §1）。
+_SUPPORTED_SCHEMA_MAJOR = 1
+
 # DuckDB 为可选依赖
 try:
     import duckdb
@@ -29,6 +41,21 @@ try:
     _DUCKDB_AVAILABLE = True
 except ImportError:
     _DUCKDB_AVAILABLE = False
+
+
+def _normalize_quality(value: object) -> str:
+    """归一化质量位。
+
+    - 五值原样透传；
+    - ADR-0007 前的旧三值 ``degraded`` 映射为 ``suspect``；
+    - 空值或无法识别的取值落 ``unknown``，绝不当作 ``good``。
+    """
+    text = "" if value is None else str(value).strip().lower()
+    if text == "degraded":
+        return QualityGrade.SUSPECT.value
+    if text in QUALITY_VALUES:
+        return text
+    return QualityGrade.UNKNOWN.value
 
 
 class ReplayDataSource(DataSource):
@@ -52,7 +79,8 @@ class ReplayDataSource(DataSource):
         self._conn = None
         if _DUCKDB_AVAILABLE:
             try:
-                self._conn = duckdb.connect(database=":memory:", read_only=True)
+                # 内存库不支持 read_only=True，否则连接恒为 None、查询恒空。
+                self._conn = duckdb.connect(database=":memory:")
             except Exception:
                 self._conn = None
 
@@ -63,6 +91,65 @@ class ReplayDataSource(DataSource):
     @property
     def is_available(self) -> bool:
         return _DUCKDB_AVAILABLE and self._base_dir.is_dir()
+
+    def _check_schema_version(self, file_path: Path) -> None:
+        """校验同目录 ``schema.json`` 的 MAJOR，不兼容直接失败。"""
+        schema_path = file_path.parent / "schema.json"
+        if not schema_path.is_file():
+            # 旧数据集可能没有 schema.json，按兼容读取，质量位缺失时落 unknown。
+            return
+        try:
+            payload = json.loads(schema_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise DataSourceError(
+                source="replay",
+                message=f"schema.json 无法解析: {exc}",
+                detail={"file": str(schema_path)},
+            ) from exc
+        version = payload.get("schema_version") if isinstance(payload, dict) else None
+        if not version:
+            raise DataSourceError(
+                source="replay",
+                message="schema.json 缺少 schema_version",
+                detail={"file": str(schema_path)},
+            )
+        try:
+            major = int(str(version).split(".", 1)[0])
+        except ValueError as exc:
+            raise DataSourceError(
+                source="replay",
+                message=f"schema_version 非法: {version!r}",
+                detail={"file": str(schema_path)},
+            ) from exc
+        if major > _SUPPORTED_SCHEMA_MAJOR:
+            raise DataSourceError(
+                source="replay",
+                message=(
+                    f"schema_version {version} 高于程序支持的主版本 "
+                    f"{_SUPPORTED_SCHEMA_MAJOR}，拒绝读取"
+                ),
+                detail={"file": str(schema_path)},
+            )
+
+    def _describe_columns(self, file_path: Path) -> tuple[str, ...]:
+        """返回 Parquet 列名（DuckDB DESCRIBE）。"""
+        if self._conn is None:
+            raise DataSourceError(
+                source="replay",
+                message="DuckDB 连接不可用",
+            )
+        try:
+            rows = self._conn.execute(
+                "DESCRIBE SELECT * FROM read_parquet(?)",
+                [str(file_path)],
+            ).fetchall()
+        except Exception as exc:
+            raise DataSourceError(
+                source="replay",
+                message=f"列探测失败: {exc}",
+                detail={"file": str(file_path)},
+            ) from exc
+        return tuple(str(row[0]) for row in rows)
 
     def query(
         self,
@@ -97,12 +184,20 @@ class ReplayDataSource(DataSource):
                 points=(),
             )
 
+        self._check_schema_version(file_path)
+        columns = self._describe_columns(file_path)
+        has_quality = "quality" in columns
+        quality_source = "present" if has_quality else "absent"
+
+        select_columns = ["sensor_id", "metric", "observed_at", "value"]
+        if has_quality:
+            select_columns.append("quality")
+
         start_str = start.isoformat()
         end_str = end.isoformat()
 
-        # 构建查询
         query = f"""
-            SELECT sensor_id, metric, observed_at, value
+            SELECT {", ".join(select_columns)}
             FROM read_parquet(?)
             WHERE observed_at >= ? AND observed_at < ?
         """
@@ -126,7 +221,11 @@ class ReplayDataSource(DataSource):
 
         points: list[DataPoint] = []
         for row in result:
-            sensor_id, metric, observed_at, value = row
+            if has_quality:
+                sensor_id, metric, observed_at, value, quality = row
+            else:
+                sensor_id, metric, observed_at, value = row
+                quality = QualityGrade.UNKNOWN.value
             if isinstance(observed_at, str):
                 obs_dt = datetime.fromisoformat(observed_at)
             else:
@@ -137,6 +236,7 @@ class ReplayDataSource(DataSource):
                     metric=str(metric),
                     observed_at=obs_dt,
                     value=float(value),
+                    quality=_normalize_quality(quality),
                 )
             )
 
@@ -145,6 +245,7 @@ class ReplayDataSource(DataSource):
             window_start=start,
             window_end=end,
             points=tuple(points),
+            quality_source=quality_source,
         )
 
     def iter_batches(

@@ -7,7 +7,8 @@ DataSourceRegistry/DataSourceError。
 from __future__ import annotations
 
 import csv
-from datetime import datetime, timezone
+import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from nom.adapters.data_source_registry import DataSourceRegistry
 from nom.adapters.live_file import LiveFileDataSource
 from nom.adapters.replay import ReplayDataSource, _DUCKDB_AVAILABLE
 from nom.adapters.simulated import SimulatedDataSource
+from nom.domain.scenario import Metric, ScenarioKind, ScenarioSpec, SensorSpec
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataSourceError, DataSourceKind, TelemetryBatch
 from nom.ports.idgen import IdGen
@@ -176,6 +178,8 @@ class TestLiveFileDataSource:
         assert len(batch.points) == 2
         assert batch.points[0].sensor_id == "s1"
         assert batch.points[0].value == 80.5
+        assert batch.points[0].quality == "unknown"
+        assert batch.quality_source == "absent"
 
     def test_query_csv_filter_sensor(self, tmp_path: Path) -> None:
         csv_path = tmp_path / "eq2.csv"
@@ -259,3 +263,118 @@ class TestDataSourceError:
         assert exc.source == "src"
         assert exc.message == "msg"
         assert exc.detail == {"key": "value"}
+
+# ---------------------------------------------------------------------------
+# 质量位契约（ADR-0007 §2/§3）
+# ---------------------------------------------------------------------------
+
+def _make_scenario() -> ScenarioSpec:
+    return ScenarioSpec(
+        id="test_normal",
+        kind=ScenarioKind.NORMAL,
+        name_zh="单元测试场景",
+        description="质量位契约测试",
+        equipment_model="PUMP",
+        duration_seconds=3600,
+        fault_mode_code=None,
+        sensors=(
+            SensorSpec.from_metric(
+                Metric.VIBRATION_RMS,
+                sampling_interval_seconds=60,
+                noise_amplitude=0.1,
+                noise_seed=1,
+                baseline=2.8,
+            ),
+        ),
+        params={"timescale": 3600.0},
+    )
+
+
+class TestSimulatedQuality:
+    def test_points_are_good_and_source_present(self) -> None:
+        src = SimulatedDataSource(_CLOCK, _IDGEN, (_make_scenario(),), seed=42)
+        batch = src.query(
+            "PUMP",
+            (),
+            _NOW,
+            _NOW + timedelta(seconds=120),
+        )
+        assert batch.points
+        assert all(p.quality == "good" for p in batch.points)
+        assert batch.quality_source == "present"
+
+
+def _write_replay_parquet(
+    path: Path,
+    *,
+    with_quality: bool,
+    quality_value: str = "good",
+) -> None:
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    columns: dict[str, list[object]] = {
+        "sensor_id": ["s1"],
+        "metric": ["temperature"],
+        "observed_at": ["2026-11-06T12:30:00+00:00"],
+        "value": [80.0],
+    }
+    if with_quality:
+        columns["quality"] = [quality_value]
+    pq.write_table(pa.table(columns), path)
+
+
+def _write_schema(path: Path, version: str) -> None:
+    path.write_text(
+        json.dumps({"schema_version": version}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.skipif(not _DUCKDB_AVAILABLE, reason="duckdb 不可用")
+class TestReplayQualityContract:
+    def _query(self, tmp_path: Path) -> TelemetryBatch:
+        src = ReplayDataSource(tmp_path, _CLOCK, _IDGEN)
+        return src.query(
+            "eq1",
+            (),
+            _NOW,
+            datetime(2026, 11, 6, 13, 0, 0, tzinfo=timezone.utc),
+        )
+
+    def test_quality_present_is_passthrough(self, tmp_path: Path) -> None:
+        _write_replay_parquet(
+            tmp_path / "eq1.parquet",
+            with_quality=True,
+            quality_value="suspect",
+        )
+        batch = self._query(tmp_path)
+        assert len(batch.points) == 1
+        assert batch.points[0].quality == "suspect"
+        assert batch.quality_source == "present"
+
+    def test_quality_absent_backfills_unknown(self, tmp_path: Path) -> None:
+        _write_replay_parquet(tmp_path / "eq1.parquet", with_quality=False)
+        batch = self._query(tmp_path)
+        assert len(batch.points) == 1
+        assert batch.points[0].quality == "unknown"
+        assert batch.quality_source == "absent"
+
+    def test_legacy_degraded_maps_to_suspect(self, tmp_path: Path) -> None:
+        _write_replay_parquet(
+            tmp_path / "eq1.parquet",
+            with_quality=True,
+            quality_value="degraded",
+        )
+        batch = self._query(tmp_path)
+        assert batch.points[0].quality == "suspect"
+
+    def test_schema_major_too_high_raises(self, tmp_path: Path) -> None:
+        _write_replay_parquet(tmp_path / "eq1.parquet", with_quality=True)
+        _write_schema(tmp_path / "schema.json", "2.0.0")
+        with pytest.raises(DataSourceError, match="高于程序支持"):
+            self._query(tmp_path)
+
+    def test_schema_missing_is_compatible(self, tmp_path: Path) -> None:
+        _write_replay_parquet(tmp_path / "eq1.parquet", with_quality=True)
+        batch = self._query(tmp_path)
+        assert len(batch.points) == 1

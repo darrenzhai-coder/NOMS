@@ -78,6 +78,7 @@ class LiveFileDataSource(DataSource):
                 window_start=start,
                 window_end=end,
                 points=(),
+                quality_source="absent",
             )
 
         sensor_filter = set(sensor_ids) if sensor_ids else None
@@ -111,6 +112,7 @@ class LiveFileDataSource(DataSource):
                             metric=metric,
                             observed_at=obs_dt,
                             value=value,
+                            quality="unknown",
                         )
                     )
         except OSError as exc:
@@ -125,6 +127,7 @@ class LiveFileDataSource(DataSource):
             window_start=start,
             window_end=end,
             points=tuple(sorted(points, key=lambda p: p.observed_at)),
+            quality_source="absent",
         )
 
     def iter_batches(

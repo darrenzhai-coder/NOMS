@@ -101,11 +101,11 @@ class TestQualityCheckResult:
         assert r.ok() is True
         assert r.is_anomalous() is False
 
-    def test_ok_degraded(self) -> None:
+    def test_ok_suspect(self) -> None:
         r = QualityCheckResult(
             sensor_id="s1",
             observed_at=_NOW,
-            grade=QualityGrade.DEGRADED,
+            grade=QualityGrade.SUSPECT,
             issues=frozenset({QualityIssue.NON_MONOTONIC}),
             reasons=("时间戳非单调",),
         )
@@ -148,7 +148,7 @@ class TestQualityReport:
             QualityCheckResult(
                 sensor_id="s1",
                 observed_at=_NOW + timedelta(seconds=60),
-                grade=QualityGrade.DEGRADED,
+                grade=QualityGrade.SUSPECT,
                 issues=frozenset({QualityIssue.NON_MONOTONIC}),
                 reasons=("时间戳非单调",),
             ),
@@ -161,7 +161,7 @@ class TestQualityReport:
         r = self._make_report()
         assert r.good_count == 1
         assert r.bad_count == 1
-        assert r.degraded_count == 1
+        assert r.suspect_count == 1
         assert r.size() == 3
 
     def test_filter_by_sensor(self) -> None:
@@ -244,10 +244,10 @@ class TestCheckQuality:
         sensor = _make_sensor("s1")
         report = check_quality(batch, (sensor,), _THRESHOLDS)
         assert any(QualityIssue.NON_MONOTONIC in r.issues for r in report.results)
-        # 非单调应为 DEGRADED 而非 BAD
+        # 非单调应为 SUSPECT 而非 BAD
         for r in report.results:
             if QualityIssue.NON_MONOTONIC in r.issues:
-                assert r.grade == QualityGrade.DEGRADED
+                assert r.grade == QualityGrade.SUSPECT
 
     def test_unit_mismatch(self) -> None:
         batch = _make_batch(_make_point(value=80.0))
@@ -258,14 +258,14 @@ class TestCheckQuality:
     def test_mixed_issues(self) -> None:
         points = (
             _make_point(sensor_id="s1", value=300.0, observed_at=_NOW),  # 越界 → BAD
-            _make_point(sensor_id="s1", value=80.0, observed_at=_NOW + timedelta(seconds=60)),  # 正常 → 但跳变率=1.0 也触发 JUMP → DEGRADED
+            _make_point(sensor_id="s1", value=80.0, observed_at=_NOW + timedelta(seconds=60)),  # 正常 → 但跳变率=1.0 也触发 JUMP → SUSPECT
         )
         batch = _make_batch(*points)
         sensor = _make_sensor("s1")
         report = check_quality(batch, (sensor,), _THRESHOLDS)
         assert report.bad_count == 1
-        # 第二点因跳变率=1.0 也触发 JUMP → DEGRADED
-        assert report.good_count + report.degraded_count == 1
+        # 第二点因跳变率=1.0 也触发 JUMP → SUSPECT
+        assert report.good_count + report.suspect_count == 1
 
 
 # ---------------------------------------------------------------------------

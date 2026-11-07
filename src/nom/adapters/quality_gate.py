@@ -15,6 +15,7 @@ from pathlib import Path
 
 from nom.domain.config_schema import QualityGateThresholds
 from nom.domain.entities import Sensor
+from nom.domain.quality import QualityGrade
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataPoint, TelemetryBatch
 
@@ -32,13 +33,6 @@ __all__ = [
 # 枚举
 # ---------------------------------------------------------------------------
 
-
-class QualityGrade(StrEnum):
-    """质量等级。"""
-
-    GOOD = "good"
-    DEGRADED = "degraded"
-    BAD = "bad"
 
 
 class QualityIssue(StrEnum):
@@ -89,7 +83,7 @@ class QualityReport:
     generated_at: datetime
     results: tuple[QualityCheckResult, ...]
     bad_count: int
-    degraded_count: int
+    suspect_count: int
     good_count: int
 
     @classmethod
@@ -101,14 +95,14 @@ class QualityReport:
     ) -> QualityReport:
         """从结果列表构建报告。"""
         bad = sum(1 for r in results if r.grade == QualityGrade.BAD)
-        degraded = sum(1 for r in results if r.grade == QualityGrade.DEGRADED)
-        good = len(results) - bad - degraded
+        suspect = sum(1 for r in results if r.grade == QualityGrade.SUSPECT)
+        good = len(results) - bad - suspect
         return cls(
             equipment_id=equipment_id,
             generated_at=generated_at,
             results=results,
             bad_count=bad,
-            degraded_count=degraded,
+            suspect_count=suspect,
             good_count=good,
         )
 
@@ -156,16 +150,17 @@ def check_quality(
     2. 量程：值超出 Sensor.range_min/max → BAD
     3. 跳变率：相邻点差值 / 量程 > jump_rate_limit 比例 > 阈值 → BAD
     4. 平直卡死：连续相同值 > flatline_points → BAD
-    5. 时间戳单调：非严格递增 → DEGRADED
-    6. 单位一致：metric 与 Sensor.unit 不匹配 → DEGRADED
+    5. 时间戳单调：非严格递增 → SUSPECT
+    6. 单位一致：metric 与 Sensor.unit 不匹配 → SUSPECT
 
-    BAD 优先于 DEGRADED 优先于 GOOD。
+    BAD 优先于 SUSPECT 优先于 GOOD。
+    本函数只产出 GOOD/SUSPECT/BAD；MISSING/UNKNOWN 由数据源侧标注（ADR-0007 ★7）。
     空 batch 返回空 report。
     """
     if not batch.points:
         return QualityReport.build(
             equipment_id=batch.equipment_id,
-            generated_at=datetime.now(),
+            generated_at=batch.window_end,
             results=(),
         )
 
@@ -245,7 +240,7 @@ def check_quality(
             if QualityIssue.MISSING in issues or QualityIssue.OUT_OF_RANGE in issues:
                 grade = QualityGrade.BAD
             elif issues:
-                grade = QualityGrade.DEGRADED
+                grade = QualityGrade.SUSPECT
             else:
                 grade = QualityGrade.GOOD
 

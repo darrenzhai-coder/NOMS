@@ -133,6 +133,7 @@ class SimulatedDataSource(DataSource):
                 window_start=start,
                 window_end=end,
                 points=(),
+                quality_source="present",
             )
 
         sensor_states = self._state[equipment_id]
@@ -166,12 +167,13 @@ class SimulatedDataSource(DataSource):
 
                 observed_at = datetime.fromtimestamp(t)
                 points.append(
-                    DataPoint(
-                        sensor_id=sid,
-                        metric=st.spec.metric.value,
-                        observed_at=observed_at,
-                        value=value,
-                    )
+                DataPoint(
+                    sensor_id=sid,
+                    metric=st.spec.metric.value,
+                    observed_at=observed_at,
+                    value=value,
+                    quality="good",
+                )
                 )
                 t += st.spec.sampling_interval_seconds
 
@@ -180,6 +182,7 @@ class SimulatedDataSource(DataSource):
             window_start=start,
             window_end=end,
             points=tuple(sorted(points, key=lambda p: p.observed_at)),
+            quality_source="present",
         )
 
     def iter_batches(
