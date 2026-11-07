@@ -41,6 +41,7 @@ from nom.db.schema import current_revision, expected_head, is_known_revision, up
 from nom.domain.dataset import GeneratedDataset
 from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
+from nom.ports.dataset_publisher import DatasetPublisher
 from nom.ports.dataset_writer import DatasetWriter
 from nom.ports.idgen import IdGen
 from nom.ports.platform import Platform
@@ -50,6 +51,7 @@ __all__ = [
     "ConfigError",
     "apply_migrations",
     "build_dataset_generation",
+    "build_dataset_publisher",
     "build_dataset_writer",
     "collect_checks",
     "create_idgen",
@@ -99,6 +101,16 @@ def build_dataset_generation() -> Callable[..., GeneratedDataset]:
     from nom.application.dataset_generation import generate_dataset
 
     return generate_dataset
+
+
+def build_dataset_publisher() -> DatasetPublisher:
+    """装配数据集发布器（D-08、ADR-0007 §6）。
+
+    延迟导入 pyarrow 实现，避免只读路径加载重型依赖。
+    """
+    from nom.adapters.dataset_publisher import FilesystemDatasetPublisher
+
+    return FilesystemDatasetPublisher()
 
 
 def load_settings(
