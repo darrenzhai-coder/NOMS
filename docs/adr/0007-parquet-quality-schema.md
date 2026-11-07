@@ -103,6 +103,36 @@
 
 **范围**：首版不含 `GRADUAL` / `ABRUPT` / `COMMON_CAUSE` 场景（依赖 TBD-06 故障分类法签署）；后续只新增场景 YAML，不改 `domain/`（C-DOM-09）。
 
+### 6. 生成产物到运行目录的发布规则（D-08，2026-11-07 追加）
+
+> 本节依据用户 2026-11-07 裁定：新增独立发布步骤；默认拒绝覆盖，`--force` 才覆盖；扩写本 ADR，不新建 ADR-0008。
+
+**问题**：生成侧产物为 `datasets/generated/<scenario_id>.parquet`，回放侧 `ReplayDataSource` 固定读取 `<data_dir>/ts/<equipment_id>.parquet`（`adapters/data_source_registry.py`），两者目录与命名不重合，生成产物无法被回放消费。
+
+**决策**：保留生成产物原样，新增独立发布步骤完成"构建产物 → 运行数据"投递。
+
+| 层 | 文件 | 职责 |
+|---|---|---|
+| ports | `src/nom/ports/dataset_publisher.py` | `DatasetPublisher` Protocol 与 `PublishResult` |
+| application | `src/nom/application/dataset_publish.py` | 纯规则：设备 ID 文件名安全校验、`<equipment_id>.parquet` 命名、schema MAJOR 校验 |
+| adapters | `src/nom/adapters/dataset_publisher.py` | 读 manifest、校验单设备、冲突检查、复制 Parquet 与 `schema.json` |
+| bootstrap | `src/nom/bootstrap.py` | `build_dataset_publisher()` |
+| scripts | `scripts/publish_dataset.py` | 仅 CLI 解析与调用 bootstrap |
+
+**规则**：
+
+1. 由 `<source_dir>/manifest.json` 的 `scenario_id` 定位 `<scenario_id>.parquet`；
+2. 从 Parquet `equipment_id` 列去重，首版必须恰好 1 个，否则拒绝发布；
+3. 目标为 `<target_dir>/<equipment_id>.parquet`；`target_dir` 由 CLI `--target-dir` 显式给出（通常 `<data_dir>/ts`），不自动推断；
+4. `schema.json` 随产物一并复制；目标已存在且内容不同则拒绝；
+5. 目标 Parquet 已存在、或 schema 冲突时默认报错退出，`--force` 才覆盖；
+6. `equipment_id` 必须匹配 ASCII 文件名规则 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`，防止路径穿越（C-DATA-17）；
+7. `schema_version` MAJOR 高于程序支持时拒绝发布，与读取侧口径一致。
+
+**不做**：不自动发布；不在服务启动时扫描生成目录；不改写源产物；首版不支持多设备拆分（后续需要时另立规则）。
+
+**验证**：`tests/component/test_dataset_publish_e2e.py` 覆盖「生成 → 发布 → 回放」全链路；`tests/unit/test_dataset_publisher.py` 覆盖覆盖冲突、多设备与 MAJOR 不兼容。
+
 ## 备选方案
 
 | 方案 | 否决理由 |
@@ -158,4 +188,4 @@
 | 2026-11-07 | ★2~★8 已裁定（sidecar 路径、MAJOR 失败、不回填、domain 同步、不参与特征、unit 本期、`live_file` 暂 `unknown`）；状态 提议 → 接受 | 用户裁决 |
 | 2026-11-07 | 追加 §5 生成器实现约束（F-DATA-03）：分层落点、场景 YAML、确定性、产物清单 | 用户裁决（扩写本 ADR；首版仅 normal；`epoch_start` 入场景 YAML） |
 | 2026-11-07 | 追加 §5 `baseline` 必填约束：正常基线由场景 YAML 声明，禁止量程中点回退 | 用户裁决 |
-| 2026-11-07 | 生成侧 F-DATA-03 首版落地；读取侧（§2）仍为未实现 | 安全合规复核（有条件放行） |
+| 2026-11-07 | 生成侧 F-DATA-03 首版落地；读取侧（§2）仍为未实现 | 安全合规复核（有条件放行） || 2026-11-07 | 读取侧（§2）落地：列探测、`unknown` 回填、MAJOR 校验、`quality_source`；追加 §6 D-08 发布规则（新增发布步骤、默认拒绝覆盖、扩写本 ADR） | 用户裁决 |

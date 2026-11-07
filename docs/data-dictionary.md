@@ -73,7 +73,7 @@
 | warning | structured | SQLite `warning` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
 | data_quality | structured | SQLite `data_quality` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
 | report | structured | SQLite `report` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
-| telemetry | time_series | 生成侧 Parquet `{scenario_id}.parquet`（F-DATA-03）；运行侧 Parquet `{equipment_id}.parquet` | 生成侧有 `schema.json`（1.0.0）；运行侧无 schema 版本 | 生成侧含 `quality` 七列（ADR-0007 §5）；运行侧读取侧已支持可选 `quality` 列（缺列回填 `unknown`）且无 `equipment_id` 列（落在文件名）；两套命名映射待确认（D-08） |
+| telemetry | time_series | 生成侧 Parquet `{scenario_id}.parquet`（F-DATA-03）；运行侧 Parquet `{equipment_id}.parquet` | 生成侧有 `schema.json`（1.0.0）；运行侧无 schema 版本 | 生成侧含 `quality` 七列（ADR-0007 §5）；运行侧读取侧已支持可选 `quality` 列（缺列回填 `unknown`）；发布步骤按 ADR-0007 §6 把生成产物投递为 `{equipment_id}.parquet` |
 | knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
 
 ## 5. 现状差异与风险
@@ -87,7 +87,7 @@
 | D-05 | 非结构化数据无落盘实现 | 报告附件、知识库文档无统一完整性校验 | M-05、G16 |
 | D-06 | `diagnosis/feature_set/data_quality` 用自增 INTEGER 主键，与 §3.2 的 TEXT 主键约定不一致（**待确认**） | 备份恢复后 ID 可能漂移，跨表引用不稳 | C-DATA-07、G22 |
 | D-07 | ~~`QualityGrade` 位于 `adapters/quality_gate.py` 且为三值 `good/degraded/bad`~~ **已修复（2026-11-07）**：迁至 `domain/quality.py`，统一五值；读取侧将旧 `degraded` 映射为 `suspect` | 枚举二义已消除 | ADR-0007 ★9、C-DATA-02 |
-| D-08 | 生成产物按 `{scenario_id}.parquet`，运行/回放按 `{equipment_id}.parquet`，且生成文件内 `equipment_id` 取设备型号（如 `PUMP`） | 生成数据集无法直接被回放消费；需明确“构建产物→运行数据目录”的拷贝/改名规则 | ADR-0007 §5、F-DATA-03 |
+| D-08 | ~~生成产物按 `{scenario_id}.parquet`，运行/回放按 `{equipment_id}.parquet`，无法直接消费~~ **已明确（2026-11-07）**：新增发布步骤 `scripts/publish_dataset.py`，按 ADR-0007 §6 投递为 `<data_dir>/ts/<equipment_id>.parquet`；默认拒绝覆盖，`--force` 才覆盖；首版仅单设备 | 生成数据集可被回放消费；多设备拆分待后续 | ADR-0007 §6、F-DATA-03 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。
