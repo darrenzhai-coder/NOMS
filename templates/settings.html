@@ -7,7 +7,7 @@
     <div class="page-header">
         <h1 class="page-title">设置</h1>
     </div>
-    
+
     <!-- 四态容器 -->
     <div id="settings-state" class="state-container" data-state="loaded">
         <div class="state-loading">加载中...</div>
@@ -15,54 +15,94 @@
         <div class="state-error">加载失败</div>
         <div class="state-forbidden">无权限访问</div>
     </div>
-    
-    <!-- 设置表单 -->
-    <div class="settings-form">
-        <div class="form-section">
-            <h2>个人信息</h2>
-            <div class="form-group">
-                <label for="user-name">用户名</label>
-                <input type="text" id="user-name" value="{{ current_user.name or '' }}" readonly>
-            </div>
-            <div class="form-group">
-                <label for="user-role">角色</label>
-                <input type="text" id="user-role" value="{{ current_user.role or '' }}" readonly>
-            </div>
-            <div class="form-group">
-                <label for="user-email">邮箱</label>
-                <input type="email" id="user-email" value="{{ current_user.email or '' }}" placeholder="未设置（待确认用户邮箱字段）" readonly>
-            </div>
-            <p class="text-muted">个人信息由管理员维护，当前页面只读。</p>
-        </div>
-        
-        <div class="form-section">
-            <h2>修改密码</h2>
-            <div class="form-group">
-                <label for="current-password">当前密码</label>
-                <input type="password" id="current-password" autocomplete="current-password">
-            </div>
-            <div class="form-group">
-                <label for="new-password">新密码</label>
-                <input type="password" id="new-password" autocomplete="new-password">
-            </div>
-            <div class="form-group">
-                <label for="confirm-password">确认新密码</label>
-                <input type="password" id="confirm-password" autocomplete="new-password">
-            </div>
-            <div class="form-actions">
-                <button class="btn btn-primary" id="change-password-btn">修改密码</button>
-            </div>
-        </div>
-        
-        <div class="form-section">
-            <h2>通知设置</h2>
-            <div class="form-group checkbox-group">
-                <label><input type="checkbox" disabled> 邮件通知（演示环境未启用）</label>
-            </div>
-            <div class="form-group checkbox-group">
-                <label><input type="checkbox" disabled> 预警推送（演示环境未启用）</label>
-            </div>
-            <p class="text-muted">待确认：通知渠道、订阅范围与发送策略。</p>
+
+    <div class="settings-layout">
+        <!-- 二级分组导航：锚点由原生跳转处理，选中态由页面脚本维护 -->
+        <nav class="settings-nav" aria-label="设置分组">
+            {% for section in settings_sections %}
+            <a href="#{{ section.anchor }}" class="settings-nav-link{% if loop.first %} active{% endif %}"
+               data-anchor="{{ section.anchor }}"
+               {% if loop.first %}aria-current="true"{% endif %}>
+                <span class="settings-nav-icon" aria-hidden="true">{{ section.icon }}</span>
+                <span>{{ section.name }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+
+        <!-- 设置表单 -->
+        <div class="settings-form">
+            <section class="form-section" id="personal">
+                <h2>个人信息</h2>
+                <div class="form-group">
+                    <label for="user-name">用户名</label>
+                    <input type="text" id="user-name" value="{{ current_user.name or '' }}" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="user-role">角色</label>
+                    <input type="text" id="user-role" value="{{ current_user.role or '' }}" readonly>
+                </div>
+                <div class="form-group">
+                    <label for="user-email">邮箱</label>
+                    <input type="email" id="user-email" value="{{ current_user.email or '' }}" placeholder="未设置（待确认用户邮箱字段）" readonly>
+                </div>
+                <p class="text-muted">个人信息由管理员维护，当前页面只读。</p>
+            </section>
+
+            <section class="form-section" id="security">
+                <h2>安全</h2>
+                <div class="form-group">
+                    <label for="current-password">当前密码</label>
+                    <input type="password" id="current-password" autocomplete="current-password">
+                </div>
+                <div class="form-group">
+                    <label for="new-password">新密码</label>
+                    <input type="password" id="new-password" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">确认新密码</label>
+                    <input type="password" id="confirm-password" autocomplete="new-password">
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="change-password-btn">修改密码</button>
+                </div>
+            </section>
+
+            <section class="form-section" id="notification">
+                <h2>通知</h2>
+                <div class="form-group checkbox-group">
+                    <label><input type="checkbox" disabled> 邮件通知（演示环境未启用）</label>
+                </div>
+                <div class="form-group checkbox-group">
+                    <label><input type="checkbox" disabled> 预警推送（演示环境未启用）</label>
+                </div>
+                <p class="text-muted">待确认：通知渠道、订阅范围与发送策略。</p>
+            </section>
+
+            <section class="form-section" id="about">
+                <h2>关于</h2>
+                <dl class="about-list">
+                    <dt>系统名称</dt>
+                    <dd>{{ app_name }}（核电智能运维平台）</dd>
+
+                    <dt>版本</dt>
+                    <dd>v{{ version }}</dd>
+
+                    <dt>系统简介</dt>
+                    <dd>面向核电设备运维的辅助决策平台，提供设备监测、预警、诊断与报告能力；不介入生产控制。</dd>
+
+                    <dt>技术栈</dt>
+                    <dd>Python {{ python_version }} · FastAPI · SQLite(WAL) · Parquet/DuckDB</dd>
+
+                    <dt>运行环境</dt>
+                    <dd>日志级别 {{ log_level }} · 数据目录 {{ data_dir_name }}</dd>
+
+                    <dt>免责声明</dt>
+                    <dd>本平台仅供参考，诊断结论不作为生产控制指令。如需操作，请按正式规程并经值长/运行人员确认。</dd>
+
+                    <dt>已运行时间</dt>
+                    <dd><span id="uptime-display" data-uptime="{{ uptime_seconds }}">—</span></dd>
+                </dl>
+            </section>
         </div>
     </div>
 </div>
@@ -71,7 +111,88 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    document.getElementById('change-password-btn').addEventListener('click', changePassword);
+    var pwdBtn = document.getElementById('change-password-btn');
+    if (pwdBtn) pwdBtn.addEventListener('click', changePassword);
+
+    // 已运行时间：服务端给基准秒数，前端每秒本地递增，避免频繁回源
+    var uptimeEl = document.getElementById('uptime-display');
+    var timer = null;
+
+    function pad2(value) {
+        return value < 10 ? '0' + value : String(value);
+    }
+
+    function formatDuration(total) {
+        var days = Math.floor(total / 86400);
+        var hours = Math.floor((total % 86400) / 3600);
+        var minutes = Math.floor((total % 3600) / 60);
+        var seconds = total % 60;
+        var clock = pad2(hours) + ':' + pad2(minutes) + ':' + pad2(seconds);
+        return days > 0 ? days + ' 天 ' + clock : clock;
+    }
+
+    if (uptimeEl) {
+        var base = parseInt(uptimeEl.getAttribute('data-uptime'), 10);
+        if (isNaN(base) || base < 0) base = 0;
+        var localStart = Date.now();
+        var renderUptime = function() {
+            var elapsed = base + Math.floor((Date.now() - localStart) / 1000);
+            uptimeEl.textContent = formatDuration(elapsed);
+        };
+        renderUptime();
+        timer = window.setInterval(renderUptime, 1000);
+    }
+
+    // 二级分组导航：点击由原生锚点滚动，这里只维护选中态
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('.settings-nav-link'));
+    var sections = navLinks.map(function(link) {
+        return document.getElementById(link.getAttribute('data-anchor'));
+    }).filter(Boolean);
+
+    function setActive(anchor) {
+        navLinks.forEach(function(link) {
+            var active = link.getAttribute('data-anchor') === anchor;
+            link.classList.toggle('active', active);
+            if (active) {
+                link.setAttribute('aria-current', 'true');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    // 深链（如 /settings#personal）：先定位再启用观察器，避免初始选中态被覆盖
+    var initialHash = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+    if (initialHash) {
+        var initialTarget = document.getElementById(initialHash);
+        if (initialTarget) initialTarget.scrollIntoView({ block: 'start' });
+        setActive(initialHash);
+    }
+
+    var observer = null;
+    if (typeof window.IntersectionObserver === 'function' && sections.length > 0) {
+        observer = new window.IntersectionObserver(function(entries) {
+            var visible = entries.filter(function(entry) { return entry.isIntersecting; });
+            if (visible.length === 0) return;
+            visible.sort(function(a, b) {
+                return a.boundingClientRect.top - b.boundingClientRect.top;
+            });
+            setActive(visible[0].target.id);
+        }, { rootMargin: '-20% 0px -60% 0px', threshold: 0 });
+        sections.forEach(function(section) { observer.observe(section); });
+    }
+
+    // SPA 切页后定时器与观察器不会随内容区替换自动释放，必须由全局清理钩子回收
+    window.__nomSettingsCleanup = function() {
+        if (timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+        if (observer) {
+            observer.disconnect();
+            observer = null;
+        }
+    };
 });
 
 async function changePassword() {

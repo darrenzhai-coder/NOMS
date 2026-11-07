@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import logging
+import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -26,15 +28,24 @@ from nom.ports.clock import Clock
 
 _LOGGER = logging.getLogger("nom.api.routes.pages")
 
-# 导航菜单项（navbar.html 遍历 pages）
+# 导航菜单项（navbar.html 遍历 pages）。
+# 「设置」不属于全局运维导航，入口在左下角用户菜单中，与「个人信息」并列。
 _NAV_PAGES: list[dict[str, Any]] = [
     {"route": "/dashboard", "icon": "📊", "name": "首页态势", "requires_auth": True},
     {"route": "/equipment", "icon": "⚙️", "name": "设备台账", "requires_auth": True},
     {"route": "/warnings", "icon": "⚠️", "name": "预警待办", "requires_auth": True},
     {"route": "/analysis", "icon": "📈", "name": "分析节能", "requires_auth": True},
     {"route": "/reports", "icon": "📄", "name": "报告", "requires_auth": True},
-    {"route": "/settings", "icon": "🔧", "name": "设置", "requires_auth": True},
     {"route": "/self-check", "icon": "✅", "name": "自检", "requires_auth": True},
+]
+
+# 设置页内的二级分组导航。anchor 必须与 settings.html 中各 section 的 id 一致，
+# 只列出当前真实存在的内容，不预留空壳分组。
+_SETTINGS_SECTIONS: list[dict[str, str]] = [
+    {"anchor": "personal", "icon": "👤", "name": "个人信息"},
+    {"anchor": "security", "icon": "🔒", "name": "安全"},
+    {"anchor": "notification", "icon": "🔔", "name": "通知"},
+    {"anchor": "about", "icon": "ℹ️", "name": "关于"},
 ]
 
 # 未登录用户占位对象
@@ -54,6 +65,35 @@ def _session_secret(settings: Settings) -> bytes:
     return derive_session_secret(seed)
 
 
+def _python_version() -> str:
+    """返回运行解释器版本（仅用于「关于」栏展示）。"""
+    info = sys.version_info
+    return f"{info.major}.{info.minor}.{info.micro}"
+
+
+def _data_dir_name(settings: Settings) -> str:
+    """返回数据目录末级名称。
+
+    只暴露目录名，不返回绝对路径（避免在界面上泄露部署路径）。
+    ``platform.data_dir`` 为空表示由 ``Platform`` 端口按平台给出默认值。
+    """
+    data_dir = settings.platform.data_dir
+    if data_dir is None:
+        return "默认（由运行环境决定）"
+    return Path(data_dir).name or "未命名"
+
+
+def _uptime_seconds(process_started: float | None) -> int:
+    """返回本进程已运行秒数。
+
+    ``process_started`` 由 ``bootstrap.serve`` 用同一单调时钟记录；
+    未注入（如只读自检或测试）时返回 0，不推断运行状态。
+    """
+    if process_started is None:
+        return 0
+    return max(0, int(time.monotonic() - process_started))
+
+
 def create_pages_router(
     templates_dir: Path,
     static_dir: Path,
@@ -61,8 +101,13 @@ def create_pages_router(
     *,
     clock: Clock | None = None,
     auth_repository: UserRepository | None = None,
+    process_started: float | None = None,
 ) -> tuple[Any, Jinja2Templates]:
     """创建页面路由与 Jinja2 模板引擎。
+
+    参数:
+        process_started: 进程启动时刻（``time.monotonic()``），用于「关于」栏
+            展示本进程已运行时间；未注入时为 0。
 
     返回:
         (router, templates): APIRouter 实例与 Jinja2Templates 实例
@@ -127,6 +172,11 @@ def create_pages_router(
             "current_user": _resolve_user(request),
             "current_route": request.url.path,
             "pages": _NAV_PAGES,
+            "settings_sections": _SETTINGS_SECTIONS,
+            "python_version": _python_version(),
+            "log_level": settings.logging.level,
+            "data_dir_name": _data_dir_name(settings),
+            "uptime_seconds": _uptime_seconds(process_started),
         }
         if extra:
             ctx.update(extra)

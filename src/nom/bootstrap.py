@@ -368,6 +368,8 @@ def _models_item(strict: bool) -> CheckItem:
 def serve(settings: Settings) -> int:
     """启动 HTTP 服务（C-ARCH-14/16/20、C-OBS-05）。"""
     started = time.perf_counter()
+    # 「关于」栏展示的本进程运行时间起点，须与 pages 路由使用同一单调时钟。
+    process_started = time.monotonic()
     platform = create_platform()
     log_path = setup_logging(settings, to_file=True)
     data_dir = settings.platform.data_dir or platform.data_dir()
@@ -426,6 +428,7 @@ def serve(settings: Settings) -> int:
         auth_repository=auth_repo,
         collect=lambda: collect_checks(settings, platform=platform),
         data_catalog=data_catalog,
+        process_started=process_started,
     )
 
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)

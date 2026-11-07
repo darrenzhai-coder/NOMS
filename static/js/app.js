@@ -176,6 +176,17 @@
             if (sidebar) sidebar.classList.remove('is-open');
             if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
             if (overlay) overlay.hidden = true;
+
+            // 6) 页面自带的定时器/观察器（设置页二级导航）必须显式释放，
+            //    否则 SPA 切页后仍在后台运行并持有已移除的 DOM 节点。
+            if (typeof window.__nomSettingsCleanup === 'function') {
+                try {
+                    window.__nomSettingsCleanup();
+                } catch (err) {
+                    console.error('Settings cleanup error:', err);
+                }
+                window.__nomSettingsCleanup = null;
+            }
         }
 
         /**
@@ -224,9 +235,19 @@
             document.addEventListener = origAddEventListener;
         }
 
-        navigate(route) {
-            window.history.pushState(null, '', route);
-            this.loadPage(route);
+        navigate(route, hash) {
+            window.history.pushState(null, '', route + (hash || ''));
+            var self = this;
+            this.loadPage(route).then(function() {
+                if (hash) self._scrollToHash(hash);
+            });
+        }
+
+        _scrollToHash(hash) {
+            var id = (hash || '').replace(/^#/, '');
+            if (!id) return;
+            var target = document.getElementById(id);
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         _updateNavActive(route) {
@@ -256,6 +277,14 @@
                 var href = link.getAttribute('href');
                 if (!href) return;
 
+                // 拆分 hash：/settings#personal 需在页面渲染后滚动到对应分组
+                var hash = '';
+                var hashIndex = href.indexOf('#');
+                if (hashIndex >= 0) {
+                    hash = href.slice(hashIndex);
+                    href = href.slice(0, hashIndex);
+                }
+
                 // 只处理相对路径
                 if (!href.startsWith('/') || href.startsWith('//')) return;
 
@@ -264,7 +293,14 @@
                 if (link.target === '_blank' || link.download) return;
 
                 e.preventDefault();
-                self.navigate(href);
+
+                // 同页锚点只滚动，不重新加载页面
+                if (hash && href === window.location.pathname) {
+                    self._scrollToHash(hash);
+                    return;
+                }
+
+                self.navigate(href, hash);
             });
 
             // 注销按钮

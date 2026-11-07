@@ -47,6 +47,7 @@ def create_app(
     metrics: MetricsRegistry | None = None,
     collect: Callable[[], CheckReport] | None = None,
     data_catalog: tuple[DataClassificationCatalog, DataCatalogProbe] | None = None,
+    process_started: float | None = None,
 ) -> FastAPI:
     """组装 API 应用。
 
@@ -95,6 +96,7 @@ def create_app(
         settings=settings,
         clock=clock,
         auth_repository=auth_repository,
+        process_started=process_started,
     )
 
     app.include_router(pages_router)

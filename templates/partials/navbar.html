@@ -34,8 +34,8 @@
             </span>
         </button>
         <div class="user-dropdown" id="user-dropdown">
-            <a href="/settings" class="dropdown-item">个人信息</a>
-            <a href="/settings/password" class="dropdown-item">修改密码</a>
+            <a href="/settings#personal" class="dropdown-item">个人信息</a>
+            <a href="/settings" class="dropdown-item">设置</a>
             <div class="dropdown-divider"></div>
             <form id="logout-form" action="/api/auth/logout" method="POST">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
