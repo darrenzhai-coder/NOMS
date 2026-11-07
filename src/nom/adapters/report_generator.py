@@ -44,6 +44,7 @@ _DISCLAIMER = (
 # 值对象：报告元信息
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class ReportMeta:
     """报告元信息（不可变）。"""
@@ -65,6 +66,7 @@ class ReportMeta:
 # ---------------------------------------------------------------------------
 # 值对象：报告内容
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class ReportContent:
@@ -98,6 +100,7 @@ class ReportContent:
 # ---------------------------------------------------------------------------
 # 值对象：报告
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class Report:
@@ -150,8 +153,8 @@ th {{ background-color: #ecf0f1; }}
 </head>
 <body>
 <h1>{html.escape(m.title)}</h1>
-<p><strong>报告期间：</strong>{m.period_start.strftime('%Y-%m-%d')} 至 {m.period_end.strftime('%Y-%m-%d')}</p>
-<p><strong>生成时间：</strong>{m.generated_at.strftime('%Y-%m-%d %H:%M:%S')}</p>
+<p><strong>报告期间：</strong>{m.period_start.strftime("%Y-%m-%d")} 至 {m.period_end.strftime("%Y-%m-%d")}</p>
+<p><strong>生成时间：</strong>{m.generated_at.strftime("%Y-%m-%d %H:%M:%S")}</p>
 
 <h2>摘要</h2>
 <p>{html.escape(c.summary)}</p>
@@ -179,9 +182,9 @@ th {{ background-color: #ecf0f1; }}
 
 <h2>节能与碳减排</h2>
 <ul>
-<li>预计年节能量：{c.energy_savings.get('kwh', 0):.0f} kWh</li>
-<li>预计年节省电费：{c.energy_savings.get('cost', 0):.0f} 元</li>
-<li>预计年碳减排：{c.carbon_reduction.get('co2', 0):.0f} kg CO₂</li>
+<li>预计年节能量：{c.energy_savings.get("kwh", 0):.0f} kWh</li>
+<li>预计年节省电费：{c.energy_savings.get("cost", 0):.0f} 元</li>
+<li>预计年碳减排：{c.carbon_reduction.get("co2", 0):.0f} kg CO₂</li>
 </ul>
 
 <div class="footer">
@@ -228,6 +231,7 @@ th {{ background-color: #ecf0f1; }}
 # 分析计算
 # ---------------------------------------------------------------------------
 
+
 def compute_analysis(
     diagnoses: tuple[FusionResult, ...],
     health_scores: tuple[tuple[str, HealthScore], ...],
@@ -262,6 +266,7 @@ def compute_analysis(
 # ---------------------------------------------------------------------------
 # 报告生成
 # ---------------------------------------------------------------------------
+
 
 def generate_report(
     period_start: datetime,
@@ -341,6 +346,7 @@ def generate_report(
 # 报告仓储
 # ---------------------------------------------------------------------------
 
+
 class ReportRepository:
     """报告仓储（写 ``report`` 表）。
 
@@ -362,13 +368,16 @@ class ReportRepository:
     def save(self, report: Report) -> None:
         """INSERT 报告。"""
 
+        now_iso = self._clock.now_utc().isoformat()
+
         def _op(conn):
             cursor = conn.cursor()
             cursor.execute(
                 """
                 INSERT INTO report (id, title, period_start, period_end, content,
-                                    model_version, generated_by, generated_at, data_source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    model_version, generated_by, generated_at, data_source,
+                                    created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     f"R{report.meta.generated_at.timestamp():.0f}",
@@ -380,6 +389,8 @@ class ReportRepository:
                     report.meta.generated_by,
                     report.meta.generated_at.isoformat(),
                     report.meta.data_source,
+                    now_iso,
+                    now_iso,
                 ),
             )
 

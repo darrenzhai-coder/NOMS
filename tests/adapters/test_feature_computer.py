@@ -321,6 +321,8 @@ class TestFeatureRepository:
                     feature_version TEXT NOT NULL,
                     payload TEXT,
                     sha256 TEXT,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT '',
                     UNIQUE(equipment_id, observed_at)
                 )
                 """

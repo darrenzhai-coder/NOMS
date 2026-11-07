@@ -135,7 +135,7 @@ def _std(values: list[float]) -> float:
 def _rms(values: list[float]) -> float:
     if not values:
         return 0.0
-    return math.sqrt(sum(x ** 2 for x in values) / len(values))
+    return math.sqrt(sum(x**2 for x in values) / len(values))
 
 
 def _percentile(values: list[float], p: float) -> float:
@@ -176,7 +176,7 @@ def _kurtosis(values: list[float]) -> float:
     if s == 0:
         return 0.0
     m4 = sum((x - m) ** 4 for x in values) / n
-    return m4 / (s ** 4) - 3.0
+    return m4 / (s**4) - 3.0
 
 
 def _skewness(values: list[float]) -> float:
@@ -189,7 +189,7 @@ def _skewness(values: list[float]) -> float:
     if s == 0:
         return 0.0
     m3 = sum((x - m) ** 3 for x in values) / n
-    return m3 / (s ** 3)
+    return m3 / (s**3)
 
 
 # ---------------------------------------------------------------------------
@@ -252,9 +252,7 @@ def compute_features(
     sha256 = h.hexdigest()
 
     # 窗口大小
-    window_seconds = int(
-        (batch.window_end - batch.window_start).total_seconds()
-    )
+    window_seconds = int((batch.window_end - batch.window_start).total_seconds())
 
     vector = FeatureVector(
         observed_at=batch.window_start,
@@ -324,16 +322,20 @@ class FeatureRepository:
     def save(self, features: FeatureSet) -> None:
         """UPSERT 特征集。"""
 
+        now_iso = self._clock.now_utc().isoformat()
+
         def _op(conn):
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT INTO feature_set (equipment_id, observed_at, feature_version, payload, sha256)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO feature_set (equipment_id, observed_at, feature_version, payload, sha256,
+                                         created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(equipment_id, observed_at)
                 DO UPDATE SET feature_version=excluded.feature_version,
                               payload=excluded.payload,
-                              sha256=excluded.sha256
+                              sha256=excluded.sha256,
+                              updated_at=excluded.updated_at
                 """,
                 (
                     features.equipment_id,
@@ -341,6 +343,8 @@ class FeatureRepository:
                     features.feature_version,
                     json.dumps(features.to_payload(), ensure_ascii=False),
                     features.sha256,
+                    now_iso,
+                    now_iso,
                 ),
             )
 
@@ -356,9 +360,7 @@ class FeatureRepository:
             finally:
                 conn.close()
 
-    def get(
-        self, eq_id: str, observed_at: datetime
-    ) -> FeatureSet | None:
+    def get(self, eq_id: str, observed_at: datetime) -> FeatureSet | None:
         """查询指定时刻的特征集。"""
         import sqlite3
 
@@ -378,9 +380,7 @@ class FeatureRepository:
                 return None
             version, payload_json, sha256 = row
             payload = json.loads(payload_json)
-            vectors = tuple(
-                FeatureVector.from_json(v) for v in payload["vectors"]
-            )
+            vectors = tuple(FeatureVector.from_json(v) for v in payload["vectors"])
             return FeatureSet(
                 equipment_id=eq_id,
                 observed_at=observed_at,
@@ -415,9 +415,7 @@ class FeatureRepository:
             for row in rows:
                 obs_str, version, payload_json, sha256 = row
                 payload = json.loads(payload_json)
-                vectors = tuple(
-                    FeatureVector.from_json(v) for v in payload["vectors"]
-                )
+                vectors = tuple(FeatureVector.from_json(v) for v in payload["vectors"])
                 results.append(
                     FeatureSet(
                         equipment_id=eq_id,

@@ -310,6 +310,8 @@ class TestDiagnosisRepository:
                     rule_version TEXT,
                     data_source TEXT,
                     confidence REAL,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT '',
                     UNIQUE(equipment_id, observed_at)
                 )
                 """

@@ -68,6 +68,8 @@ class DiagnosisRepository:
     def save(self, result: FusionResult) -> None:
         """INSERT 诊断结果。"""
 
+        now_iso = self._clock.now_utc().isoformat()
+
         def _op(conn):
             cursor = conn.cursor()
             cursor.execute(
@@ -75,8 +77,8 @@ class DiagnosisRepository:
                 INSERT INTO diagnosis (equipment_id, observed_at, status, anomaly_score,
                                        fault_mode_code, fault_probs, health_score, evidence,
                                        rule_hits, model_version, feature_version, rule_version,
-                                       data_source, confidence)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       data_source, confidence, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     result.equipment_id,
@@ -93,6 +95,8 @@ class DiagnosisRepository:
                     result.rule_version,
                     result.data_source,
                     result.confidence,
+                    now_iso,
+                    now_iso,
                 ),
             )
 
@@ -106,9 +110,7 @@ class DiagnosisRepository:
             finally:
                 conn.close()
 
-    def get(
-        self, eq_id: str, observed_at: datetime
-    ) -> FusionResult | None:
+    def get(self, eq_id: str, observed_at: datetime) -> FusionResult | None:
         """查询指定时刻的诊断结果。"""
         conn = sqlite3.connect(self._db_path)
         try:
@@ -151,16 +153,12 @@ class DiagnosisRepository:
             results = []
             for row in rows:
                 obs_str = row[0]
-                results.append(
-                    self._row_to_result(eq_id, datetime.fromisoformat(obs_str), row[1:])
-                )
+                results.append(self._row_to_result(eq_id, datetime.fromisoformat(obs_str), row[1:]))
             return tuple(results)
         finally:
             conn.close()
 
-    def get_by_fault_mode(
-        self, eq_id: str, fault_code: str
-    ) -> tuple[FusionResult, ...]:
+    def get_by_fault_mode(self, eq_id: str, fault_code: str) -> tuple[FusionResult, ...]:
         """查询指定故障模式的诊断结果。"""
         conn = sqlite3.connect(self._db_path)
         try:
@@ -180,16 +178,12 @@ class DiagnosisRepository:
             results = []
             for row in rows:
                 obs_str = row[0]
-                results.append(
-                    self._row_to_result(eq_id, datetime.fromisoformat(obs_str), row[1:])
-                )
+                results.append(self._row_to_result(eq_id, datetime.fromisoformat(obs_str), row[1:]))
             return tuple(results)
         finally:
             conn.close()
 
-    def _row_to_result(
-        self, eq_id: str, observed_at: datetime, row: tuple
-    ) -> FusionResult:
+    def _row_to_result(self, eq_id: str, observed_at: datetime, row: tuple) -> FusionResult:
         """将数据库行转换为 FusionResult。"""
         (
             status_str,

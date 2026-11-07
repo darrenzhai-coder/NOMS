@@ -45,6 +45,8 @@ class WarningRepository:
     def save(self, warning: Warning) -> None:
         """UPSERT 预警。"""
 
+        now_iso = self._clock.now_utc().isoformat()
+
         def _op(conn):
             cursor = conn.cursor()
             cursor.execute(
@@ -52,15 +54,16 @@ class WarningRepository:
                 INSERT INTO warning (id, equipment_id, fault_mode_code, level, type,
                                      status, rule_id, rule_version, value, threshold,
                                      first_seen_at, last_seen_at, handled_by, handled_at,
-                                     handle_note, count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                     handle_note, count, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     status = excluded.status,
                     last_seen_at = excluded.last_seen_at,
                     count = excluded.count,
                     handled_by = excluded.handled_by,
                     handled_at = excluded.handled_at,
-                    handle_note = excluded.handle_note
+                    handle_note = excluded.handle_note,
+                    updated_at = excluded.updated_at
                 """,
                 (
                     warning.id,
@@ -79,6 +82,8 @@ class WarningRepository:
                     warning.handled_at.isoformat() if warning.handled_at else None,
                     warning.handle_note,
                     warning.count,
+                    now_iso,
+                    now_iso,
                 ),
             )
 
@@ -189,9 +194,22 @@ class WarningRepository:
     def _row_to_warning(self, row: tuple) -> Warning:
         """将数据库行转换为 Warning。"""
         (
-            wid, eq_id, fault_code, level_str, type_str, status_str,
-            rule_id, rule_version, value, threshold, first_seen_str,
-            last_seen_str, handled_by, handled_at_str, handle_note, count,
+            wid,
+            eq_id,
+            fault_code,
+            level_str,
+            type_str,
+            status_str,
+            rule_id,
+            rule_version,
+            value,
+            threshold,
+            first_seen_str,
+            last_seen_str,
+            handled_by,
+            handled_at_str,
+            handle_note,
+            count,
         ) = row
         return Warning(
             id=wid,

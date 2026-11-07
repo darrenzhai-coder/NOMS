@@ -253,7 +253,9 @@ class TestWarningRepository:
                     handled_by TEXT,
                     handled_at TEXT,
                     handle_note TEXT,
-                    count INTEGER DEFAULT 1
+                    count INTEGER DEFAULT 1,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT ''
                 )
                 """
             )

@@ -229,7 +229,9 @@ class TestHealthRepository:
                     feature_version TEXT,
                     rule_version TEXT,
                     data_source TEXT,
-                    confidence REAL
+                    confidence REAL,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT ''
                 )
                 """
             )

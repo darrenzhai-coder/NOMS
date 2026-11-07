@@ -67,11 +67,11 @@
 | 实体 | 分类 | 存储 | 迁移状态 | 字段齐备情况 |
 |---|---|---|---|---|
 | users | structured | SQLite `users` | 0002_users | `id/created_at/updated_at` 齐备；缺 `version` |
-| diagnosis | structured | SQLite `diagnosis` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
-| feature_set | structured | SQLite `feature_set` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
-| warning | structured | SQLite `warning` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
-| data_quality | structured | SQLite `data_quality` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
-| report | structured | SQLite `report` | **无迁移** | 缺 `created_at/updated_at`；仅测试内建表 |
+| diagnosis | structured | SQLite `diagnosis` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
+| feature_set | structured | SQLite `feature_set` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
+| warning | structured | SQLite `warning` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
+| data_quality | structured | SQLite `data_quality` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
+| report | structured | SQLite `report` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
 | telemetry | time_series | Parquet `{equipment_id}.parquet` | 无 schema 版本 | **缺 `quality`**；无 `equipment_id` 列（落在文件名） |
 | knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
 
@@ -79,11 +79,12 @@
 
 | 编号 | 差异 | 影响 | 关联 |
 |---|---|---|---|
-| D-01 | `diagnosis/feature_set/warning/data_quality/report` 五张表**没有任何 Alembic 迁移**，仅测试内建表 | 生产库启动后写入会因 `no such table` 失败；违反 C-DATA-08 的建表路径要求 | C-05、G10 |
-| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10 |
-| D-03 | 五个结构化实体缺 `created_at/updated_at` | 不满足本字典 §2；审计与保留期清理无时间基准 | C-04、G11 |
+| D-01 | ~~五张表无 Alembic 迁移~~ **已修复（0003_operations_tables，2026-11-07）** | 生产库启动后写入不再因 `no such table` 失败 | C-05、G22 |
+| D-02 | 时序 Parquet 只有 `sensor_id/metric/observed_at/value`，**无质量位** | 不满足 6.1.4.2；异常值无法在分析链路中隔离 | C-13、G10、待 ADR-0007 |
+| D-03 | ~~五个结构化实体缺 `created_at/updated_at`~~ **已修复（0003 + 仓储显式写入）** | 审计与保留期清理具备时间基准 | C-04、G11、G22 |
 | D-04 | `datasets/` 为空，无 schema 版本文件 | 时序格式变更无法追溯 | C-13 |
 | D-05 | 非结构化数据无落盘实现 | 报告附件、知识库文档无统一完整性校验 | M-05、G16 |
+| D-06 | `diagnosis/feature_set/data_quality` 用自增 INTEGER 主键，与 §3.2 的 TEXT 主键约定不一致（**待确认**） | 备份恢复后 ID 可能漂移，跨表引用不稳 | C-DATA-07、G22 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。

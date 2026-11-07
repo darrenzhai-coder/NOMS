@@ -32,6 +32,7 @@ __all__ = [
 # 枚举
 # ---------------------------------------------------------------------------
 
+
 class QualityGrade(StrEnum):
     """质量等级。"""
 
@@ -55,6 +56,7 @@ class QualityIssue(StrEnum):
 # 值对象：质量检查结果
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class QualityCheckResult:
     """单个测点单个时刻的质量检查结果。"""
@@ -77,6 +79,7 @@ class QualityCheckResult:
 # ---------------------------------------------------------------------------
 # 值对象：质量报告
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class QualityReport:
@@ -140,6 +143,7 @@ _METRIC_UNITS: dict[str, str] = {
 # ---------------------------------------------------------------------------
 # 质量门检查函数
 # ---------------------------------------------------------------------------
+
 
 def check_quality(
     batch: TelemetryBatch,
@@ -206,7 +210,9 @@ def check_quality(
                             jump = abs(pt.value - prev.value) / range_span
                             if jump > thresholds.jump_rate_limit:
                                 issues.add(QualityIssue.JUMP)
-                                reasons.append(f"跳变率 {jump:.4f} 超过阈值 {thresholds.jump_rate_limit}")
+                                reasons.append(
+                                    f"跳变率 {jump:.4f} 超过阈值 {thresholds.jump_rate_limit}"
+                                )
 
             # 4. 平直卡死（连续相同值）
             if len(sorted_pts) >= thresholds.flatline_points:
@@ -233,9 +239,7 @@ def check_quality(
                 expected_unit = _METRIC_UNITS.get(sensor.metric, "")
                 if expected_unit and sensor.unit != expected_unit:
                     issues.add(QualityIssue.UNIT_MISMATCH)
-                    reasons.append(
-                        f"单位不一致: 期望 {expected_unit}, 实际 {sensor.unit}"
-                    )
+                    reasons.append(f"单位不一致: 期望 {expected_unit}, 实际 {sensor.unit}")
 
             # 定级
             if QualityIssue.MISSING in issues or QualityIssue.OUT_OF_RANGE in issues:
@@ -266,6 +270,7 @@ def check_quality(
 # 质量仓储
 # ---------------------------------------------------------------------------
 
+
 class QualityRepository:
     """质量仓储（写 data_quality 表）。
 
@@ -289,15 +294,19 @@ class QualityRepository:
         if not report.results:
             return
 
+        now_iso = self._clock.now_utc().isoformat()
+
         def _op(conn):
             cursor = conn.cursor()
             for r in report.results:
                 cursor.execute(
                     """
-                    INSERT INTO data_quality (equipment_id, sensor_id, observed_at, grade, reasons)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO data_quality (equipment_id, sensor_id, observed_at, grade,
+                                              reasons, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(equipment_id, sensor_id, observed_at)
-                    DO UPDATE SET grade=excluded.grade, reasons=excluded.reasons
+                    DO UPDATE SET grade=excluded.grade, reasons=excluded.reasons,
+                                  updated_at=excluded.updated_at
                     """,
                     (
                         report.equipment_id,
@@ -305,6 +314,8 @@ class QualityRepository:
                         r.observed_at.isoformat(),
                         r.grade.value,
                         "|".join(r.reasons),
+                        now_iso,
+                        now_iso,
                     ),
                 )
 

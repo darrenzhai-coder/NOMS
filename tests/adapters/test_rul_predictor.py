@@ -186,7 +186,9 @@ class TestRulRepository:
                     rul_upper REAL,
                     rul_status TEXT,
                     rul_confidence REAL,
-                    rul_method TEXT
+                    rul_method TEXT,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT ''
                 )
                 """
             )

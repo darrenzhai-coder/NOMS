@@ -165,6 +165,7 @@
 | G01 | 6.1~9.2 全部 | `docs/compliance/gbt46129-matrix.md` + `scripts/check_traceability.py` | 每条"应"条款必须有 F 编号或"非软件（承担方）"标注，缺一失败 | 无 | 1–2 |
 | G02 | 7.1.2 | `docs/compliance/mlps2-selfcheck.md`（等保 2 级六域自查） | 每条结论附命令与输出；无证据不得标"已实现" | G01；D2 | 2–3 |
 | G10 | 6.1.4.2 | `docs/data-dictionary.md` + `scripts/check_schema.py` | 三类数据必需字段齐全；缺"质量位"即失败 | G01 | 1–2 |
+| G22 | 6.1.4.2、C-DATA-08 | 迁移 `0003_operations_tables` + 5 个仓储时间戳写入 | 5 张表迁移后真实存在，`created_at/updated_at` 非空 | G01 | 2–3 |
 
 #### B2 安全域
 

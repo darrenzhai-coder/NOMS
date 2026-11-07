@@ -289,6 +289,8 @@ class TestQualityRepository:
                     observed_at TEXT NOT NULL,
                     grade TEXT NOT NULL,
                     reasons TEXT,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT '',
                     UNIQUE(equipment_id, sensor_id, observed_at)
                 )
                 """

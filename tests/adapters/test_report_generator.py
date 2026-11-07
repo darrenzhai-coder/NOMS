@@ -257,7 +257,9 @@ class TestReportRepository:
                     model_version TEXT,
                     generated_by TEXT,
                     generated_at TEXT,
-                    data_source TEXT
+                    data_source TEXT,
+                    created_at TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT ''
                 )
                 """
             )
