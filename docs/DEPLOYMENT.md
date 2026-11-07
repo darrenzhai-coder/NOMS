@@ -8,6 +8,7 @@
 4. [容器部署](#容器部署)
 5. [升级与回滚](#升级与回滚)
 6. [排障指南](#排障指南)
+7. [卸载](#卸载)
 
 ---
 
@@ -27,7 +28,7 @@
 nom.exe --data-dir %LOCALAPPDATA%\NOM
 ```
 
-3. 首次启动会生成 `bootstrap-token` 文件，按提示读取并登录
+3. 首次启动使用预置管理员账号登录（演示/冒烟环境）。生产部署的口令投递与首启流程见 `docs/risk-register.md` Q-02（待确认），在 Q-02 闭环前请勿直接用于生产
 4. 浏览器自动打开 `http://127.0.0.1:8080`
 
 ### 数据目录
@@ -67,7 +68,7 @@ sudo ./install.sh /opt/nom
 
 ### 桌面入口
 
-安装脚本会自动创建 `nom.desktop` 到桌面环境的应用菜单。
+安装脚本会将 `nom.desktop` 复制到 `/usr/share/applications/`，并尝试调用 `update-desktop-database` 刷新桌面数据库。
 
 ### 数据目录
 
@@ -85,7 +86,7 @@ sudo ./install.sh /opt/nom
 
 - systemd 系统
 - glibc ≥ 2.28
-- 非 root 用户 `nom`（已创建）
+- 非 root 用户 `nom`（须预先创建；`install.sh` 会校验，缺失则报错并给出 `useradd` 命令）
 
 ### 安装步骤
 
@@ -174,6 +175,9 @@ docker inspect --format='{{.Id}}' nom:0.1.0
 
 ### 升级
 
+> 注：`nom --backup` 跨进程写与单写者约束（C-ARCH-19）存在冲突（Q-04，待确认）。
+> 升级前须**先停服**再执行备份，或在停服状态下直接拷贝数据目录。
+
 1. 备份当前数据：`nom --backup`
 2. 停止服务：`systemctl stop nom`
 3. 替换产物目录
@@ -237,6 +241,65 @@ journalctl -u nom-backup -n 20
 
 ---
 
+## 卸载
+
+> 卸载默认**保留数据目录**；如需彻底清除，按各形态注释中的 `--purge` 步骤手动执行，操作不可逆。
+
+### Windows 桌面
+
+1. 关闭 `nom.exe` 进程（任务管理器或 `taskkill /IM nom.exe`）
+2. 删除安装目录（解压目录）
+3. 保留数据：不操作；彻底清除：删除 `%LOCALAPPDATA%\NOM`
+
+### Linux 桌面
+
+```bash
+# 1. 停止进程
+pkill -f "/opt/nom/nom" || true
+
+# 2. 移除桌面入口
+sudo rm -f /usr/share/applications/nom.desktop
+sudo update-desktop-database -q 2>/dev/null || true
+
+# 3. 移除安装目录
+sudo rm -rf /opt/nom
+
+# 4. 保留数据：跳过；彻底清除（--purge）：
+#    rm -rf ~/.local/share/nom ~/.config/nom ~/.local/state/nom
+```
+
+### Linux 服务
+
+```bash
+# 1. 停止并禁用
+sudo systemctl disable --now nom nom-backup.timer 2>/dev/null || true
+
+# 2. 移除 unit
+sudo rm -f /etc/systemd/system/nom.service \
+          /etc/systemd/system/nom-backup.service \
+          /etc/systemd/system/nom-backup.timer
+sudo systemctl daemon-reload
+
+# 3. 移除 logrotate 与安装目录
+sudo rm -f /etc/logrotate.d/nom
+sudo rm -rf /opt/nom
+
+# 4. 保留数据：跳过；彻底清除（--purge，不可逆）：
+#    sudo rm -rf /var/lib/nom /var/log/nom /etc/nom
+#    sudo userdel nom || true
+```
+
+### 容器
+
+```bash
+docker stop nom && docker rm nom
+docker image rm nom:0.1.0
+# 保留数据：跳过；彻底清除（--purge）：
+# docker volume rm nom-data
+```
+
+---
+
 ## 文件清单
 
 | 文件 | 说明 |
@@ -248,4 +311,7 @@ journalctl -u nom-backup -n 20
 | `deploy/nginx/nom.conf` | nginx 反向代理样例 |
 | `deploy/docker/Dockerfile` | 容器镜像 |
 | `deploy/docker/docker-compose.yml` | Docker Compose |
+| `deploy/linux/install.sh` | Linux 安装脚本（校验 nom 用户、装 systemd unit、装桌面入口） |
+| `deploy/linux/nom.desktop` | Linux 桌面入口 |
+| `deploy/linux/build.sh` | Linux onedir 构建脚本（glibc 2.28 基线） |
 | `BUILD-INFO.txt` | 构建信息（C-PKG-10） |
