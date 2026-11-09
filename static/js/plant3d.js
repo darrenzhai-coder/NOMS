@@ -14,10 +14,18 @@
      * SPA 的 _runScripts 动态插入脚本且不保证执行顺序（动态 script 默认 async），
      * 因此不能在 IIFE 顶部判定 window.THREE 并直接 return。
      */
+    var _three = null;
+
     function getTHREE() {
-        var T = window.THREE;
-        if (!T) throw new Error('三维渲染库未就绪');
-        return T;
+        if (_three) return _three;
+        var pkg = window.NOM3D;
+        if (!pkg || !pkg.THREE) throw new Error('三维渲染库未就绪');
+        // 模块命名空间对象不可扩展，浅拷贝后挂 addon
+        _three = Object.assign({}, pkg.THREE, {
+            GLTFLoader: pkg.GLTFLoader,
+            OrbitControls: pkg.OrbitControls
+        });
+        return _three;
     }
 
     // === 状态 ===
@@ -42,10 +50,17 @@
         focusAnimation: null
     };
 
+    // 从自身 script 的 ?v= 参数继承版本号，避免浏览器缓存旧 vendor bundle
+    var _ver = '';
+    try {
+        var _m = document.currentScript && document.currentScript.src.match(/[?&]v=([^&]+)/);
+        if (_m) _ver = _m[1];
+    } catch (e) { /* noop */ }
+
     var _config = {
         glbUrl: '/static/models/nuclear_plant.glb',
         collisionUrl: '/static/models/collision_proxies.glb',
-        vendorUrl: '/static/js/vendor/three/three.bundle.min.js',
+        vendorUrl: '/static/js/vendor/three/three.bundle.min.js' + (_ver ? '?v=' + _ver : ''),
         fetchTimeoutMs: 30000
     };
 
@@ -124,18 +139,18 @@
     var _vendorPromise = null;
 
     function loadVendor() {
-        if (window.THREE) return Promise.resolve();
+        if (window.NOM3D) return Promise.resolve();
         if (_vendorPromise) return _vendorPromise;
 
         _vendorPromise = new Promise(function(resolve, reject) {
             var s = document.createElement('script');
             s.src = _config.vendorUrl;
             s.onload = function() {
-                if (window.THREE) {
+                if (window.NOM3D && window.NOM3D.THREE) {
                     resolve();
                 } else {
                     _vendorPromise = null;
-                    reject(new Error('vendor 已加载但未导出 THREE'));
+                    reject(new Error('vendor 已加载但未导出 NOM3D'));
                 }
             };
             s.onerror = function() {

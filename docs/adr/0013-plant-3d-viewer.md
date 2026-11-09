@@ -95,7 +95,7 @@
 - F-DASH-06 / AC-DASH-06 登记（主文档 v1.9）
 - ADR-0013 已接受
 - 三维资产入库（5 个文件，SHA-256 已登记）
-- vendor bundle 已生成（747,253 字节，r169，含 GLTFLoader + OrbitControls）
+- vendor bundle 已生成（744,927 字节，r169，以 IIFE + `--global-name=NOM3D` 导出，含 GLTFLoader + OrbitControls）
 - T-27 / T-28 风险已关闭
 
 ### P1 页面代码（✅ 已完成）
@@ -129,7 +129,7 @@
 | `static/models/device_alias_mapping.json` | 20,370 | `8dccea1e8a0904b9f54a5403f17377f7fe61acad9af47bf2372e36edfb587f0c` |
 | `static/models/views.json` | 4,668 | `71a6ed84f5d6a842ff52f84e51be47d520378925eef919da5f3b1173fe332b9f` |
 | `static/models/collision_proxies.glb` | 40,616 | `e72713ec714afe1dbc09788b0f8c157574102bb6bf14f4c55a0ddb5c8660d71f` |
-| `static/js/vendor/three/three.bundle.min.js` | 747,253 | `a0f40b17fa2c4b4dbbe44ccc5d6aeacb4f51a4aee22854d1cc796be743e40407` |
+| `static/js/vendor/three/three.bundle.min.js` | 744,927 | `eb9696942d274a20eb319d42a69974e4f964baf29ff3d54fb11007d2e2e2db74` |
 
 > v1.2 新增 `device_alias_mapping.json`，首页 5 台关注设备 + 13 个常用 drill-down 设备已显式映射；T-27 已关闭。
 > 

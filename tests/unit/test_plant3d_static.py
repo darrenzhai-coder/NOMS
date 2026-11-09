@@ -37,9 +37,10 @@ def test_vendor_bundle_exists() -> None:
 
 def test_vendor_bundle_contains_required_symbols() -> None:
     content = _read(STATIC / "js" / "vendor" / "three" / "three.bundle.min.js")
-    # bundle 中 OrbitControls 以 pl 变量名存在（esbuild 压缩后）
-    assert "THREE.GLTFLoader" in content, "bundle 缺少 GLTFLoader"
-    # 验证 OrbitControls 实际存在（压缩后变量名）
+    # 新版 bundle 以 IIFE + --global-name=NOM3D 导出，
+    # 避免顶层 var THREE 在浏览器全局覆盖 window.THREE
+    assert "var NOM3D=" in content[:200], "bundle 应以 NOM3D 全局导出"
+    assert "GLTFLoader" in content, "bundle 缺少 GLTFLoader"
     assert "OrbitControls" in content, "bundle 缺少 OrbitControls"
     assert "REVISION" in content, "bundle 缺少 REVISION"
 

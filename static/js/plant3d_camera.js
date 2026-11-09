@@ -5,11 +5,18 @@
 (function() {
     'use strict';
 
+    var _three = null;
+
     /** 惰性获取 THREE（SPA 动态插入脚本不保证执行顺序）。 */
     function getTHREE() {
-        var T = window.THREE;
-        if (!T) throw new Error('三维渲染库未就绪');
-        return T;
+        if (_three) return _three;
+        var pkg = window.NOM3D;
+        if (!pkg || !pkg.THREE) throw new Error('三维渲染库未就绪');
+        _three = Object.assign({}, pkg.THREE, {
+            GLTFLoader: pkg.GLTFLoader,
+            OrbitControls: pkg.OrbitControls
+        });
+        return _three;
     }
 
     // === 配置 ===
