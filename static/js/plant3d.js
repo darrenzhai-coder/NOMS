@@ -388,6 +388,18 @@
         }
     }
 
+    /** 立即按当前视口尺寸校正渲染器与相机（防止初始化时容器尺寸为 0）。 */
+    function forceResize() {
+        if (!_viewport || !_resources.renderer || !_resources.camera) return;
+        var w = _viewport.clientWidth;
+        var h = _viewport.clientHeight;
+        if (w > 0 && h > 0) {
+            _resources.renderer.setSize(w, h);
+            _resources.camera.aspect = w / h;
+            _resources.camera.updateProjectionMatrix();
+        }
+    }
+
     // === 事件委托：设备名称点击 ===
     function setupEquipmentClickHandler() {
         var list = document.getElementById('top-equipment');
@@ -461,6 +473,7 @@
         _resources.abortController = new AbortController();
 
         setStatus('正在加载三维模型...', 'status');
+        if (_statusEl) _statusEl.style.display = '';
         setProgress(0);
 
         return loadVendor().then(function() {
@@ -501,6 +514,13 @@
 
             startRenderLoop();
             startResizeObserver();
+            forceResize();
+
+            // `.plant3d-status` 是覆盖整个视口的半透明遮罩，
+            // 加载完成后必须隐藏，否则会盖住 canvas（表现为"有蒙版、模型看不见"）。
+            setTimeout(function() {
+                if (_statusEl && _state.loaded) _statusEl.style.display = 'none';
+            }, 600);
         }).catch(function(err) {
             if (_state.cancelled) return;
             _state.failed = true;
