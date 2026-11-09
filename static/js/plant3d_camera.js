@@ -5,10 +5,11 @@
 (function() {
     'use strict';
 
-    var THREE = window.THREE;
-    if (!THREE) {
-        console.error('NOMPlant3DCamera: THREE 未加载');
-        return;
+    /** 惰性获取 THREE（SPA 动态插入脚本不保证执行顺序）。 */
+    function getTHREE() {
+        var T = window.THREE;
+        if (!T) throw new Error('三维渲染库未就绪');
+        return T;
     }
 
     // === 配置 ===
@@ -32,6 +33,7 @@
      * @returns {{ center: THREE.Vector3, size: THREE.Vector3, radius: number }}
      */
     function computeBoundingBox(node) {
+        var THREE = getTHREE();
         node.updateMatrixWorld(true);
         var box = new THREE.Box3().setFromObject(node);
         var size = new THREE.Vector3();
@@ -78,6 +80,7 @@
      * @returns {{ position: THREE.Vector3, valid: boolean }}
      */
     function computePositionKeepBearing(center, currentPos, currentTarget, distance) {
+        var THREE = getTHREE();
         var dir = new THREE.Vector3().subVectors(currentPos, currentTarget);
         var len = dir.length();
         if (len < 0.01) {
@@ -104,6 +107,7 @@
     function avoidCollision(camPos, collisionNodes, center, dir) {
         if (!collisionNodes || collisionNodes.length === 0) return camPos;
 
+        var THREE = getTHREE();
         var pos = camPos.clone();
         var step = 0.05 * dir.length();
         var maxSteps = 20;
@@ -154,6 +158,7 @@
      * @returns {{ cancel: Function }}
      */
     function focus(renderer, camera, controls, targetNode, collisionNodes, onDone) {
+        var THREE = getTHREE();
         var startTime = null;
         var rafId = null;
         var cancelled = false;

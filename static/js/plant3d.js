@@ -9,10 +9,15 @@
 (function() {
     'use strict';
 
-    var THREE = window.THREE;
-    if (!THREE) {
-        console.error('NOMPlant3D: THREE 未加载，三维视图不可用');
-        return;
+    /**
+     * 惰性获取 THREE。
+     * SPA 的 _runScripts 动态插入脚本且不保证执行顺序（动态 script 默认 async），
+     * 因此不能在 IIFE 顶部判定 window.THREE 并直接 return。
+     */
+    function getTHREE() {
+        var T = window.THREE;
+        if (!T) throw new Error('三维渲染库未就绪');
+        return T;
     }
 
     // === 状态 ===
@@ -139,7 +144,9 @@
     // === 初始化渲染器（带 WebGL 检查） ===
     function initRenderer() {
         if (!_viewport) return null;
-        
+
+        var THREE = getTHREE();
+
         if (!isWebGLAvailable()) {
             throw new Error('WebGL 不可用，当前浏览器或环境不支持三维渲染');
         }
@@ -162,6 +169,7 @@
 
     // === 初始化场景 ===
     function initScene() {
+        var THREE = getTHREE();
         var scene = new THREE.Scene();
         // 背景色（中性灰，与现有 CSS 协调）
         scene.background = new THREE.Color(0xf5f5f5);
@@ -180,6 +188,7 @@
 
     // === 初始化相机 ===
     function initCamera() {
+        var THREE = getTHREE();
         var camera = new THREE.PerspectiveCamera(45, 1, 0.5, 3000);
         camera.position.set(20, 15, 30);
         return camera;
@@ -187,6 +196,7 @@
 
     // === 初始化控制器 ===
     function initControls(camera, domElement) {
+        var THREE = getTHREE();
         var controls = new THREE.OrbitControls(camera, domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.08;
@@ -198,6 +208,7 @@
     // === 加载主模型（带解析状态提示） ===
     function loadModel(scene, abortSignal) {
         return loadGLB(_config.glbUrl, abortSignal).then(function(buffer) {
+            var THREE = getTHREE();
             // 解析前更新状态
             setStatus('正在解析模型...', 'status');
             
@@ -242,6 +253,7 @@
     // === 加载碰撞代理 ===
     function loadCollision(scene, abortSignal) {
         return loadGLB(_config.collisionUrl, abortSignal).then(function(buffer) {
+            var THREE = getTHREE();
             setStatus('正在加载碰撞代理...', 'status');
             
             var loader = new THREE.GLTFLoader();
