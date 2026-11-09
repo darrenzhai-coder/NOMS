@@ -257,6 +257,10 @@
                     
                     try {
                         loader.parse(buffer, '/static/models/', function(gltf) {
+                            if (!gltf || !gltf.scene) {
+                                reject(new Error('模型解析结果无 scene'));
+                                return;
+                            }
                             var model = gltf.scene;
                             scene.add(model);
 
@@ -300,13 +304,25 @@
                     
                     try {
                         loader.parse(buffer, '/static/models/', function(gltf) {
-                            var coll = gltf.scene;
+                            // 碰撞代理是可选资产：scene 缺失时直接跳过，不阻塞主模型
+                            var coll = (gltf && gltf.scene)
+                                || (gltf && gltf.scenes && gltf.scenes[0])
+                                || null;
+                            if (!coll) {
+                                console.warn('NOMPlant3D: collision_proxies 无可用 scene，跳过防穿模');
+                                resolve();
+                                return;
+                            }
+
+                            // 先收集再挂载，避免遍历过程中修改场景树
+                            var meshes = [];
                             coll.traverse(function(child) {
-                                if (child.isMesh) {
-                                    child.visible = false;
-                                    scene.add(child);
-                                    _resources.collisionNodes.push(child);
-                                }
+                                if (child.isMesh) meshes.push(child);
+                            });
+                            meshes.forEach(function(mesh) {
+                                mesh.visible = false;
+                                scene.add(mesh);
+                                _resources.collisionNodes.push(mesh);
                             });
                             resolve();
                         }, function(err) {
