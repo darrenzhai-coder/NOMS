@@ -1,6 +1,10 @@
 /**
  * 厂区三维视图入口（F-DASH-06）
  * 自举、懒加载、进度/取消、单例、生命周期、事件委托。
+ * 
+ * 修复记录：
+ * - 2026-11-09：增加 WebGL 可用性检查、fetch 超时、解析阶段状态提示、
+ *   更详细的错误信息、UI 让步（setTimeout 分片避免主线程阻塞）。
  */
 (function() {
     'use strict';
@@ -36,7 +40,8 @@
     var _config = {
         glbUrl: '/static/models/nuclear_plant.glb',
         collisionUrl: '/static/models/collision_proxies.glb',
-        vendorUrl: '/static/js/vendor/three/three.bundle.min.js'
+        vendorUrl: '/static/js/vendor/three/three.bundle.min.js',
+        fetchTimeoutMs: 30000
     };
 
     // === DOM 引用（由模板 data-* 注入） ===
@@ -53,14 +58,57 @@
 
     function setStatus(text, role) {
         if (_statusEl) {
-            _statusEl.textContent = text;
+            var textEl = _statusEl.querySelector('.plant3d-status-text');
+            if (textEl) textEl.textContent = text;
+            else _statusEl.textContent = text;
             _statusEl.setAttribute('role', role || 'status');
         }
     }
 
     function setProgress(pct) {
         _state.progress = pct;
-        if (_progressEl) _progressEl.textContent = pct + '%';
+        if (_progressEl) {
+            _progressEl.textContent = pct + '%';
+            // 更新进度条宽度
+            var bar = _progressEl.querySelector('span');
+            if (bar) bar.style.width = pct + '%';
+        }
+    }
+
+    // === WebGL 可用性检查 ===
+    function isWebGLAvailable() {
+        try {
+            var canvas = document.createElement('canvas');
+            return !!(window.WebGLRenderingContext && 
+                      (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // === 带超时的 fetch ===
+    function fetchWithTimeout(url, options, timeoutMs, abortSignal) {
+        var controller = new AbortController();
+        var timeoutId = setTimeout(function() {
+            controller.abort();
+        }, timeoutMs);
+
+        // 合并外部 abortSignal
+        if (abortSignal) {
+            if (abortSignal.aborted) {
+                clearTimeout(timeoutId);
+                return Promise.reject(new Error('aborted'));
+            }
+            abortSignal.addEventListener('abort', function() {
+                controller.abort();
+            });
+        }
+
+        return fetch(url, Object.assign({}, options, {
+            signal: controller.signal
+        })).finally(function() {
+            clearTimeout(timeoutId);
+        });
     }
 
     // === 加载 vendor（串行，避免 _runScripts 的 async 时序问题） ===
@@ -75,55 +123,41 @@
         });
     }
 
-    // === 加载 GLB（带进度） ===
+    // === 加载 GLB（带超时，无流式以提升兼容性） ===
     function loadGLB(url, abortSignal) {
-        return new Promise(function(resolve, reject) {
-            fetch(url, { cache: 'force-cache', signal: abortSignal }).then(function(res) {
+        return fetchWithTimeout(url, { cache: 'force-cache' }, _config.fetchTimeoutMs, abortSignal)
+            .then(function(res) {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                var len = parseInt(res.headers.get('Content-Length') || '0', 10);
-                var reader = res.body.getReader();
-                var chunks = [];
-                var received = 0;
-
-                function read() {
-                    reader.read().then(function(result) {
-                        if (result.done) {
-                            var buffer = new Uint8Array(received);
-                            var offset = 0;
-                            for (var i = 0; i < chunks.length; i++) {
-                                buffer.set(chunks[i], offset);
-                                offset += chunks[i].length;
-                            }
-                            resolve(buffer.buffer);
-                            return;
-                        }
-                        chunks.push(result.value);
-                        received += result.value.length;
-                        if (len > 0) {
-                            var pct = Math.round(received / len * 100);
-                            if (pct > _state.progress) setProgress(pct);
-                        }
-                        if (abortSignal.aborted) {
-                            reject(new Error('aborted'));
-                            return;
-                        }
-                        read();
-                    }).catch(reject);
-                }
-                read();
-            }).catch(reject);
-        });
+                return res.arrayBuffer();
+            })
+            .then(function(buffer) {
+                setProgress(95); // 下载完成，准备解析
+                return buffer;
+            });
     }
 
-    // === 初始化渲染器 ===
+    // === 初始化渲染器（带 WebGL 检查） ===
     function initRenderer() {
         if (!_viewport) return null;
-        var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.setSize(_viewport.clientWidth, _viewport.clientHeight);
-        _viewport.appendChild(renderer.domElement);
-        return renderer;
+        
+        if (!isWebGLAvailable()) {
+            throw new Error('WebGL 不可用，当前浏览器或环境不支持三维渲染');
+        }
+
+        try {
+            var renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true,
+                failIfMajorPerformanceCaveat: true // 性能不足时拒绝
+            });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.setSize(_viewport.clientWidth, _viewport.clientHeight);
+            _viewport.appendChild(renderer.domElement);
+            return renderer;
+        } catch (e) {
+            throw new Error('WebGL 初始化失败：' + e.message);
+        }
     }
 
     // === 初始化场景 ===
@@ -161,29 +195,46 @@
         return controls;
     }
 
-    // === 加载主模型 ===
+    // === 加载主模型（带解析状态提示） ===
     function loadModel(scene, abortSignal) {
         return loadGLB(_config.glbUrl, abortSignal).then(function(buffer) {
+            // 解析前更新状态
+            setStatus('正在解析模型...', 'status');
+            
             var loader = new THREE.GLTFLoader();
             return new Promise(function(resolve, reject) {
-                loader.parse(buffer, '/static/models/', function(gltf) {
-                    var model = gltf.scene;
-                    scene.add(model);
+                // 让 UI 有机会更新
+                setTimeout(function() {
+                    if (abortSignal.aborted) {
+                        reject(new Error('aborted'));
+                        return;
+                    }
+                    
+                    try {
+                        loader.parse(buffer, '/static/models/', function(gltf) {
+                            var model = gltf.scene;
+                            scene.add(model);
 
-                    // 收集碰撞代理节点
-                    var collisionNodes = [];
-                    model.traverse(function(child) {
-                        if (child.isMesh && child.name.indexOf('COLLISION') !== -1) {
-                            collisionNodes.push(child);
-                        }
-                        // 也收集 userData 标记的
-                        if (child.userData && child.userData.isCollision) {
-                            collisionNodes.push(child);
-                        }
-                    });
+                            // 收集碰撞代理节点
+                            var collisionNodes = [];
+                            model.traverse(function(child) {
+                                if (child.isMesh && child.name.indexOf('COLLISION') !== -1) {
+                                    collisionNodes.push(child);
+                                }
+                                // 也收集 userData 标记的
+                                if (child.userData && child.userData.isCollision) {
+                                    collisionNodes.push(child);
+                                }
+                            });
 
-                    resolve({ model: model, collisionNodes: collisionNodes });
-                }, reject);
+                            resolve({ model: model, collisionNodes: collisionNodes });
+                        }, function(err) {
+                            reject(new Error('模型解析失败：' + (err.message || err)));
+                        });
+                    } catch (e) {
+                        reject(new Error('模型解析异常：' + e.message));
+                    }
+                }, 50); // 让 UI 更新状态
             });
         });
     }
@@ -191,23 +242,40 @@
     // === 加载碰撞代理 ===
     function loadCollision(scene, abortSignal) {
         return loadGLB(_config.collisionUrl, abortSignal).then(function(buffer) {
+            setStatus('正在加载碰撞代理...', 'status');
+            
             var loader = new THREE.GLTFLoader();
             return new Promise(function(resolve, reject) {
-                loader.parse(buffer, '/static/models/', function(gltf) {
-                    var coll = gltf.scene;
-                    coll.traverse(function(child) {
-                        if (child.isMesh) {
-                            child.visible = false;
-                            scene.add(child);
-                            _resources.collisionNodes.push(child);
-                        }
-                    });
-                    resolve();
-                }, reject);
+                setTimeout(function() {
+                    if (abortSignal.aborted) {
+                        reject(new Error('aborted'));
+                        return;
+                    }
+                    
+                    try {
+                        loader.parse(buffer, '/static/models/', function(gltf) {
+                            var coll = gltf.scene;
+                            coll.traverse(function(child) {
+                                if (child.isMesh) {
+                                    child.visible = false;
+                                    scene.add(child);
+                                    _resources.collisionNodes.push(child);
+                                }
+                            });
+                            resolve();
+                        }, function(err) {
+                            reject(new Error('碰撞代理解析失败：' + (err.message || err)));
+                        });
+                    } catch (e) {
+                        reject(new Error('碰撞代理解析异常：' + e.message));
+                    }
+                }, 50);
             });
-        }).catch(function() {
+        }).catch(function(err) {
             // 碰撞代理加载失败不阻塞
-            console.warn('NOMPlant3D: collision_proxies 加载失败，防穿模不可用');
+            console.warn('NOMPlant3D: collision_proxies 加载失败，防穿模不可用：', err);
+            setStatus('碰撞代理加载失败，防穿模不可用', 'status');
+            return Promise.resolve();
         });
     }
 
@@ -313,8 +381,9 @@
                     }
                 );
             });
-        }).catch(function() {
-            setStatus('映射解析失败', 'alert');
+        }).catch(function(err) {
+            console.error('映射解析失败:', err);
+            setStatus('映射解析失败：' + (err.message || err), 'alert');
         });
     }
 
@@ -335,14 +404,22 @@
         return loadVendor().then(function() {
             if (_state.cancelled) throw new Error('cancelled');
 
+            // 检查 WebGL
+            if (!isWebGLAvailable()) {
+                throw new Error('WebGL 不可用，当前浏览器或环境不支持三维渲染');
+            }
+
             // 初始化渲染管线
+            setStatus('正在初始化渲染器...', 'status');
             _resources.renderer = initRenderer();
             _resources.scene = initScene();
             _resources.camera = initCamera();
             _resources.controls = initControls(_resources.camera, _resources.renderer.domElement);
             _viewport.appendChild(_resources.renderer.domElement);
+            setProgress(50);
 
             // 并行加载模型 + 碰撞代理
+            setStatus('正在下载模型数据...', 'status');
             return Promise.all([
                 loadModel(_resources.scene, _resources.abortController.signal),
                 loadCollision(_resources.scene, _resources.abortController.signal)
@@ -366,8 +443,24 @@
             if (_state.cancelled) return;
             _state.failed = true;
             _state.loading = false;
+            
+            var msg = '加载失败';
+            if (err.message) {
+                if (err.message.indexOf('HTTP') === 0) {
+                    msg = '模型文件下载失败：' + err.message;
+                } else if (err.message.indexOf('WebGL') === 0) {
+                    msg = err.message;
+                } else if (err.message.indexOf('解析') === 0) {
+                    msg = err.message;
+                } else if (err.message === 'aborted') {
+                    msg = '加载已取消';
+                } else {
+                    msg = '加载失败：' + err.message;
+                }
+            }
+            
             console.error('NOMPlant3D load error:', err);
-            setStatus('加载失败，请重试', 'alert');
+            setStatus(msg, 'alert');
         });
     }
 
