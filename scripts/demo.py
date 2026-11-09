@@ -7,7 +7,7 @@
 用法::
 
     # 由产物自动启动、演示、退出
-    python scripts/demo.py --artifact dist/nom-0.1.0-x86_64-linux-gnu --platform linux
+    python scripts/demo.py --artifact dist/nom-0.2.0-x86_64-linux-gnu --platform linux
 
     # 服务已在外部启动
     python scripts/demo.py --base-url http://127.0.0.1:8080 --no-auto-start
