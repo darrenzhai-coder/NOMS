@@ -187,6 +187,17 @@
                 }
                 window.__nomSettingsCleanup = null;
             }
+
+            // 7) 三维视图资源释放（WebGL context、geometry/material、controls、RAF）
+            //    否则 SPA 切页后 WebGL context 泄漏，重复进入会导致 Too many active WebGL contexts。
+            if (typeof window.__nomPlant3DCleanup === 'function') {
+                try {
+                    window.__nomPlant3DCleanup();
+                } catch (err) {
+                    console.error('Plant3D cleanup error:', err);
+                }
+                window.__nomPlant3DCleanup = null;
+            }
         }
 
         /**

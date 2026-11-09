@@ -62,10 +62,31 @@
         <h2 class="section-title">预警等级统计</h2>
         <div id="warning-stats" class="warning-bar"></div>
     </section>
+
+    <!-- 厂区三维态势（只读） -->
+    <section class="dashboard-3d" data-plant3d>
+        <div class="plant3d-header">
+            <h2 class="section-title">厂区三维态势</h2>
+            <div class="plant3d-actions">
+                <button class="plant3d-btn-collapse" data-plant3d-action="toggle" aria-label="折叠三维视图" aria-expanded="false">
+                    <span class="plant3d-collapse-icon">▾</span>
+                    <span>折叠</span>
+                </button>
+            </div>
+        </div>
+        <div class="plant3d-viewport" data-plant3d-viewport>
+            <div class="plant3d-status" role="status" aria-live="polite" data-plant3d-status>
+                <div class="plant3d-placeholder">
+                    <span>三维模型加载中...</span>
+                </div>
+            </div>
+        </div>
+    </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/plant3d.js?v={{ asset_version }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async function() {
     const stateContainer = document.getElementById('dashboard-state');
@@ -131,15 +152,22 @@ function renderTopEquipment(data) {
         return;
     }
 
+    // 转义 HTML 实体（防注入）
+    const esc = function(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);
+        });
+    };
+
     container.innerHTML = data.map(eq => {
         const sc = eq.healthScore >= 80 ? 'score-healthy'
                  : eq.healthScore >= 60 ? 'score-degraded'
                  : 'score-risk';
         return `
-            <div class="equipment-row" data-id="${eq.id}">
-                <span class="eq-name" title="${eq.name}">${eq.name}</span>
+            <div class="equipment-row" data-id="${esc(eq.id)}">
+                <button type="button" class="eq-name" data-equipment-id="${esc(eq.id)}" title="${esc(eq.name)}">${esc(eq.name)}</button>
                 <span class="eq-score ${sc}">${eq.healthScore}</span>
-                <span class="eq-status">${eq.status}</span>
+                <span class="eq-status">${esc(eq.status)}</span>
                 <span class="eq-warn">${eq.warningCount || 0}</span>
             </div>
         `;

@@ -1,0 +1,524 @@
+{
+  "schemaVersion": "1.0",
+  "note": "Cockpit short device codes → model equipment_id. Fictional concept campus; codes are integration aliases, not real plant tag numbers. The 5 entries in homepageFocus are the landing-page cards; aliases covers common drill-down codes.",
+  "resolutionOrder": [
+    "1. exact match in this file (deviceCode -> equipmentId)",
+    "2. exact match against equipment_mapping.json equipmentId",
+    "3. match modelObjectName",
+    "4. no match -> show '未建模设备' and keep the code as display key"
+  ],
+  "homepageFocus": [
+    {
+      "deviceCode": "RCP-001",
+      "displayName": "反应堆冷却剂泵 001",
+      "equipmentId": "NIS-REB-005",
+      "modelObjectName": "Reactor_Coolant_Pump_001",
+      "equipmentName": "反应堆冷却泵示意设备",
+      "equipmentType": "pump",
+      "area": "Nuclear_Island",
+      "collection": "Reactor_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "NIS-REB-005_Interaction_Anchor",
+        "Sensor_Environment": "NIS-REB-005_Sensor_Environment",
+        "Sensor_Pressure": "NIS-REB-005_Sensor_Pressure",
+        "Sensor_Temperature": "NIS-REB-005_Sensor_Temperature",
+        "Sensor_Vibration": "NIS-REB-005_Sensor_Vibration",
+        "Warning_Anchor": "NIS-REB-005_Warning_Anchor"
+      },
+      "anchorList": [
+        "NIS-REB-005_Interaction_Anchor",
+        "NIS-REB-005_Sensor_Environment",
+        "NIS-REB-005_Sensor_Pressure",
+        "NIS-REB-005_Sensor_Temperature",
+        "NIS-REB-005_Sensor_Vibration",
+        "NIS-REB-005_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "RCP-002",
+      "displayName": "反应堆冷却剂泵 002",
+      "equipmentId": "NIS-REB-006",
+      "modelObjectName": "Reactor_Coolant_Pump_002",
+      "equipmentName": "反应堆冷却泵示意设备",
+      "equipmentType": "pump",
+      "area": "Nuclear_Island",
+      "collection": "Reactor_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "NIS-REB-006_Interaction_Anchor",
+        "Sensor_Environment": "NIS-REB-006_Sensor_Environment",
+        "Sensor_Pressure": "NIS-REB-006_Sensor_Pressure",
+        "Sensor_Temperature": "NIS-REB-006_Sensor_Temperature",
+        "Sensor_Vibration": "NIS-REB-006_Sensor_Vibration",
+        "Warning_Anchor": "NIS-REB-006_Warning_Anchor"
+      },
+      "anchorList": [
+        "NIS-REB-006_Interaction_Anchor",
+        "NIS-REB-006_Sensor_Environment",
+        "NIS-REB-006_Sensor_Pressure",
+        "NIS-REB-006_Sensor_Temperature",
+        "NIS-REB-006_Sensor_Vibration",
+        "NIS-REB-006_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "PZR-001",
+      "displayName": "稳压器",
+      "equipmentId": "NIS-PZR-001",
+      "modelObjectName": "Pressurizer_Tank_001",
+      "equipmentName": "Pressurizer Tank 001",
+      "equipmentType": "Tank",
+      "area": "Nuclear_Island",
+      "collection": "Reactor_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "NIS-PZR-001_Interaction_Anchor",
+        "Sensor_Environment": "NIS-PZR-001_Sensor_Environment",
+        "Sensor_Pressure": "NIS-PZR-001_Sensor_Pressure",
+        "Sensor_Temperature": "NIS-PZR-001_Sensor_Temperature",
+        "Sensor_Vibration": "NIS-PZR-001_Sensor_Vibration",
+        "Warning_Anchor": "NIS-PZR-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "NIS-PZR-001_Interaction_Anchor",
+        "NIS-PZR-001_Sensor_Environment",
+        "NIS-PZR-001_Sensor_Pressure",
+        "NIS-PZR-001_Sensor_Temperature",
+        "NIS-PZR-001_Sensor_Vibration",
+        "NIS-PZR-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "RHR-001",
+      "displayName": "余热排出泵 001",
+      "equipmentId": "NIS-RHR-001",
+      "modelObjectName": "Residual_Heat_Removal_Pump_001",
+      "equipmentName": "Residual Heat Removal Pump 001",
+      "equipmentType": "Pump",
+      "area": "Nuclear_Island",
+      "collection": "Reactor_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "NIS-RHR-001_Interaction_Anchor",
+        "Sensor_Environment": "NIS-RHR-001_Sensor_Environment",
+        "Sensor_Pressure": "NIS-RHR-001_Sensor_Pressure",
+        "Sensor_Temperature": "NIS-RHR-001_Sensor_Temperature",
+        "Sensor_Vibration": "NIS-RHR-001_Sensor_Vibration",
+        "Warning_Anchor": "NIS-RHR-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "NIS-RHR-001_Interaction_Anchor",
+        "NIS-RHR-001_Sensor_Environment",
+        "NIS-RHR-001_Sensor_Pressure",
+        "NIS-RHR-001_Sensor_Temperature",
+        "NIS-RHR-001_Sensor_Vibration",
+        "NIS-RHR-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "SIP-001",
+      "displayName": "安全注入泵 001",
+      "equipmentId": "NIS-SIP-001",
+      "modelObjectName": "Safety_Injection_Pump_001",
+      "equipmentName": "Safety Injection Pump 001",
+      "equipmentType": "Pump",
+      "area": "Nuclear_Island",
+      "collection": "Reactor_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "NIS-SIP-001_Interaction_Anchor",
+        "Sensor_Environment": "NIS-SIP-001_Sensor_Environment",
+        "Sensor_Pressure": "NIS-SIP-001_Sensor_Pressure",
+        "Sensor_Temperature": "NIS-SIP-001_Sensor_Temperature",
+        "Sensor_Vibration": "NIS-SIP-001_Sensor_Vibration",
+        "Warning_Anchor": "NIS-SIP-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "NIS-SIP-001_Interaction_Anchor",
+        "NIS-SIP-001_Sensor_Environment",
+        "NIS-SIP-001_Sensor_Pressure",
+        "NIS-SIP-001_Sensor_Temperature",
+        "NIS-SIP-001_Sensor_Vibration",
+        "NIS-SIP-001_Warning_Anchor"
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "deviceCode": "MTR-001",
+      "displayName": "主变压器 001",
+      "equipmentId": "ELS-MTR-001",
+      "modelObjectName": "Main_Transformer_001",
+      "equipmentName": "主变压器",
+      "equipmentType": "transformer",
+      "area": "Electrical_System",
+      "collection": "Switchyard",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "ELS-MTR-001_Interaction_Anchor",
+        "Sensor_Environment": "ELS-MTR-001_Sensor_Environment",
+        "Sensor_Pressure": "ELS-MTR-001_Sensor_Pressure",
+        "Sensor_Temperature": "ELS-MTR-001_Sensor_Temperature",
+        "Sensor_Vibration": "ELS-MTR-001_Sensor_Vibration",
+        "Warning_Anchor": "ELS-MTR-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "ELS-MTR-001_Interaction_Anchor",
+        "ELS-MTR-001_Sensor_Environment",
+        "ELS-MTR-001_Sensor_Pressure",
+        "ELS-MTR-001_Sensor_Temperature",
+        "ELS-MTR-001_Sensor_Vibration",
+        "ELS-MTR-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "TBN-001",
+      "displayName": "汽轮机 001",
+      "equipmentId": "CIS-STB-001",
+      "modelObjectName": "Turbine_001",
+      "equipmentName": "汽轮机示意设备",
+      "equipmentType": "turbine",
+      "area": "Conventional_Island",
+      "collection": "Turbine_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CIS-STB-001_Interaction_Anchor",
+        "Sensor_Environment": "CIS-STB-001_Sensor_Environment",
+        "Sensor_Pressure": "CIS-STB-001_Sensor_Pressure",
+        "Sensor_Temperature": "CIS-STB-001_Sensor_Temperature",
+        "Sensor_Vibration": "CIS-STB-001_Sensor_Vibration",
+        "Warning_Anchor": "CIS-STB-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CIS-STB-001_Interaction_Anchor",
+        "CIS-STB-001_Sensor_Environment",
+        "CIS-STB-001_Sensor_Pressure",
+        "CIS-STB-001_Sensor_Temperature",
+        "CIS-STB-001_Sensor_Vibration",
+        "CIS-STB-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "GEN-001",
+      "displayName": "汽轮发电机 001",
+      "equipmentId": "CIS-GEN-001",
+      "modelObjectName": "Generator_001",
+      "equipmentName": "汽轮发电机",
+      "equipmentType": "generator",
+      "area": "Conventional_Island",
+      "collection": "Turbine_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CIS-GEN-001_Interaction_Anchor",
+        "Sensor_Environment": "CIS-GEN-001_Sensor_Environment",
+        "Sensor_Pressure": "CIS-GEN-001_Sensor_Pressure",
+        "Sensor_Temperature": "CIS-GEN-001_Sensor_Temperature",
+        "Sensor_Vibration": "CIS-GEN-001_Sensor_Vibration",
+        "Warning_Anchor": "CIS-GEN-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CIS-GEN-001_Interaction_Anchor",
+        "CIS-GEN-001_Sensor_Environment",
+        "CIS-GEN-001_Sensor_Pressure",
+        "CIS-GEN-001_Sensor_Temperature",
+        "CIS-GEN-001_Sensor_Vibration",
+        "CIS-GEN-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "CND-001",
+      "displayName": "凝汽器 001",
+      "equipmentId": "CIS-CND-001",
+      "modelObjectName": "Condenser_001",
+      "equipmentName": "凝汽器示意设备",
+      "equipmentType": "condenser",
+      "area": "Conventional_Island",
+      "collection": "Turbine_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CIS-CND-001_Interaction_Anchor",
+        "Sensor_Environment": "CIS-CND-001_Sensor_Environment",
+        "Sensor_Pressure": "CIS-CND-001_Sensor_Pressure",
+        "Sensor_Temperature": "CIS-CND-001_Sensor_Temperature",
+        "Sensor_Vibration": "CIS-CND-001_Sensor_Vibration",
+        "Warning_Anchor": "CIS-CND-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CIS-CND-001_Interaction_Anchor",
+        "CIS-CND-001_Sensor_Environment",
+        "CIS-CND-001_Sensor_Pressure",
+        "CIS-CND-001_Sensor_Temperature",
+        "CIS-CND-001_Sensor_Vibration",
+        "CIS-CND-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "FWP-001",
+      "displayName": "给水泵 001",
+      "equipmentId": "CIS-FWP-001",
+      "modelObjectName": "Feedwater_Pump_001",
+      "equipmentName": "给水泵示意设备",
+      "equipmentType": "pump",
+      "area": "Conventional_Island",
+      "collection": "Turbine_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CIS-FWP-001_Interaction_Anchor",
+        "Sensor_Environment": "CIS-FWP-001_Sensor_Environment",
+        "Sensor_Pressure": "CIS-FWP-001_Sensor_Pressure",
+        "Sensor_Temperature": "CIS-FWP-001_Sensor_Temperature",
+        "Sensor_Vibration": "CIS-FWP-001_Sensor_Vibration",
+        "Warning_Anchor": "CIS-FWP-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CIS-FWP-001_Interaction_Anchor",
+        "CIS-FWP-001_Sensor_Environment",
+        "CIS-FWP-001_Sensor_Pressure",
+        "CIS-FWP-001_Sensor_Temperature",
+        "CIS-FWP-001_Sensor_Vibration",
+        "CIS-FWP-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "SDR-001",
+      "displayName": "汽包 001",
+      "equipmentId": "CIS-SDR-001",
+      "modelObjectName": "Steam_Drum_001",
+      "equipmentName": "汽包示意设备",
+      "equipmentType": "steam_drum",
+      "area": "Conventional_Island",
+      "collection": "Turbine_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CIS-SDR-001_Interaction_Anchor",
+        "Sensor_Environment": "CIS-SDR-001_Sensor_Environment",
+        "Sensor_Pressure": "CIS-SDR-001_Sensor_Pressure",
+        "Sensor_Temperature": "CIS-SDR-001_Sensor_Temperature",
+        "Sensor_Vibration": "CIS-SDR-001_Sensor_Vibration",
+        "Warning_Anchor": "CIS-SDR-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CIS-SDR-001_Interaction_Anchor",
+        "CIS-SDR-001_Sensor_Environment",
+        "CIS-SDR-001_Sensor_Pressure",
+        "CIS-SDR-001_Sensor_Temperature",
+        "CIS-SDR-001_Sensor_Vibration",
+        "CIS-SDR-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "CWP-001",
+      "displayName": "循环水泵 001",
+      "equipmentId": "CWS-CWP-001",
+      "modelObjectName": "Circulating_Water_Pump_001",
+      "equipmentName": "Circulating Water Pump 001",
+      "equipmentType": "Pump",
+      "area": "Cooling_System",
+      "collection": "Circulating_Water",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CWS-CWP-001_Interaction_Anchor",
+        "Sensor_Environment": "CWS-CWP-001_Sensor_Environment",
+        "Sensor_Pressure": "CWS-CWP-001_Sensor_Pressure",
+        "Sensor_Temperature": "CWS-CWP-001_Sensor_Temperature",
+        "Sensor_Vibration": "CWS-CWP-001_Sensor_Vibration",
+        "Warning_Anchor": "CWS-CWP-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "CWS-CWP-001_Interaction_Anchor",
+        "CWS-CWP-001_Sensor_Environment",
+        "CWS-CWP-001_Sensor_Pressure",
+        "CWS-CWP-001_Sensor_Temperature",
+        "CWS-CWP-001_Sensor_Vibration",
+        "CWS-CWP-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "CWP-002",
+      "displayName": "循环水泵 002",
+      "equipmentId": "CWS-CWP-002",
+      "modelObjectName": "Circulating_Water_Pump_002",
+      "equipmentName": "Circulating Water Pump 002",
+      "equipmentType": "Pump",
+      "area": "Cooling_System",
+      "collection": "Circulating_Water",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "CWS-CWP-002_Interaction_Anchor",
+        "Sensor_Environment": "CWS-CWP-002_Sensor_Environment",
+        "Sensor_Pressure": "CWS-CWP-002_Sensor_Pressure",
+        "Sensor_Temperature": "CWS-CWP-002_Sensor_Temperature",
+        "Sensor_Vibration": "CWS-CWP-002_Sensor_Vibration",
+        "Warning_Anchor": "CWS-CWP-002_Warning_Anchor"
+      },
+      "anchorList": [
+        "CWS-CWP-002_Interaction_Anchor",
+        "CWS-CWP-002_Sensor_Environment",
+        "CWS-CWP-002_Sensor_Pressure",
+        "CWS-CWP-002_Sensor_Temperature",
+        "CWS-CWP-002_Sensor_Vibration",
+        "CWS-CWP-002_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "EDG-001",
+      "displayName": "应急柴油发电机 001",
+      "equipmentId": "AUX-DGS-001",
+      "modelObjectName": "Emergency_Diesel_Generator_001",
+      "equipmentName": "Emergency Diesel Generator 001",
+      "equipmentType": "Diesel_Generator",
+      "area": "Auxiliary_Facilities",
+      "collection": "Emergency_Diesel",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "AUX-DGS-001_Interaction_Anchor",
+        "Sensor_Environment": "AUX-DGS-001_Sensor_Environment",
+        "Sensor_Pressure": "AUX-DGS-001_Sensor_Pressure",
+        "Sensor_Temperature": "AUX-DGS-001_Sensor_Temperature",
+        "Sensor_Vibration": "AUX-DGS-001_Sensor_Vibration",
+        "Warning_Anchor": "AUX-DGS-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "AUX-DGS-001_Interaction_Anchor",
+        "AUX-DGS-001_Sensor_Environment",
+        "AUX-DGS-001_Sensor_Pressure",
+        "AUX-DGS-001_Sensor_Temperature",
+        "AUX-DGS-001_Sensor_Vibration",
+        "AUX-DGS-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "EDG-002",
+      "displayName": "应急柴油发电机 002",
+      "equipmentId": "AUX-DGS-002",
+      "modelObjectName": "Emergency_Diesel_Generator_002",
+      "equipmentName": "Emergency Diesel Generator 002",
+      "equipmentType": "Diesel_Generator",
+      "area": "Auxiliary_Facilities",
+      "collection": "Emergency_Diesel",
+      "monitoringEnabled": true,
+      "simulationEnabled": true,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "AUX-DGS-002_Interaction_Anchor",
+        "Sensor_Environment": "AUX-DGS-002_Sensor_Environment",
+        "Sensor_Pressure": "AUX-DGS-002_Sensor_Pressure",
+        "Sensor_Temperature": "AUX-DGS-002_Sensor_Temperature",
+        "Sensor_Vibration": "AUX-DGS-002_Sensor_Vibration",
+        "Warning_Anchor": "AUX-DGS-002_Warning_Anchor"
+      },
+      "anchorList": [
+        "AUX-DGS-002_Interaction_Anchor",
+        "AUX-DGS-002_Sensor_Environment",
+        "AUX-DGS-002_Sensor_Pressure",
+        "AUX-DGS-002_Sensor_Temperature",
+        "AUX-DGS-002_Sensor_Vibration",
+        "AUX-DGS-002_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "BRK-001",
+      "displayName": "高压断路器 001",
+      "equipmentId": "ELS-BRK-001",
+      "modelObjectName": "Circuit_Breaker_001",
+      "equipmentName": "HV Circuit Breaker 001",
+      "equipmentType": "Circuit_Breaker",
+      "area": "Electrical_System",
+      "collection": "Switchyard",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "ELS-BRK-001_Interaction_Anchor",
+        "Sensor_Environment": "ELS-BRK-001_Sensor_Environment",
+        "Sensor_Pressure": "ELS-BRK-001_Sensor_Pressure",
+        "Sensor_Temperature": "ELS-BRK-001_Sensor_Temperature",
+        "Sensor_Vibration": "ELS-BRK-001_Sensor_Vibration",
+        "Warning_Anchor": "ELS-BRK-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "ELS-BRK-001_Interaction_Anchor",
+        "ELS-BRK-001_Sensor_Environment",
+        "ELS-BRK-001_Sensor_Pressure",
+        "ELS-BRK-001_Sensor_Temperature",
+        "ELS-BRK-001_Sensor_Vibration",
+        "ELS-BRK-001_Warning_Anchor"
+      ]
+    },
+    {
+      "deviceCode": "CTA-001",
+      "displayName": "冷却塔 001",
+      "equipmentId": "CWS-CTA-001",
+      "modelObjectName": "Cooling_Tower_001_Shell",
+      "equipmentName": "Cooling Tower 001",
+      "equipmentType": "Cooling_Tower",
+      "area": "Cooling_System",
+      "collection": "Cooling_Towers",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {},
+      "anchorList": []
+    },
+    {
+      "deviceCode": "MCR-001",
+      "displayName": "主控室操作台",
+      "equipmentId": "ADM-CRD-001",
+      "modelObjectName": "Control_Desk_001",
+      "equipmentName": "主控室弧形操作台",
+      "equipmentType": "control_desk",
+      "area": "Administration",
+      "collection": "Main_Control_Building",
+      "monitoringEnabled": true,
+      "simulationEnabled": false,
+      "monitoringAnchors": {
+        "Interaction_Anchor": "ADM-CRD-001_Interaction_Anchor",
+        "Sensor_Environment": "ADM-CRD-001_Sensor_Environment",
+        "Sensor_Pressure": "ADM-CRD-001_Sensor_Pressure",
+        "Sensor_Temperature": "ADM-CRD-001_Sensor_Temperature",
+        "Sensor_Vibration": "ADM-CRD-001_Sensor_Vibration",
+        "Warning_Anchor": "ADM-CRD-001_Warning_Anchor"
+      },
+      "anchorList": [
+        "ADM-CRD-001_Interaction_Anchor",
+        "ADM-CRD-001_Sensor_Environment",
+        "ADM-CRD-001_Sensor_Pressure",
+        "ADM-CRD-001_Sensor_Temperature",
+        "ADM-CRD-001_Sensor_Vibration",
+        "ADM-CRD-001_Warning_Anchor"
+      ]
+    }
+  ],
+  "all": {
+    "RCP-001": "NIS-REB-005",
+    "RCP-002": "NIS-REB-006",
+    "PZR-001": "NIS-PZR-001",
+    "RHR-001": "NIS-RHR-001",
+    "SIP-001": "NIS-SIP-001",
+    "MTR-001": "ELS-MTR-001",
+    "TBN-001": "CIS-STB-001",
+    "GEN-001": "CIS-GEN-001",
+    "CND-001": "CIS-CND-001",
+    "FWP-001": "CIS-FWP-001",
+    "SDR-001": "CIS-SDR-001",
+    "CWP-001": "CWS-CWP-001",
+    "CWP-002": "CWS-CWP-002",
+    "EDG-001": "AUX-DGS-001",
+    "EDG-002": "AUX-DGS-002",
+    "BRK-001": "ELS-BRK-001",
+    "CTA-001": "CWS-CTA-001",
+    "MCR-001": "ADM-CRD-001"
+  }
+}

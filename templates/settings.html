@@ -78,6 +78,17 @@
                 <p class="text-muted">待确认：通知渠道、订阅范围与发送策略。</p>
             </section>
 
+            <section class="form-section" id="display">
+                <h2>显示</h2>
+                <div class="form-group checkbox-group">
+                    <label>
+                        <input type="checkbox" id="plant3d-autoload-toggle" checked>
+                        首页自动加载厂区三维模型（约 23.4MB）
+                    </label>
+                </div>
+                <p class="text-muted">关闭后仍可在首页手动加载。该偏好仅保存在本机浏览器。</p>
+            </section>
+
             <section class="form-section" id="about">
                 <h2>关于</h2>
                 <dl class="about-list">
@@ -193,6 +204,21 @@ document.addEventListener('DOMContentLoaded', function() {
             observer = null;
         }
     };
+
+    // 三维自动加载开关：即时写入 localStorage
+    var autoloadToggle = document.getElementById('plant3d-autoload-toggle');
+    if (autoloadToggle) {
+        // 从 localStorage 恢复状态
+        var saved = localStorage.getItem('nom.plant3d.autoload');
+        if (saved === '0') {
+            autoloadToggle.checked = false;
+        }
+        autoloadToggle.addEventListener('change', function() {
+            var val = this.checked ? '1' : '0';
+            localStorage.setItem('nom.plant3d.autoload', val);
+            showToast(this.checked ? '首页将自动加载三维模型' : '首页将不再自动加载三维模型', 'success');
+        });
+    }
 });
 
 async function changePassword() {

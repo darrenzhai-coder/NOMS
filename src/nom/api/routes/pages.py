@@ -30,6 +30,7 @@ _LOGGER = logging.getLogger("nom.api.routes.pages")
 
 # 导航菜单项（navbar.html 遍历 pages）。
 # 「设置」不属于全局运维导航，入口在左下角用户菜单中，与「个人信息」并列。
+# 「大屏监视」为只读全局监视页，投放大屏使用（G14）。
 _NAV_PAGES: list[dict[str, Any]] = [
     {"route": "/dashboard", "icon": "📊", "name": "首页态势", "requires_auth": True},
     {"route": "/equipment", "icon": "⚙️", "name": "设备台账", "requires_auth": True},
@@ -37,6 +38,7 @@ _NAV_PAGES: list[dict[str, Any]] = [
     {"route": "/analysis", "icon": "📈", "name": "分析节能", "requires_auth": True},
     {"route": "/reports", "icon": "📄", "name": "报告", "requires_auth": True},
     {"route": "/self-check", "icon": "✅", "name": "自检", "requires_auth": True},
+    {"route": "/wallboard", "icon": "🖥️", "name": "大屏监视", "requires_auth": True},
 ]
 
 # 设置页内的二级分组导航。anchor 必须与 settings.html 中各 section 的 id 一致，
@@ -45,6 +47,7 @@ _SETTINGS_SECTIONS: list[dict[str, str]] = [
     {"anchor": "personal", "icon": "👤", "name": "个人信息"},
     {"anchor": "security", "icon": "🔒", "name": "安全"},
     {"anchor": "notification", "icon": "🔔", "name": "通知"},
+    {"anchor": "display", "icon": "🖥️", "name": "显示"},
     {"anchor": "about", "icon": "ℹ️", "name": "关于"},
 ]
 
@@ -127,6 +130,10 @@ def create_pages_router(
         static_dir / "js" / "runtime.js",
         static_dir / "js" / "request.js",
         static_dir / "js" / "vendor" / "chart.js",
+        static_dir / "js" / "vendor" / "three" / "three.bundle.min.js",
+        static_dir / "js" / "plant3d.js",
+        static_dir / "js" / "plant3d_mapping.js",
+        static_dir / "js" / "plant3d_camera.js",
     ]
     asset_version = str(
         int(max((p.stat().st_mtime for p in asset_files if p.exists()), default=0))
@@ -249,5 +256,10 @@ def create_pages_router(
         """自检与平台信息。"""
         return templates.TemplateResponse(request, "self_check.html", _ctx(request))
 
-    _LOGGER.debug("页面路由已注册：10 个页面")
+    @router.get("/wallboard", response_class=HTMLResponse, name="wallboard")
+    async def wallboard_page(request: Request) -> Any:
+        """大屏全局监视（只读、轮播、断线提示）。"""
+        return templates.TemplateResponse(request, "wallboard.html", _ctx(request))
+
+    _LOGGER.debug("页面路由已注册：11 个页面")
     return router, templates
