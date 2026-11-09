@@ -116,16 +116,35 @@
         });
     }
 
-    // === 加载 vendor（串行，避免 _runScripts 的 async 时序问题） ===
+    // === 加载 vendor（单例，避免重复实例与 SPA 乱序） ===
+    // 由 plant3d.js 独占加载，模板不再写 vendor script：
+    // - SPA 每次进入首页都会重新执行模板脚本，模板里也写 vendor 会重复加载；
+    // - three.js 多实例会互相覆盖 window.THREE 并报
+    //   "Multiple instances of Three.js being imported"。
+    var _vendorPromise = null;
+
     function loadVendor() {
-        return new Promise(function(resolve, reject) {
-            if (window.THREE) { resolve(); return; }
+        if (window.THREE) return Promise.resolve();
+        if (_vendorPromise) return _vendorPromise;
+
+        _vendorPromise = new Promise(function(resolve, reject) {
             var s = document.createElement('script');
             s.src = _config.vendorUrl;
-            s.onload = resolve;
-            s.onerror = function() { reject(new Error('vendor 加载失败')); };
+            s.onload = function() {
+                if (window.THREE) {
+                    resolve();
+                } else {
+                    _vendorPromise = null;
+                    reject(new Error('vendor 已加载但未导出 THREE'));
+                }
+            };
+            s.onerror = function() {
+                _vendorPromise = null;
+                reject(new Error('vendor 加载失败'));
+            };
             document.head.appendChild(s);
         });
+        return _vendorPromise;
     }
 
     // === 加载 GLB（带超时，无流式以提升兼容性） ===
