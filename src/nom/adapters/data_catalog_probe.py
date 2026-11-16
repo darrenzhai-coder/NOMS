@@ -166,7 +166,7 @@ class FilesystemSqliteCatalogProbe:
                 )
                 continue
 
-            field_names = tuple(field.name for field in rule.fields)
+            tuple(field.name for field in rule.fields)
             for file_path in files[:_MAX_UNSTRUCTURED_FILES]:
                 observed = self._probe_unstructured_file(file_path, objects_dir)
                 if observed is not None:

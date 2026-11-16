@@ -350,11 +350,7 @@ def compute_confidence_interval(
         raise ValueError("当前仅支持 95% 置信度")
 
     df = n - 1
-    if df > 30:
-        # 自由度 > 30 用正态近似
-        t_crit = 1.96
-    else:
-        t_crit = t_table_95[df]
+    t_crit = 1.96 if df > 30 else t_table_95[df]
 
     margin = t_crit * std / math.sqrt(n)
     return (mean - margin, mean + margin)

@@ -110,7 +110,7 @@ def write_manifest(backup_path: Path, *, version: str = "1.0") -> Path:
         raise FileNotFoundError(f"备份文件不存在：{backup_path}")
 
     sha256 = hashlib.sha256()
-    with open(backup_path, "rb") as f:
+    with backup_path.open("rb") as f:
         while chunk := f.read(8192):
             sha256.update(chunk)
 
@@ -157,7 +157,7 @@ def verify_manifest(backup_path: Path) -> bool:
         raise ManifestError("Manifest 中 sha256 无效")
 
     sha256 = hashlib.sha256()
-    with open(backup_path, "rb") as f:
+    with backup_path.open("rb") as f:
         while chunk := f.read(8192):
             sha256.update(chunk)
     actual = sha256.hexdigest()

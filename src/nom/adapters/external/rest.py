@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -337,10 +338,8 @@ class ThirdPartyAdapter(BaseExternalAdapter):
                 )
             return points
         finally:
-            try:
+            with contextlib.suppress(OSError):
                 tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
 
     @staticmethod
     def _normalize_quality(value: object) -> str:
@@ -358,8 +357,6 @@ class ThirdPartyAdapter(BaseExternalAdapter):
         """关闭 HTTP 客户端。"""
         self._closed = True
         if self._client is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self._client.close()
-            except Exception:
-                pass
             self._client = None

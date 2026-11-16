@@ -191,11 +191,10 @@ def create_external_router(
 
 def _mask_sensitive_endpoint(endpoint: str, source_type: str) -> str:
     """脱敏端点中的认证信息（不暴露 token）。"""
-    if source_type == "third_party":
+    if source_type == "third_party" and "@" in endpoint:
         # 移除 URL 中的 user:info 部分
-        if "@" in endpoint:
-            scheme, rest = endpoint.split("://", 1) if "://" in endpoint else ("", endpoint)
-            if "@" in rest:
-                host_path = rest.split("@", 1)[1]
-                return f"{scheme}://***@{host_path}" if scheme else f"***@{host_path}"
+        scheme, rest = endpoint.split("://", 1) if "://" in endpoint else ("", endpoint)
+        if "@" in rest:
+            host_path = rest.split("@", 1)[1]
+            return f"{scheme}://***@{host_path}" if scheme else f"***@{host_path}"
     return endpoint

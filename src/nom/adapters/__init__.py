@@ -52,10 +52,8 @@ from nom.adapters.feature_computer_freq import (
     analyze_spectrum,
     compute_frequency_features,
     compute_spectrum,
-    fft_radix2,
     format_frequency_features,
     hilbert_transform,
-    next_power_of_two,
 )
 from nom.adapters.feature_repository import FeatureRepository
 from nom.adapters.frequency_detector import FrequencyDetector

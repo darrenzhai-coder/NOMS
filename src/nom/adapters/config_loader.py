@@ -12,8 +12,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from nom import __version__
 from nom.adapters.config_helpers import ConfigError
 from nom.adapters.config_helpers import deep_merge as _deep_merge
@@ -73,7 +71,6 @@ _KNOWN_SECTIONS = {
     "performance",
     "time_source",
 }
-
 
 
 def resolve_default_config() -> Path:
@@ -351,10 +348,7 @@ def _build_external_sources(
             auth_token = auth_raw or None
 
         whitelist_raw = entry.get("whitelist")
-        if isinstance(whitelist_raw, list):
-            whitelist = tuple(str(x) for x in whitelist_raw)
-        else:
-            whitelist = ()
+        whitelist = tuple(str(x) for x in whitelist_raw) if isinstance(whitelist_raw, list) else ()
 
         options_raw = entry.get("options")
         if isinstance(options_raw, dict):

@@ -85,7 +85,7 @@ class LiveFileDataSource(DataSource):
         points: list[DataPoint] = []
 
         try:
-            with open(file_path, encoding=self._encoding) as f:
+            with file_path.open(encoding=self._encoding) as f:
                 reader = csv.DictReader(f)
                 for row in reader:
                     sensor_id = row.get("sensor_id", "")

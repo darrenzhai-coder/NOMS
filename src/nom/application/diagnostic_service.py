@@ -14,6 +14,7 @@ from nom.domain.fault_localization import (
     DiagnosticRepository,
     EvidenceItem,
     FaultLocalizationResult,
+    FaultQuantification,
     LocalizationQuery,
 )
 from nom.domain.fmea import FmeaEntry, FmeaRepository

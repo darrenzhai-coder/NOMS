@@ -7,6 +7,7 @@ BAD 数据禁止进诊断，改为生成"测点异常"预警。
 from __future__ import annotations
 
 import math
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -185,12 +186,9 @@ def check_quality(
                 reasons.append("值缺失")
 
             # 2. 量程
-            if sensor is not None:
-                if not (sensor.range_min <= pt.value <= sensor.range_max):
-                    issues.add(QualityIssue.OUT_OF_RANGE)
-                    reasons.append(
-                        f"值 {pt.value} 超出量程 [{sensor.range_min}, {sensor.range_max}]"
-                    )
+            if sensor is not None and not (sensor.range_min <= pt.value <= sensor.range_max):
+                issues.add(QualityIssue.OUT_OF_RANGE)
+                reasons.append(f"值 {pt.value} 超出量程 [{sensor.range_min}, {sensor.range_max}]")
 
             # 3. 跳变率（需要至少两个点）
             if len(sorted_pts) >= 2:

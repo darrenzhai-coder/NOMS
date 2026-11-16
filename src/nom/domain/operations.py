@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 __all__ = [
     # 生命周期
@@ -35,7 +35,7 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 
-class MaintenanceType(str, Enum):
+class MaintenanceType(StrEnum):
     """维修工单类型。"""
 
     PREVENTIVE = "preventive"
@@ -44,7 +44,7 @@ class MaintenanceType(str, Enum):
     EMERGENCY = "emergency"
 
 
-class InspectionType(str, Enum):
+class InspectionType(StrEnum):
     """巡检记录类型。"""
 
     DAILY = "daily"
@@ -54,7 +54,7 @@ class InspectionType(str, Enum):
     SPECIAL = "special"
 
 
-class SparePartStatus(str, Enum):
+class SparePartStatus(StrEnum):
     """备件状态。"""
 
     IN_STOCK = "in_stock"
@@ -63,14 +63,14 @@ class SparePartStatus(str, Enum):
     REORDERED = "reordered"
 
 
-class LubricationType(str, Enum):
+class LubricationType(StrEnum):
     """润滑记录类型。"""
 
     ROUTINE = "routine"
     CONDITION_BASED = "condition_based"
 
 
-class OperationsStatus(str, Enum):
+class OperationsStatus(StrEnum):
     """运维记录状态。"""
 
     DRAFT = "draft"
@@ -78,7 +78,7 @@ class OperationsStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
-class OperationsSource(str, Enum):
+class OperationsSource(StrEnum):
     """运维数据来源。"""
 
     MANUAL = "manual"

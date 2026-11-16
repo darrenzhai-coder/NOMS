@@ -21,7 +21,6 @@ __all__ = [
     "generate_warnings",
     "acknowledge_warning",
     "resolve_warning",
-    "WarningRepository",
 ]
 
 
@@ -201,10 +200,7 @@ def generate_warnings(
                     last_seen = existing.last_seen_at
                     if last_seen.tzinfo is None:
                         last_seen = last_seen.replace(tzinfo=UTC)
-                    if now.tzinfo is None:
-                        now_utc = now.replace(tzinfo=UTC)
-                    else:
-                        now_utc = now
+                    now_utc = now.replace(tzinfo=UTC) if now.tzinfo is None else now
                     if (now_utc - last_seen).total_seconds() > cooldown_seconds:
                         status = WarningStatus.ACTIVE
                     else:

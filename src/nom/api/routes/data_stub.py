@@ -22,14 +22,14 @@ from nom.application.audit_service import AuditService
 from nom.application.config import Settings
 from nom.application.demo_data import (
     DEMO_DEVICES,
-    DEMO_DIAGNOSIS_DETAIL,
-    DEMO_EQUIPMENT_DETAIL,
     DEMO_HEALTH_DISTRIBUTION,
     DEMO_OVERVIEW,
     DEMO_REPORTS,
     DEMO_TREND,
     DEMO_WARNING_STATS,
     DEMO_WARNINGS,
+    demo_diagnosis_detail,
+    demo_equipment_detail,
 )
 from nom.application.errors import AppError, ErrorCode
 from nom.application.report_export import ReportRow, query_reports
@@ -136,7 +136,7 @@ def create_data_router(
 
     @router.get("/equipment/{equipment_id}", response_model=Envelope, summary="设备详情")
     async def equipment_detail(equipment_id: str) -> Envelope:
-        detail = DEMO_EQUIPMENT_DETAIL(equipment_id)
+        detail = demo_equipment_detail(equipment_id)
         if detail is None:
             return Envelope.failure(code=ErrorCode.NOT_FOUND, message="设备不存在")
         return Envelope.success(data=detail, message="成功")
@@ -173,7 +173,7 @@ def create_data_router(
 
     @router.get("/diagnosis/{diagnosis_id}", response_model=Envelope, summary="诊断详情")
     async def diagnosis_detail(diagnosis_id: str) -> Envelope:
-        detail = DEMO_DIAGNOSIS_DETAIL(diagnosis_id)
+        detail = demo_diagnosis_detail(diagnosis_id)
         if detail is None:
             return Envelope.failure(code=ErrorCode.NOT_FOUND, message="诊断不存在")
         return Envelope.success(data=detail, message="成功")

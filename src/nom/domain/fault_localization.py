@@ -12,6 +12,7 @@ from typing import Protocol, runtime_checkable
 
 from nom.domain.fault import FaultMode
 from nom.domain.fmea import FmeaEntry
+from nom.ports.clock import Clock
 
 
 @dataclass(frozen=True, slots=True)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -33,10 +34,8 @@ async def localize_fault(
         for part in features_str.split(","):
             if ":" in part:
                 k, v = part.split(":", 1)
-                try:
+                with contextlib.suppress(ValueError):
                     features[k.strip()] = float(v)
-                except ValueError:
-                    pass
 
     query = LocalizationQuery(
         sensor_id=sensor_id,
@@ -78,10 +77,8 @@ async def quantify_fault(
         for part in features_str.split(","):
             if ":" in part:
                 k, v = part.split(":", 1)
-                try:
+                with contextlib.suppress(ValueError):
                     features[k.strip()] = float(v)
-                except ValueError:
-                    pass
     query = LocalizationQuery(
         sensor_id=sensor_id, equipment_id=equipment_id, features=features, quality=quality
     )

@@ -8,6 +8,7 @@ ensemble 降级为统计基线。
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 
 from nom.ports.anomaly_detector import (
@@ -219,16 +220,18 @@ class EnsembleDetector(AnomalyDetector):
         if not scores:
             return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "auc_roc": 0.0}
 
-        tp = sum(1 for s, lbl in zip(scores, labels) if s.is_anomalous and lbl)
-        fp = sum(1 for s, lbl in zip(scores, labels) if s.is_anomalous and not lbl)
-        fn = sum(1 for s, lbl in zip(scores, labels) if not s.is_anomalous and lbl)
+        tp = sum(1 for s, lbl in zip(scores, labels, strict=False) if s.is_anomalous and lbl)
+        fp = sum(1 for s, lbl in zip(scores, labels, strict=False) if s.is_anomalous and not lbl)
+        fn = sum(1 for s, lbl in zip(scores, labels, strict=False) if not s.is_anomalous and lbl)
 
         precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
 
         # 简化 AUC-ROC
-        sorted_pairs = sorted(zip(scores, labels), key=lambda x: x[0].value, reverse=True)
+        sorted_pairs = sorted(
+            zip(scores, labels, strict=False), key=lambda x: x[0].value, reverse=True
+        )
         n_pos = sum(labels)
         n_neg = len(labels) - n_pos
         if n_pos == 0 or n_neg == 0:
@@ -247,7 +250,5 @@ class EnsembleDetector(AnomalyDetector):
     def close(self) -> None:
         """释放资源。"""
         for detector in self._detectors:
-            try:
+            with contextlib.suppress(Exception):
                 detector.close()
-            except Exception:
-                pass

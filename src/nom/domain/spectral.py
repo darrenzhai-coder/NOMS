@@ -130,7 +130,7 @@ def _apply_window(data: Sequence[float], window: str, n: int) -> list[float]:
 
     result: list[float] = []
     for i in range(n):
-        factor = i / max(n - 1, 1)
+        i / max(n - 1, 1)
         if window == "hann":
             w = 0.5 * (1.0 - math.cos(2.0 * math.pi * i / max(n - 1, 1)))
         elif window == "hamming":
@@ -201,7 +201,7 @@ def _fft_real(data: Sequence[float]) -> tuple[list[complex], list[float]]:
 def _band_energy(magnitudes: list[float], freqs: list[float], lo: float, hi: float) -> float:
     """计算频带能量。"""
     energy = 0.0
-    for mag, f in zip(magnitudes, freqs):
+    for mag, f in zip(magnitudes, freqs, strict=False):
         if lo <= f <= hi:
             energy += mag * mag
     return energy
@@ -232,10 +232,7 @@ def spectral_analysis(data: Sequence[float], config: SpectralConfig) -> Spectral
     nfft = config.fft_length
 
     # 截取或填充到 fft_length
-    if n > nfft:
-        segment = list(data[:nfft])
-    else:
-        segment = list(data) + [0.0] * (nfft - n)
+    segment = list(data[:nfft]) if n > nfft else list(data) + [0.0] * (nfft - n)
 
     # 加窗
     windowed = _apply_window(segment, config.window, nfft)
@@ -265,17 +262,16 @@ def spectral_analysis(data: Sequence[float], config: SpectralConfig) -> Spectral
     total = e_low + e_mid + e_high
 
     # 谱质心
-    if total > 0:
-        centroid = sum(f * m * m for f, m in zip(freqs, half_mags)) / total
-    else:
-        centroid = 0.0
+    centroid = (
+        sum(f * m * m for f, m in zip(freqs, half_mags, strict=False)) / total if total > 0 else 0.0
+    )
 
     # 谱峰度
     if total > 0:
         mean = centroid
-        var = sum((f - mean) ** 2 * m * m for f, m in zip(freqs, half_mags)) / total
+        var = sum((f - mean) ** 2 * m * m for f, m in zip(freqs, half_mags, strict=False)) / total
         if var > 0:
-            kurt = sum((f - mean) ** 4 * m * m for f, m in zip(freqs, half_mags)) / (
+            kurt = sum((f - mean) ** 4 * m * m for f, m in zip(freqs, half_mags, strict=False)) / (
                 total * var * var
             )
         else:

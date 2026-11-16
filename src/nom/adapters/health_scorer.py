@@ -141,7 +141,7 @@ def compute_health_score(
         HealthScore
     """
     # 校验输入
-    for name, val in [
+    for _name, val in [
         ("anomaly_score", anomaly_score),
         ("fault_prob", fault_prob),
         ("life_consumed", life_consumed),
@@ -161,7 +161,7 @@ def compute_health_score(
     # 归一化到 [0, 1]
     a = max(0.0, min(1.0, anomaly_score))
     f = max(0.0, min(1.0, fault_prob))
-    l = max(0.0, min(1.0, life_consumed))
+    life = max(0.0, min(1.0, life_consumed))
     r = max(0.0, min(1.0, rul_ratio))
 
     # 加权健康评分
@@ -169,7 +169,7 @@ def compute_health_score(
     weighted = (
         a * weights.anomaly
         + f * weights.fault_prob
-        + l * weights.life_consumed
+        + life * weights.life_consumed
         + (1.0 - r) * weights.rul_low
     )
     score = 100.0 - weighted / 4.0

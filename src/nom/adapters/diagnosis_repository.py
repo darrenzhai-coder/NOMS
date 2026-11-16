@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from datetime import datetime
@@ -238,10 +239,8 @@ class DiagnosisRepository:
         # 解析 fault_probs
         fault_probs = None
         if fault_probs_json:
-            try:
+            with contextlib.suppress(Exception):
                 fault_probs = json.loads(fault_probs_json)
-            except Exception:
-                pass
 
         return FusionResult(
             equipment_id=eq_id,

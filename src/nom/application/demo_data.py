@@ -17,12 +17,11 @@ __all__ = [
     "DEMO_DEVICES",
     "DEMO_HEALTH_DISTRIBUTION",
     "DEMO_TREND",
-    "DEMO_EQUIPMENT_HEALTH_TREND",
     "DEMO_WARNINGS",
     "DEMO_WARNING_STATS",
     "DEMO_OVERVIEW",
-    "DEMO_EQUIPMENT_DETAIL",
-    "DEMO_DIAGNOSIS_DETAIL",
+    "demo_equipment_detail",
+    "demo_diagnosis_detail",
     "DEMO_REPORTS",
 ]
 
@@ -348,7 +347,7 @@ def _find_device(equipment_id: str) -> dict | None:
     return None
 
 
-def DEMO_EQUIPMENT_DETAIL(equipment_id: str) -> dict | None:
+def demo_equipment_detail(equipment_id: str) -> dict | None:
     """返回设备详情（含传感器读数）。"""
     dev = _find_device(equipment_id)
     if dev is None:
@@ -376,7 +375,7 @@ def DEMO_EQUIPMENT_DETAIL(equipment_id: str) -> dict | None:
     }
 
 
-def DEMO_DIAGNOSIS_DETAIL(diagnosis_id: str) -> dict | None:
+def demo_diagnosis_detail(diagnosis_id: str) -> dict | None:
     """返回诊断详情。"""
     return {
         "id": diagnosis_id,

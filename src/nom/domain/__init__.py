@@ -88,7 +88,6 @@ from nom.domain.operations import (
     SparePartStatus,
 )
 from nom.domain.rtm import (
-    EvidenceItem,
     EvidencePackage,
     RtmReport,
     RtmStatus,

@@ -52,7 +52,7 @@ def create_capacity_router(capacity_service: CapacityService | None = None) -> A
         except ValueError:
             return Envelope.failure(
                 400,
-                message=f"无效层级: {layer}，可选值: {[l.value for l in OsaCbmLayer]}",
+                message=f"无效层级: {layer}，可选值: {[item.value for item in OsaCbmLayer]}",
             )
         spec = cs.get_spec(osa_layer)
         return Envelope.success(spec.to_dict())
@@ -101,7 +101,7 @@ def create_capacity_router(capacity_service: CapacityService | None = None) -> A
         except ValueError:
             return Envelope.failure(
                 400,
-                message=f"无效层级: {layer}，可选值: {[l.value for l in OsaCbmLayer]}",
+                message=f"无效层级: {layer}，可选值: {[item.value for item in OsaCbmLayer]}",
             )
         spec = cs.get_spec(osa_layer)
         usage = CapacityUsage(

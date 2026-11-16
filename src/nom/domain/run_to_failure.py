@@ -178,7 +178,6 @@ def generate_trajectory(
         spec: 轨迹规格
         clock: 可选时钟（用于 generated_at），默认返回 datetime.now()
     """
-    now_fn = clock if clock is not None else datetime.now
     total_seconds = spec.design_life_hours * 3600
     step = spec.sampling_interval_seconds
     fn: DegradationFunction = spec.degradation_kind.resolve()

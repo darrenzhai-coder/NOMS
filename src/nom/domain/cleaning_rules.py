@@ -190,9 +190,8 @@ class QualityGateRule:
             if not (0 < self.threshold <= 1):
                 errors.append(f"jump_rate: threshold({self.threshold}) 必须 ∈ (0, 1]")
 
-        elif self.method == QualityGateMethod.FLATLINE:
-            if self.min_consecutive <= 1:
-                errors.append(f"flatline: min_consecutive({self.min_consecutive}) 必须 > 1")
+        elif self.method == QualityGateMethod.FLATLINE and self.min_consecutive <= 1:
+            errors.append(f"flatline: min_consecutive({self.min_consecutive}) 必须 > 1")
 
         if errors:
             raise ValueError(f"QualityGateRule({self.metric}): {'; '.join(errors)}")
@@ -275,17 +274,15 @@ def validate_cleaning_rules(rules: CleaningRules) -> tuple[str, ...]:
     for rule in rules.normalization:
         if not rule.metric.strip():
             issues.append("normalization: metric 不能为空")
-        if rule.method == NormalizationMethod.MIN_MAX:
-            if rule.range_min >= rule.range_max:
-                issues.append(
-                    f"normalization({rule.metric}): range_min({rule.range_min}) 必须 < range_max({rule.range_max})"
-                )
+        if rule.method == NormalizationMethod.MIN_MAX and rule.range_min >= rule.range_max:
+            issues.append(
+                f"normalization({rule.metric}): range_min({rule.range_min}) 必须 < range_max({rule.range_max})"
+            )
 
     for rule in rules.outlier_detection:
         if not rule.metric.strip():
             issues.append("outlier_detection: metric 不能为空")
-        if rule.method == OutlierDetectionMethod.IQR:
-            if rule.multiplier <= 0:
-                issues.append(f"outlier_detection({rule.metric}): multiplier 必须 > 0")
+        if rule.method == OutlierDetectionMethod.IQR and rule.multiplier <= 0:
+            issues.append(f"outlier_detection({rule.metric}): multiplier 必须 > 0")
 
     return tuple(issues)

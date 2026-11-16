@@ -161,10 +161,7 @@ def _parse_entry(raw: Any, where: str) -> FmeaEntry:
         )
 
     version = item.get("version", "1.0.0")
-    if version is not None:
-        version = str(version)
-    else:
-        version = "1.0.0"
+    version = str(version) if version is not None else "1.0.0"
 
     updated_at = None
     if "updated_at" in item and item["updated_at"] is not None:
