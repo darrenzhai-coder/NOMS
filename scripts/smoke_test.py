@@ -94,7 +94,12 @@ def wait_for_health(base_url: str, timeout: float) -> bool:
 
 
 def start_process(nom_exe: Path, data_dir: Path, port: int) -> subprocess.Popen[str]:
-    """启动产物进程（只监听回环地址，不打开浏览器）。"""
+    """启动产物进程（只监听回环地址，不打开浏览器）。
+
+    输出重定向到 ``<data_dir>/smoke-server.log`` 而非 ``PIPE``：
+    Windows 管道缓冲区写满后子进程会阻塞在日志写入上，导致 /api/health
+    永远不就绪（2026-11-16 实测）。落盘同时也便于失败排查。
+    """
     data_dir.mkdir(parents=True, exist_ok=True)
     cmd = [
         str(nom_exe),
@@ -107,24 +112,31 @@ def start_process(nom_exe: Path, data_dir: Path, port: int) -> subprocess.Popen[
         "--no-browser",
     ]
     print(f"  启动: {' '.join(cmd)}")
-    return subprocess.Popen(
+    log_file = (data_dir / "smoke-server.log").open("w", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(
         cmd,
-        stdout=subprocess.PIPE,
+        stdout=log_file,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
+    proc._smoke_log = log_file  # type: ignore[attr-defined] - 由 stop_process 关闭
+    return proc
 
 
 def stop_process(proc: subprocess.Popen[str]) -> None:
-    """停止由本脚本启动的进程。"""
-    if proc.poll() is not None:
-        return
-    proc.terminate()
-    try:
-        proc.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=5)
+    """停止由本脚本启动的进程，并释放日志句柄。"""
+    log_file = getattr(proc, "_smoke_log", None)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+    if log_file is not None:
+        log_file.close()
 
 
 def login(client: httpx.Client, username: str, password: str) -> bool:

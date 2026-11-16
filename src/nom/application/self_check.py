@@ -23,6 +23,8 @@ CHECK_ORDER: tuple[str, ...] = (
     "locale",
     "glibc",
     "case_sensitivity",
+    "time_source",
+    "capacity",
 )
 
 

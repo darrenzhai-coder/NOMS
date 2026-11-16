@@ -1,12 +1,12 @@
 """RUL 预测器适配器的单元测试（F-RUL-01、TBD-18）。
 
-覆盖：RulEstimate/RulStatus/estimate_rul/estimate_rul_from_trajectory/RulRepository。
+覆盖：RulEstimate/RulStatus/estimate_rul/estimate_rul_from_trajectory/evaluate_effectiveness/RulRepository。
 """
 
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ from nom.adapters.rul_predictor import (
     RulStatus,
     estimate_rul,
     estimate_rul_from_trajectory,
+    evaluate_effectiveness,
 )
 from nom.domain.run_to_failure import RunToFailureResult, RunToFailureSpec, TrajectoryPoint
 from nom.ports.clock import Clock
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 class _FixedClock(Clock):
@@ -43,6 +44,7 @@ class _FixedClock(Clock):
 # RulEstimate
 # ---------------------------------------------------------------------------
 
+
 class TestRulEstimate:
     def test_construction(self) -> None:
         r = RulEstimate(
@@ -52,9 +54,19 @@ class TestRulEstimate:
             status=RulStatus.ESTIMATED,
             confidence=0.9,
             method="linear_extrapolation",
+            uncertainty_interval=(80.0, 120.0),
+            confidence_level=0.95,
+            prediction_interval=(70.0, 130.0),
+            residual_std=5.0,
+            effective_samples=5,
         )
         assert r.point_estimate == 100.0
         assert r.status == RulStatus.ESTIMATED
+        assert r.uncertainty_interval == (80.0, 120.0)
+        assert r.confidence_level == 0.95
+        assert r.prediction_interval == (70.0, 130.0)
+        assert r.residual_std == 5.0
+        assert r.effective_samples == 5
 
     def test_is_estimated(self) -> None:
         r = RulEstimate(100, 80, 120, RulStatus.ESTIMATED, 0.9)
@@ -67,15 +79,40 @@ class TestRulEstimate:
         assert r.is_insufficient() is True
 
     def test_to_payload(self) -> None:
-        r = RulEstimate(100, 80, 120, RulStatus.ESTIMATED, 0.9)
+        r = RulEstimate(
+            100,
+            80,
+            120,
+            RulStatus.ESTIMATED,
+            0.9,
+            uncertainty_interval=(80.0, 120.0),
+            confidence_level=0.95,
+            prediction_interval=(70.0, 130.0),
+            residual_std=5.0,
+            effective_samples=5,
+        )
         p = r.to_payload()
         assert p["point_estimate"] == 100.0
         assert p["status"] == "estimated"
+        assert p["uncertainty_interval"] == (80.0, 120.0)
+        assert p["confidence_level"] == 0.95
+        assert p["prediction_interval"] == (70.0, 130.0)
+        assert p["residual_std"] == 5.0
+        assert p["effective_samples"] == 5
+
+    def test_default_uncertainty_fields(self) -> None:
+        r = RulEstimate(100, 80, 120, RulStatus.ESTIMATED, 0.9)
+        assert r.confidence_level == 0.95
+        assert r.uncertainty_interval is None
+        assert r.prediction_interval is None
+        assert r.residual_std is None
+        assert r.effective_samples == 0
 
 
 # ---------------------------------------------------------------------------
 # estimate_rul
 # ---------------------------------------------------------------------------
+
 
 class TestEstimateRul:
     def test_normal_estimation(self) -> None:
@@ -85,20 +122,30 @@ class TestEstimateRul:
         assert r.status == RulStatus.ESTIMATED
         assert r.point_estimate is not None
         assert r.point_estimate > 0
+        # 不确定度量化字段
+        assert r.uncertainty_interval is not None
+        assert r.confidence_level == 0.95
+        assert r.prediction_interval is not None
+        assert r.residual_std is not None
+        assert r.effective_samples == 5
 
     def test_insufficient_samples(self) -> None:
         r = estimate_rul((90.0, 80.0), (_NOW, _NOW), 10000)
         assert r.status == RulStatus.INSUFFICIENT
+        assert r.uncertainty_interval is None
+        assert r.effective_samples == 0
 
     def test_zero_design_life(self) -> None:
         r = estimate_rul((90.0, 80.0, 70.0), (_NOW, _NOW, _NOW), 0)
         assert r.status == RulStatus.INSUFFICIENT
+        assert r.uncertainty_interval is None
 
     def test_increasing_scores_uncertain(self) -> None:
         scores = (50.0, 60.0, 70.0, 80.0)
         timestamps = tuple(_NOW + timedelta(hours=i) for i in range(4))
         r = estimate_rul(scores, timestamps, 10000)
         assert r.status == RulStatus.UNCERTAIN
+        assert r.uncertainty_interval is None
 
     def test_nan_handled(self) -> None:
         scores = (90.0, float("nan"), 70.0)
@@ -113,10 +160,27 @@ class TestEstimateRul:
         r = estimate_rul(scores, timestamps, 10000)
         assert 0.0 <= r.confidence <= 1.0
 
+    def test_uncertainty_interval_valid(self) -> None:
+        scores = (90.0, 80.0, 70.0, 60.0, 50.0)
+        timestamps = tuple(_NOW + timedelta(hours=i) for i in range(5))
+        r = estimate_rul(scores, timestamps, design_life_hours=10000)
+        assert r.uncertainty_interval is not None
+        lo, hi = r.uncertainty_interval
+        assert 0.0 <= lo <= hi
+
+    def test_prediction_interval_valid(self) -> None:
+        scores = (90.0, 80.0, 70.0, 60.0, 50.0)
+        timestamps = tuple(_NOW + timedelta(hours=i) for i in range(5))
+        r = estimate_rul(scores, timestamps, design_life_hours=10000)
+        assert r.prediction_interval is not None
+        lo, hi = r.prediction_interval
+        assert 0.0 <= lo <= hi
+
 
 # ---------------------------------------------------------------------------
 # estimate_rul_from_trajectory
 # ---------------------------------------------------------------------------
+
 
 class TestEstimateRulFromTrajectory:
     def _make_trajectory(self, failure_time: float | None = 0.0) -> RunToFailureResult:
@@ -150,11 +214,18 @@ class TestEstimateRulFromTrajectory:
         r = estimate_rul_from_trajectory(traj, current_t=500.0)
         assert r.status == RulStatus.ESTIMATED
         assert r.point_estimate == 500.0
+        # 不确定度量化字段
+        assert r.uncertainty_interval is not None
+        assert r.confidence_level == 0.95
+        assert r.prediction_interval is not None
+        assert r.residual_std is not None
+        assert r.effective_samples == 3
 
     def test_uncertain_no_failure(self) -> None:
         traj = self._make_trajectory(failure_time=None)
         r = estimate_rul_from_trajectory(traj, current_t=500.0)
         assert r.status == RulStatus.UNCERTAIN
+        assert r.uncertainty_interval is None
 
     def test_after_failure(self) -> None:
         traj = self._make_trajectory(failure_time=1000.0)
@@ -163,8 +234,53 @@ class TestEstimateRulFromTrajectory:
 
 
 # ---------------------------------------------------------------------------
+# evaluate_effectiveness
+# ---------------------------------------------------------------------------
+
+
+class TestEvaluateEffectiveness:
+    def test_perfect_predictions(self) -> None:
+        predictions = ((100.0, 90.0, 110.0), (200.0, 180.0, 220.0))
+        actuals = (100.0, 200.0)
+        result = evaluate_effectiveness(predictions, actuals)
+        assert result["interval_coverage"] == 1.0
+        assert result["mean_absolute_error"] == 0.0
+        assert result["bias"] == 0.0
+
+    def test_partial_coverage(self) -> None:
+        predictions = ((100.0, 90.0, 110.0), (200.0, 210.0, 230.0))
+        actuals = (100.0, 200.0)  # 第二个实际值不在预测区间内
+        result = evaluate_effectiveness(predictions, actuals)
+        assert result["interval_coverage"] == 0.5
+
+    def test_empty_inputs(self) -> None:
+        result = evaluate_effectiveness((), ())
+        assert result["interval_coverage"] == 0.0
+        assert result["mean_absolute_error"] == float("inf")
+
+    def test_mean_interval_width(self) -> None:
+        predictions = ((100.0, 90.0, 110.0), (200.0, 180.0, 220.0))
+        actuals = (100.0, 200.0)
+        result = evaluate_effectiveness(predictions, actuals)
+        assert result["mean_interval_width"] == 30.0  # (20 + 40) / 2
+
+    def test_bias_positive(self) -> None:
+        predictions = ((110.0, 90.0, 130.0), (210.0, 190.0, 230.0))
+        actuals = (100.0, 200.0)
+        result = evaluate_effectiveness(predictions, actuals)
+        assert result["bias"] == 10.0  # 高估
+
+    def test_bias_negative(self) -> None:
+        predictions = ((90.0, 70.0, 110.0), (190.0, 170.0, 210.0))
+        actuals = (100.0, 200.0)
+        result = evaluate_effectiveness(predictions, actuals)
+        assert result["bias"] == -10.0  # 低估
+
+
+# ---------------------------------------------------------------------------
 # RulRepository
 # ---------------------------------------------------------------------------
+
 
 class TestRulRepository:
     @pytest.fixture
@@ -208,6 +324,11 @@ class TestRulRepository:
             status=RulStatus.ESTIMATED,
             confidence=0.9,
             method="linear_extrapolation",
+            uncertainty_interval=(80.0, 120.0),
+            confidence_level=0.95,
+            prediction_interval=(70.0, 130.0),
+            residual_std=5.0,
+            effective_samples=5,
         )
 
     def test_save_and_get_latest(self, db_path: Path) -> None:
@@ -237,6 +358,7 @@ class TestRulRepository:
 # ---------------------------------------------------------------------------
 # 边界值
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_single_point(self) -> None:

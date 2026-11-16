@@ -6,16 +6,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
-from dataclasses import dataclass
-from datetime import datetime
 
 from nom.domain.config_schema import ConfidenceThresholds
 from nom.ports.anomaly_detector import (
     AnomalyDetector,
-    AnomalyResult,
     AnomalyScore,
-    DetectionError,
     DetectorKind,
 )
 
@@ -60,9 +55,7 @@ class StatisticalDetector(AnomalyDetector):
         """统计基线无需训练（空实现）。"""
         pass
 
-    def predict(
-        self, features: tuple[dict[str, float], ...]
-    ) -> tuple[AnomalyScore, ...]:
+    def predict(self, features: tuple[dict[str, float], ...]) -> tuple[AnomalyScore, ...]:
         """预测异常分数。
 
         对每个特征向量计算：
@@ -85,7 +78,13 @@ class StatisticalDetector(AnomalyDetector):
         stats: dict[str, dict[str, float]] = {}
         for name, values in by_feature.items():
             if len(values) < 2:
-                stats[name] = {"mean": values[0] if values else 0.0, "std": 0.0, "median": values[0] if values else 0.0, "q1": values[0] if values else 0.0, "q3": values[0] if values else 0.0}
+                stats[name] = {
+                    "mean": values[0] if values else 0.0,
+                    "std": 0.0,
+                    "median": values[0] if values else 0.0,
+                    "q1": values[0] if values else 0.0,
+                    "q3": values[0] if values else 0.0,
+                }
                 continue
             n = len(values)
             sorted_vals = sorted(values)

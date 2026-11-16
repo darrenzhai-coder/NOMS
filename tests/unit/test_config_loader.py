@@ -28,7 +28,7 @@ platform:
 data:
   db_path: "${DATA_DIR}/db/nom.db"
   ts_dir: "${DATA_DIR}/ts"
-  retention_days: 90
+  retention_days: 540
   backup_dir: "${DATA_DIR}/db/backups"
   backup_keep: 7
   quality_gate:

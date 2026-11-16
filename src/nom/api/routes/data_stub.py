@@ -13,10 +13,12 @@ import html
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from starlette.concurrency import run_in_threadpool
 
+from nom.api.routes.reports_export import register_report_export_routes
 from nom.api.schemas.envelope import Envelope
+from nom.application.audit_service import AuditService
 from nom.application.config import Settings
 from nom.application.demo_data import (
     DEMO_DEVICES,
@@ -30,7 +32,9 @@ from nom.application.demo_data import (
     DEMO_WARNINGS,
 )
 from nom.application.errors import AppError, ErrorCode
+from nom.application.report_export import ReportRow, query_reports
 from nom.application.self_check import CheckReport
+from nom.ports.clock import Clock
 from nom.ports.platform import Platform
 
 __all__ = ["create_data_router"]
@@ -53,6 +57,21 @@ def _analysis_payload() -> dict[str, Any]:
     }
 
 
+def _report_dict(row: ReportRow) -> dict[str, Any]:
+    """把只读报告行转为 API 字段（camelCase 与页面一致）。"""
+    return {
+        "id": row.report_id,
+        "title": row.title,
+        "type": row.report_type,
+        "equipmentId": row.equipment_id or None,
+        "period": row.period,
+        "createdAt": row.created_at,
+        "author": row.author,
+        "status": row.status,
+        "dataSource": "simulated",
+    }
+
+
 def _report_preview(report: dict[str, Any]) -> str:
     """由报告元数据生成只读预览 HTML（不编造正文内容）。"""
     rows = [
@@ -64,14 +83,13 @@ def _report_preview(report: dict[str, Any]) -> str:
         ("状态", report.get("status", "-")),
     ]
     body = "".join(
-        f"<tr><th>{html.escape(str(label))}</th>"
-        f"<td>{html.escape(str(value))}</td></tr>"
+        f"<tr><th>{html.escape(str(label))}</th><td>{html.escape(str(value))}</td></tr>"
         for label, value in rows
     )
     return (
         f"<h4>{html.escape(str(report.get('title', '报告')))}</h4>"
-        f"<table class=\"report-meta\"><tbody>{body}</tbody></table>"
-        "<p class=\"text-muted\">当前为演示数据，报告正文未接入生成服务。</p>"
+        f'<table class="report-meta"><tbody>{body}</tbody></table>'
+        '<p class="text-muted">当前为演示数据，报告正文未接入生成服务。</p>'
     )
 
 
@@ -80,6 +98,8 @@ def create_data_router(
     settings: Settings | None = None,
     platform: Platform | None = None,
     collect: Callable[[], CheckReport] | None = None,
+    audit: AuditService | None = None,
+    clock: Clock | None = None,
 ) -> APIRouter:
     """创建业务数据路由（演示仿真数据）。"""
     router = APIRouter(tags=["业务数据"], prefix="/api")
@@ -141,26 +161,11 @@ def create_data_router(
     async def warning_stats() -> Envelope:
         return Envelope.success(data=DEMO_WARNING_STATS, message="成功")
 
-    @router.get("/warnings", response_model=Envelope, summary="预警列表")
-    async def warnings_list() -> Envelope:
-        return Envelope.success(
-            data={
-                "items": DEMO_WARNINGS,
-                "total": len(DEMO_WARNINGS),
-                "stats": DEMO_WARNING_STATS,
-            },
-            message="成功",
-        )
+    # 预警列表由 ``warnings_query`` 真实实现（G15），此处不再保留演示列表，
+    # 避免先注册的 stub 遮蔽真实端点导致页面操作 404。
 
-    @router.post("/warnings/{warning_id}/acknowledge", response_model=Envelope, summary="确认预警")
-    async def acknowledge_warning(warning_id: str) -> Envelope:
-        """演示环境只读：不改变预警状态，明确返回未启用。"""
-        raise AppError(ErrorCode.FORBIDDEN, f"{_READONLY_MESSAGE}（{warning_id}）")
-
-    @router.post("/warnings/{warning_id}/resolve", response_model=Envelope, summary="解决预警")
-    async def resolve_warning(warning_id: str) -> Envelope:
-        """演示环境只读：不改变预警状态，明确返回未启用。"""
-        raise AppError(ErrorCode.FORBIDDEN, f"{_READONLY_MESSAGE}（{warning_id}）")
+    # 预警确认/解决写操作由 ``warnings_actions`` 真实实现，此处不再保留
+    # “只读演示数据”占位路由，避免遮蔽真实端点（G15）。
 
     # ------------------------------------------------------------------
     # Diagnosis 相关
@@ -190,10 +195,37 @@ def create_data_router(
     # Reports 相关
     # ------------------------------------------------------------------
 
-    @router.get("/reports", response_model=Envelope, summary="报告列表")
-    async def reports_list() -> Envelope:
+    @router.get("/reports", response_model=Envelope, summary="报告列表（支持时间/设备过滤）")
+    async def reports_list(
+        start: str | None = Query(None, description="起始时间（含），ISO8601 或 YYYY-MM-DD"),
+        end: str | None = Query(None, description="结束时间（含）"),
+        equipment_id: str | None = Query(None, description="设备编号"),
+        report_type: str | None = Query(None, description="报告类型"),
+    ) -> Envelope:
+        """历史查询：复用既有报告数据源，仅做只读过滤。"""
+        try:
+            rows = query_reports(
+                DEMO_REPORTS,
+                start=start,
+                end=end,
+                equipment_id=equipment_id,
+                report_type=report_type,
+            )
+        except ValueError as exc:
+            return Envelope.failure(ErrorCode.BAD_REQUEST, str(exc))
         return Envelope.success(
-            data={"items": DEMO_REPORTS, "total": len(DEMO_REPORTS), "page": 1, "page_size": 20},
+            data={
+                "items": [_report_dict(row) for row in rows],
+                "total": len(rows),
+                "page": 1,
+                "page_size": 20,
+                "filters": {
+                    "start": start,
+                    "end": end,
+                    "equipment_id": equipment_id,
+                    "type": report_type,
+                },
+            },
             message="成功",
         )
 
@@ -211,6 +243,9 @@ def create_data_router(
                     message="成功",
                 )
         return Envelope.failure(code=ErrorCode.NOT_FOUND, message="报告不存在")
+
+    # 报告导出/打印（F-REP-01/02）：复用本路由组，POST 导出并写审计。
+    register_report_export_routes(router, audit=audit, clock=clock)
 
     # ------------------------------------------------------------------
     # 自检明细（与 --check 共用同一 collect 实现，C-OBS-07）

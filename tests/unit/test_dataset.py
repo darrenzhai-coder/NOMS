@@ -63,6 +63,7 @@ def _make_manifest(**overrides) -> DatasetManifest:
 # DataPoint
 # ---------------------------------------------------------------------------
 
+
 class TestDataPoint:
     def test_construction(self) -> None:
         p = _make_point()
@@ -112,6 +113,7 @@ class TestDataPoint:
 # ---------------------------------------------------------------------------
 # RulLabel
 # ---------------------------------------------------------------------------
+
 
 class TestRulLabel:
     def test_construction(self) -> None:
@@ -178,9 +180,7 @@ class TestRulLabel:
             )
 
     def test_frozen(self) -> None:
-        label = RulLabel(
-            equipment_id="e1", t_seconds=100.0, rul_hours=500.0, fault_mode_code="X"
-        )
+        label = RulLabel(equipment_id="e1", t_seconds=100.0, rul_hours=500.0, fault_mode_code="X")
         with pytest.raises((AttributeError, TypeError)):
             label.rul_hours = 0.0
 
@@ -188,6 +188,7 @@ class TestRulLabel:
 # ---------------------------------------------------------------------------
 # DatasetManifest
 # ---------------------------------------------------------------------------
+
 
 class TestDatasetManifest:
     def test_construction(self) -> None:
@@ -220,16 +221,17 @@ class TestDatasetManifest:
 # GeneratedDataset
 # ---------------------------------------------------------------------------
 
+
 class TestGeneratedDataset:
     def _make_dataset(self) -> GeneratedDataset:
         points = (
             _make_point(eq_id="e1", sensor_id="s1", t_seconds=0.0),
             _make_point(eq_id="e1", sensor_id="s2", t_seconds=10.0),
-            _make_point(eq_id="e2", sensor_id="s1", t_seconds=0.0, is_anomalous=True, fault_mode_code="X"),
+            _make_point(
+                eq_id="e2", sensor_id="s1", t_seconds=0.0, is_anomalous=True, fault_mode_code="X"
+            ),
         )
-        labels = (
-            RulLabel.from_degradation("e1", 100.0, 0.5, 10000, "X"),
-        )
+        labels = (RulLabel.from_degradation("e1", 100.0, 0.5, 10000, "X"),)
         manifest = _make_manifest(total_points=len(points))
         return GeneratedDataset(manifest=manifest, points=points, labels=labels)
 
@@ -265,15 +267,14 @@ class TestGeneratedDataset:
 # 边界值
 # ---------------------------------------------------------------------------
 
+
 class TestEdgeCases:
     def test_zero_t_seconds_ok(self) -> None:
         p = _make_point(t_seconds=0.0)
         assert p.t_seconds == 0.0
 
     def test_zero_rul_hours_ok(self) -> None:
-        label = RulLabel(
-            equipment_id="e1", t_seconds=0.0, rul_hours=0.0, fault_mode_code="X"
-        )
+        label = RulLabel(equipment_id="e1", t_seconds=0.0, rul_hours=0.0, fault_mode_code="X")
         assert label.rul_hours == 0.0
 
     def test_negative_rul_lower_fails(self) -> None:

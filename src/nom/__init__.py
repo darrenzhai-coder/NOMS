@@ -14,4 +14,4 @@ try:
     # 版本号的唯一来源是打包元数据（pyproject.toml），避免多处硬编码漂移。
     __version__ = _dist_version("nom")
 except PackageNotFoundError:  # pragma: no cover - 源码未安装时的回退
-    __version__ = "0.1.0"
+    __version__ = "0.2.0"

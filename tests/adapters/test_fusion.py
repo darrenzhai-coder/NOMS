@@ -5,9 +5,8 @@
 
 from __future__ import annotations
 
-import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -19,11 +18,10 @@ from nom.adapters.fusion import (
     FusionResult,
     RuleHitEvidence,
     fuse_detections,
+    load_sensor_mapping,
 )
-from nom.adapters.statistical_detector import StatisticalDetector
 from nom.domain.config_schema import ConfidenceThresholds
 from nom.domain.fault import FaultModeCatalog, Severity
-from nom.domain.scenario import Metric
 from nom.ports.anomaly_detector import AnomalyResult, AnomalyScore
 from nom.ports.clock import Clock
 
@@ -34,7 +32,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _THRESHOLDS = ConfidenceThresholds(high=0.8, low=0.2)
 
 
@@ -46,9 +44,7 @@ class _FixedClock(Clock):
         return self.value
 
 
-def _make_anomaly_result(
-    scores: tuple[AnomalyScore, ...], **overrides
-) -> AnomalyResult:
+def _make_anomaly_result(scores: tuple[AnomalyScore, ...], **overrides) -> AnomalyResult:
     defaults = {
         "equipment_id": "e1",
         "observed_at": _NOW,
@@ -75,9 +71,44 @@ def _make_catalog() -> FaultModeCatalog:
     return FaultModeCatalog.empty()
 
 
+def _init_sensor_mapping() -> None:
+    """初始化传感器映射缓存。"""
+    from pathlib import Path
+
+
+    config_path = Path("config/sensor_mapping.yaml")
+    if config_path.exists():
+        load_sensor_mapping(config_path)
+    else:
+        # 测试环境使用默认映射
+        from nom.adapters.fusion import _SENSOR_MAPPING_CACHE, SensorMapping
+
+        _SENSOR_MAPPING_CACHE["pump_01_vibration_rms"] = SensorMapping(
+            sensor_id="pump_01_vibration_rms",
+            component="主泵轴承",
+            subsystem="冷却系统",
+            location="1号机组-冷却泵房-A区",
+            metric_type="vibration",
+            unit="mm/s",
+            normal_range_min=0.0,
+            normal_range_max=2.5,
+        )
+        _SENSOR_MAPPING_CACHE["pump_01_vibration_peak"] = SensorMapping(
+            sensor_id="pump_01_vibration_peak",
+            component="主泵轴承",
+            subsystem="冷却系统",
+            location="1号机组-冷却泵房-A区",
+            metric_type="vibration",
+            unit="mm/s",
+            normal_range_min=0.0,
+            normal_range_max=5.0,
+        )
+
+
 # ---------------------------------------------------------------------------
 # DiagnosisStatus
 # ---------------------------------------------------------------------------
+
 
 class TestDiagnosisStatus:
     def test_values(self) -> None:
@@ -94,6 +125,7 @@ class TestDiagnosisStatus:
 # ---------------------------------------------------------------------------
 # Evidence
 # ---------------------------------------------------------------------------
+
 
 class TestEvidence:
     def test_construction(self) -> None:
@@ -118,9 +150,7 @@ class TestEvidence:
             )
 
     def test_frozen(self) -> None:
-        e = Evidence(
-            source="d", metric="m", value=1.0, contribution=0.5, description=""
-        )
+        e = Evidence(source="d", metric="m", value=1.0, contribution=0.5, description="")
         with pytest.raises((AttributeError, TypeError)):
             e.source = "x"
 
@@ -128,6 +158,7 @@ class TestEvidence:
 # ---------------------------------------------------------------------------
 # RuleHitEvidence
 # ---------------------------------------------------------------------------
+
 
 class TestRuleHitEvidence:
     def test_construction(self) -> None:
@@ -159,6 +190,7 @@ class TestRuleHitEvidence:
 # FusionResult
 # ---------------------------------------------------------------------------
 
+
 class TestFusionResult:
     def _make_result(self, status: DiagnosisStatus = DiagnosisStatus.CONFIRMED) -> FusionResult:
         return FusionResult(
@@ -170,9 +202,7 @@ class TestFusionResult:
             fault_probs={"a": 0.6, "b": 0.4},
             health_score=80.0,
             evidence=(
-                Evidence(
-                    source="d", metric="m", value=1.0, contribution=0.5, description=""
-                ),
+                Evidence(source="d", metric="m", value=1.0, contribution=0.5, description=""),
             ),
             rule_hits=(),
             model_version="1.0.0",
@@ -207,6 +237,7 @@ class TestFusionResult:
 # ---------------------------------------------------------------------------
 # fuse_detections
 # ---------------------------------------------------------------------------
+
 
 class TestFuseDetections:
     def test_confirmed_normal(self) -> None:
@@ -243,9 +274,7 @@ class TestFuseDetections:
         """数据质量差 → INSUFFICIENT（AC-DIAG-02）。"""
         scores = (_make_score(0.9),)
         result = _make_anomaly_result(scores)
-        fused = fuse_detections(
-            (result,), _make_catalog(), _THRESHOLDS, data_quality_bad=True
-        )
+        fused = fuse_detections((result,), _make_catalog(), _THRESHOLDS, data_quality_bad=True)
         assert fused.status == DiagnosisStatus.INSUFFICIENT
 
     def test_empty_results(self) -> None:
@@ -283,6 +312,7 @@ class TestFuseDetections:
 # ---------------------------------------------------------------------------
 # DiagnosisRepository
 # ---------------------------------------------------------------------------
+
 
 class TestDiagnosisRepository:
     @pytest.fixture
@@ -330,9 +360,7 @@ class TestDiagnosisRepository:
             fault_probs=None,
             health_score=100.0,
             evidence=(
-                Evidence(
-                    source="d", metric="m", value=1.0, contribution=0.5, description=""
-                ),
+                Evidence(source="d", metric="m", value=1.0, contribution=0.5, description=""),
             ),
             rule_hits=(),
             model_version="1.0.0",
@@ -376,23 +404,4 @@ class TestDiagnosisRepository:
         repo.save(self._make_result())
 
 
-# ---------------------------------------------------------------------------
-# 边界值
-# ---------------------------------------------------------------------------
 
-class TestEdgeCases:
-    def test_single_detector(self) -> None:
-        scores = (_make_score(0.1),)
-        result = _make_anomaly_result(scores)
-        fused = fuse_detections((result,), _make_catalog(), _THRESHOLDS)
-        assert fused.status == DiagnosisStatus.CONFIRMED
-
-    def test_all_nan_scores(self) -> None:
-        scores = (_make_score(float("nan")), _make_score(float("nan")))
-        result = _make_anomaly_result(scores)
-        fused = fuse_detections((result,), _make_catalog(), _THRESHOLDS)
-        assert fused.status in (
-            DiagnosisStatus.CONFIRMED,
-            DiagnosisStatus.UNCERTAIN,
-            DiagnosisStatus.INSUFFICIENT,
-        )

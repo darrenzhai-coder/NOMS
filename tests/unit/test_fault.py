@@ -6,12 +6,11 @@ merge_placeholder_catalog、占位目录完整性。
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
 from nom.domain.fault import FaultMode, FaultModeCatalog, Severity
-from nom.domain.fault_loader import validate_catalog
 from nom.domain.fault_loader import merge_placeholder_catalog, validate_catalog
 
 pytestmark = pytest.mark.unit
@@ -21,7 +20,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 def _make_mode(
@@ -49,6 +48,7 @@ def _make_catalog(*modes: FaultMode, version: str = "1.0.0") -> FaultModeCatalog
 # ---------------------------------------------------------------------------
 # FaultMode
 # ---------------------------------------------------------------------------
+
 
 class TestFaultMode:
     def test_construction(self) -> None:
@@ -127,6 +127,7 @@ class TestSeverity:
 # FaultModeCatalog
 # ---------------------------------------------------------------------------
 
+
 class TestFaultModeCatalog:
     def test_get_exists(self) -> None:
         m = _make_mode()
@@ -171,6 +172,7 @@ class TestFaultModeCatalog:
 # validate_catalog
 # ---------------------------------------------------------------------------
 
+
 class TestValidateCatalog:
     def test_valid_passes(self) -> None:
         cat = _make_catalog(_make_mode())
@@ -211,6 +213,7 @@ class TestValidateCatalog:
 # merge_placeholder_catalog
 # ---------------------------------------------------------------------------
 
+
 class TestMergePlaceholderCatalog:
     def test_placeholder_appended(self) -> None:
         base = _make_catalog(_make_mode(code="REAL"))
@@ -236,6 +239,7 @@ class TestMergePlaceholderCatalog:
 # ---------------------------------------------------------------------------
 # 占位目录完整性（TBD-06 未签署前的骨架数据）
 # ---------------------------------------------------------------------------
+
 
 class TestPlaceholderCatalogIntegrity:
     """占位目录至少 3 个示例故障模式，覆盖 PUMP/VALVE/MOTOR。"""
@@ -279,9 +283,7 @@ class TestPlaceholderCatalogIntegrity:
         codes = placeholder_catalog.all_codes()
         assert len(codes) == len(set(codes))
 
-    def test_covers_pump_valve_motor(
-        self, placeholder_catalog: FaultModeCatalog
-    ) -> None:
+    def test_covers_pump_valve_motor(self, placeholder_catalog: FaultModeCatalog) -> None:
         cats: set[str] = set()
         for m in placeholder_catalog.modes:
             cats |= m.applicable_categories

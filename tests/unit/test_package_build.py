@@ -113,3 +113,19 @@ def test_spec_uses_absolute_entry() -> None:
     spec = package.generate_spec("x86_64-linux-gnu", [])
     entry = str(package.REPO_ROOT / "src" / "nom" / "__main__.py")
     assert entry in spec
+
+
+def test_spec_packages_alembic_migrations() -> None:
+    """M4-01-BUG：spec 的 datas 必须含 alembic 目录（env.py + versions/*.py）。"""
+    data_files = package.collect_data_files()
+    spec = package.generate_spec("windows-x86_64", data_files)
+
+    alembic_sources = [
+        src.replace("\\", "/") for src, _dest in data_files if "alembic" in Path(src).parts
+    ]
+    assert any(path.endswith("alembic/env.py") for path in alembic_sources)
+    assert any("alembic/versions/" in path for path in alembic_sources)
+
+    for src, dest in data_files:
+        if "alembic" in Path(src).parts:
+            assert f"(r'{src}', r'{dest}')" in spec

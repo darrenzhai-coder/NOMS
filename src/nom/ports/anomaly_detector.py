@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
@@ -115,7 +114,9 @@ class AnomalyDetector(Protocol):
         """
         ...
 
-    def evaluate(self, features: tuple[dict[str, float], ...], labels: tuple[bool, ...]) -> dict[str, float]:
+    def evaluate(
+        self, features: tuple[dict[str, float], ...], labels: tuple[bool, ...]
+    ) -> dict[str, float]:
         """评估检测器性能。
 
         参数:

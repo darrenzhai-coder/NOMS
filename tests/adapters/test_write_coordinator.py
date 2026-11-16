@@ -7,9 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-import time
-from concurrent.futures import Future
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -25,7 +23,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 class _FixedClock(Clock):
@@ -56,6 +54,7 @@ def _init_db(db_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # WriteCoordinator
 # ---------------------------------------------------------------------------
+
 
 class TestWriteCoordinator:
     @pytest.fixture
@@ -169,6 +168,7 @@ class TestWriteCoordinator:
 # ---------------------------------------------------------------------------
 # create_write_coordinator
 # ---------------------------------------------------------------------------
+
 
 class TestCreateWriteCoordinator:
     def test_creation(self, tmp_path: Path) -> None:

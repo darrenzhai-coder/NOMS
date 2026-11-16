@@ -104,9 +104,7 @@ def test_manifest_records_seed_and_files(tmp_path: Path) -> None:
     paths = [item["path"] for item in manifest["files"]]
     assert paths == sorted(paths)
     assert paths == ["normal_pump.parquet", "schema.json"]
-    assert {item["sha256"] for item in manifest["files"]} == {
-        item.sha256 for item in result.files
-    }
+    assert {item["sha256"] for item in manifest["files"]} == {item.sha256 for item in result.files}
 
 
 def test_parquet_round_trip(tmp_path: Path) -> None:
@@ -148,6 +146,7 @@ def test_rewrite_same_dir_is_idempotent(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # 首版单场景约束（M-05/M-07）
 # ---------------------------------------------------------------------------
+
 
 def test_writer_rejects_foreign_scenario_in_same_dir(tmp_path: Path) -> None:
     writer = ParquetDatasetWriter()

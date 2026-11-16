@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nom.application.context import current_request_id
 from nom.application.errors import ErrorCode
 
-__all__ = ["Envelope", "PageData"]
+__all__ = ["Envelope", "PageData", "VersionedEnvelope"]
 
 
 class Envelope(BaseModel):
@@ -58,6 +58,13 @@ class Envelope(BaseModel):
             data=data,
             request_id=request_id if request_id is not None else current_request_id(),
         )
+
+
+class VersionedEnvelope(Envelope):
+    """带契约版本的响应信封（F-DATA-02、ADR-0016 §2）。"""
+
+    api_version: str = Field(default="v1", description="API 主版本")
+    schema_version: str = Field(default="1.0", description="响应载荷结构版本")
 
 
 class PageData(BaseModel):

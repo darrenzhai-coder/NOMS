@@ -31,7 +31,9 @@ def main() -> int:
     # 2. 表列表
     conn = sqlite3.connect(str(DB_PATH))
     conn.row_factory = sqlite3.Row
-    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+    tables = [
+        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+    ]
     print(f"\n[2] 数据库表: {tables}")
 
     if "users" not in tables:
@@ -46,11 +48,15 @@ def main() -> int:
     print(f"\n[3] users 表字段: {cols}")
 
     # 4. 用户列表
-    rows = conn.execute("SELECT id, username, role, is_first_login, failed_attempts FROM users").fetchall()
+    rows = conn.execute(
+        "SELECT id, username, role, is_first_login, failed_attempts FROM users"
+    ).fetchall()
     print(f"\n[4] 用户列表 ({len(rows)} 个):")
     for row in rows:
-        print(f"    username={row['username']}, role={row['role']}, "
-              f"is_first_login={row['is_first_login']}, failed_attempts={row['failed_attempts']}")
+        print(
+            f"    username={row['username']}, role={row['role']}, "
+            f"is_first_login={row['is_first_login']}, failed_attempts={row['failed_attempts']}"
+        )
 
     if not rows:
         print("  ✗ 无用户！initialize_users 可能未执行或失败。")
@@ -58,10 +64,8 @@ def main() -> int:
         return 1
 
     # 5. 检查 admin 用户
-    admin = conn.execute(
-        "SELECT * FROM users WHERE username = ?", ("admin",)
-    ).fetchone()
-    print(f"\n[5] admin 用户:")
+    admin = conn.execute("SELECT * FROM users WHERE username = ?", ("admin",)).fetchone()
+    print("\n[5] admin 用户:")
     if admin is None:
         print("  ✗ admin 用户不存在！")
         conn.close()
@@ -75,7 +79,7 @@ def main() -> int:
     stored_salt_hex = admin["password_salt"]
     salt_bytes = bytes.fromhex(stored_salt_hex)
 
-    print(f"\n[6] 口令验证:")
+    print("\n[6] 口令验证:")
     print(f"    stored_hash (前16字符): {stored_hash[:16]}...")
     print(f"    salt (hex, 前16字符): {stored_salt_hex[:16]}...")
 
@@ -113,10 +117,9 @@ def main() -> int:
         print("  2. 浏览器 F12 → Network → 查看 /api/auth/login 响应码")
         print("  3. 清除 __pycache__ 后重启: find src -name __pycache__ -exec rm -rf {} +")
         return 0
-    else:
-        print("结论: 口令验证失败，需要重新初始化用户。")
-        print("→ 删除 nom-review-data/db/nom.db 后重启服务会重新迁移+创建用户。")
-        return 1
+    print("结论: 口令验证失败，需要重新初始化用户。")
+    print("→ 删除 nom-review-data/db/nom.db 后重启服务会重新迁移+创建用户。")
+    return 1
 
 
 if __name__ == "__main__":

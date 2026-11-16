@@ -37,9 +37,9 @@ def test_dialogs_expose_modal_semantics() -> None:
         assert 'aria-modal="true"' in text, f"{name} 缺少 aria-modal"
         assert f'aria-labelledby="{title_id}"' in text, f"{name} 未关联标题"
         assert f'id="{title_id}"' in text, f"{name} 缺少标题 id"
-        assert re.search(
-            rf'id="{title_id}"[^>]*tabindex="-1"', text
-        ), f"{name} 标题不可编程聚焦，打开时无法移入焦点"
+        assert re.search(rf'id="{title_id}"[^>]*tabindex="-1"', text), (
+            f"{name} 标题不可编程聚焦，打开时无法移入焦点"
+        )
 
 
 def test_dialogs_trap_focus_and_return_it() -> None:
@@ -110,9 +110,7 @@ def test_spa_page_switch_cleans_up_dialog_state() -> None:
         "loadPage 起始处未调用清理方法（仅有定义不算）"
     )
     assert "_cleanupPageState() {" in app, "清理方法未实现"
-    assert 'querySelectorAll(\'[data-dialog-inert]\')' in app, (
-        "清理方法缺少 inert 兜底清扫"
-    )
+    assert "querySelectorAll('[data-dialog-inert]')" in app, "清理方法缺少 inert 兜底清扫"
 
     # 模板必须提供清理钩子，并真正移除 keydown 监听
     for name in ("warnings.html", "reports.html"):
@@ -126,10 +124,7 @@ def test_spa_page_switch_cleans_up_dialog_state() -> None:
 
 def test_every_modal_page_registers_cleanup_hook() -> None:
     """含 aria-modal 的模板必须登记清理钩子，防止新增弹窗页面回归 M1（S6）。"""
-    modal_pages = [
-        path for path in TEMPLATES.rglob("*.html")
-        if 'aria-modal="true"' in _read(path)
-    ]
+    modal_pages = [path for path in TEMPLATES.rglob("*.html") if 'aria-modal="true"' in _read(path)]
     assert modal_pages, "未找到任何模态弹窗模板，测试前提失效"
     for path in modal_pages:
         assert "window.__nomCleanupDialogs" in _read(path), (
@@ -156,14 +151,11 @@ def test_toast_announces_to_screen_readers() -> None:
     assert "setAttribute('role', type === 'error' ? 'alert' : 'status')" in request, (
         "toast 未按类型声明独立 live region"
     )
-    assert "setAttribute('aria-live'" not in request, (
-        "toast 不应显式设置 aria-live（role 已隐含）"
-    )
+    assert "setAttribute('aria-live'" not in request, "toast 不应显式设置 aria-live（role 已隐含）"
     # 先插入空节点、后填文本，保证读屏能捕获内容变更
     assert request.index("container.appendChild(toast)") < request.index(
         "toast.textContent = message"
     ), "文本必须在插入容器之后写入"
-
 
 
 def test_table_headers_are_scoped() -> None:
@@ -180,12 +172,12 @@ def test_table_density_sticky_header_and_numeric_alignment() -> None:
     """表格内边距、吸顶表头、等宽数字与当前页高亮（B4）。"""
     components = _read(CSS / "components.css")
 
-    assert re.search(
-        r"th,\s*td\s*\{[^}]*padding:\s*0\.5rem\s+0\.75rem", components, re.S
-    ), "表格单元格内边距未调整为 0.5rem 0.75rem"
-    assert re.search(
-        r"thead th\s*\{[^}]*position:\s*sticky", components, re.S
-    ), "表头缺少 sticky 定位"
+    assert re.search(r"th,\s*td\s*\{[^}]*padding:\s*0\.5rem\s+0\.75rem", components, re.S), (
+        "表格单元格内边距未调整为 0.5rem 0.75rem"
+    )
+    assert re.search(r"thead th\s*\{[^}]*position:\s*sticky", components, re.S), (
+        "表头缺少 sticky 定位"
+    )
     assert re.search(r"thead th\s*\{[^}]*top:\s*0", components, re.S), "表头缺少 top: 0"
     assert "font-variant-numeric: tabular-nums" in components, "缺少等宽数字规则"
     assert ".current-page" in components, "缺少当前页样式"

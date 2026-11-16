@@ -1,0 +1,66 @@
+# 清洗规则配置（F-EQ-03、C-DOM-03/05/09）。
+# 所有规则、阈值、系数、权重一律来自 YAML 配置，禁止代码字面量。
+# 新增故障模式只加数据，不改 domain/ 代码。
+
+cleaning:
+  version: "1.0.0"
+  normalization:
+    - metric: "vibration_rms"
+      method: "min_max"
+      range_min: 0.0
+      range_max: 10.0
+    - metric: "temperature"
+      method: "zscore"
+      window_size: 100
+    - metric: "pressure"
+      method: "robust"
+      window_size: 100
+      iqr_multiplier: 1.5
+    - metric: "current"
+      method: "min_max"
+      range_min: 0.0
+      range_max: 100.0
+    - metric: "flow"
+      method: "none"
+  outlier_detection:
+    - metric: "vibration_rms"
+      method: "iqr"
+      multiplier: 1.5
+    - metric: "temperature"
+      method: "zscore"
+      threshold: 3.0
+    - metric: "pressure"
+      method: "modified_zscore"
+      threshold: 3.5
+      window_size: 100
+    - metric: "current"
+      method: "iqr"
+      multiplier: 2.0
+    - metric: "noise"
+      method: "none"  # 质量门规则（F-EQ-03、GB/T 46129—2025 6.1.3.1）
+  quality_gate:
+    - metric: "vibration_rms"
+      method: "range"
+      range_min: 0.0
+      range_max: 10.0
+    - metric: "vibration_rms"
+      method: "jump_rate"
+      threshold: 0.25
+    - metric: "vibration_rms"
+      method: "flatline"
+      min_consecutive: 10
+    - metric: "temperature"
+      method: "range"
+      range_min: -20.0
+      range_max: 200.0
+    - metric: "temperature"
+      method: "jump_rate"
+      threshold: 0.25
+    - metric: "pressure"
+      method: "range"
+      range_min: 0.0
+      range_max: 10.0
+    - metric: "current"
+      method: "range"
+      range_min: 0.0
+      range_max: 100.0

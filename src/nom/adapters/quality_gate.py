@@ -7,7 +7,6 @@ BAD 数据禁止进诊断，改为生成"测点异常"预警。
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -32,7 +31,6 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # 枚举
 # ---------------------------------------------------------------------------
-
 
 
 class QualityIssue(StrEnum):
@@ -227,7 +225,7 @@ def check_quality(
                 prev = sorted_pts[idx - 1]
                 if pt.observed_at <= prev.observed_at:
                     issues.add(QualityIssue.NON_MONOTONIC)
-                    reasons.append(f"时间戳非单调递增")
+                    reasons.append("时间戳非单调递增")
 
             # 6. 单位一致
             if sensor is not None:
@@ -284,6 +282,28 @@ class QualityRepository:
         self._clock = clock
         self._write_queue = write_queue
 
+    def ensure_schema(self, conn: sqlite3.Connection) -> None:
+        """确保 data_quality 表存在（幂等）。"""
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS data_quality (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                equipment_id TEXT NOT NULL,
+                sensor_id TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                grade TEXT NOT NULL,
+                reasons TEXT,
+                created_at TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT '',
+                UNIQUE(equipment_id, sensor_id, observed_at)
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_data_quality_eq_sensor "
+            "ON data_quality (equipment_id, sensor_id)"
+        )
+
     def save(self, report: QualityReport) -> None:
         """批量 UPSERT 质量结果。"""
         if not report.results:
@@ -292,6 +312,8 @@ class QualityRepository:
         now_iso = self._clock.now_utc().isoformat()
 
         def _op(conn):
+            # 确保表存在
+            self.ensure_schema(conn)
             cursor = conn.cursor()
             for r in report.results:
                 cursor.execute(

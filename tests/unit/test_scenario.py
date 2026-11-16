@@ -27,6 +27,7 @@ pytestmark = pytest.mark.unit
 # Metric
 # ===========================================================================
 
+
 class TestMetric:
     """7 个指标的 unit/range 与文档 §4.4 数据字典一致。"""
 
@@ -63,6 +64,7 @@ class TestMetric:
 # ===========================================================================
 # SensorSpec
 # ===========================================================================
+
 
 class TestSensorSpec:
     """SensorSpec 构造与 from_metric 工厂。"""
@@ -175,6 +177,7 @@ class TestSensorSpec:
 # ScenarioSpec
 # ===========================================================================
 
+
 def _make_sensor(metric: Metric = Metric.VIBRATION_RMS) -> SensorSpec:
     return SensorSpec.from_metric(
         metric,
@@ -261,8 +264,7 @@ class TestScenarioSpec:
 
     def test_multiple_sensors(self) -> None:
         sensors = tuple(
-            _make_sensor(m)
-            for m in (Metric.VIBRATION_RMS, Metric.TEMPERATURE, Metric.PRESSURE)
+            _make_sensor(m) for m in (Metric.VIBRATION_RMS, Metric.TEMPERATURE, Metric.PRESSURE)
         )
         s = _make_scenario(sensors=sensors)
         assert len(s.sensors) == 3
@@ -276,6 +278,7 @@ class TestScenarioSpec:
 # ===========================================================================
 # DegradationKind — 退化函数
 # ===========================================================================
+
 
 class TestDegradationFunctions:
     """五种退化函数：单调性、收敛性、可复现性。"""
@@ -387,10 +390,14 @@ class TestDegradationFunctions:
         """固定全局种子不应影响 RANDOM_WALK 结果（C-ARCH-04）。"""
         random.seed(999)
         fn_before = DegradationKind.RANDOM_WALK.resolve()
-        vals_before = [fn_before.evaluate(float(i), {"sigma": 0.05, "seed": 42}) for i in range(1, 50)]
+        vals_before = [
+            fn_before.evaluate(float(i), {"sigma": 0.05, "seed": 42}) for i in range(1, 50)
+        ]
         random.seed(999)  # 重置全局种子
         fn_after = DegradationKind.RANDOM_WALK.resolve()
-        vals_after = [fn_after.evaluate(float(i), {"sigma": 0.05, "seed": 42}) for i in range(1, 50)]
+        vals_after = [
+            fn_after.evaluate(float(i), {"sigma": 0.05, "seed": 42}) for i in range(1, 50)
+        ]
         assert vals_before == vals_after
 
     # ---- Protocol 合规 ----
@@ -404,6 +411,7 @@ class TestDegradationFunctions:
 # ===========================================================================
 # 边界值
 # ===========================================================================
+
 
 class TestBoundaryValues:
     """边界值：t=0 → 0，t→∞ → 1，负 t → 0。"""
@@ -451,6 +459,7 @@ class TestBoundaryValues:
 # ScenarioKind
 # ===========================================================================
 
+
 class TestScenarioKind:
     def test_values(self) -> None:
         assert set(ScenarioKind) == {
@@ -464,6 +473,7 @@ class TestScenarioKind:
 # ===========================================================================
 # DegradationKind
 # ===========================================================================
+
 
 class TestDegradationKindEnum:
     def test_values(self) -> None:

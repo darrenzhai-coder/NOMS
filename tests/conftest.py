@@ -8,8 +8,12 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
 
 def pytest_addoption(parser):
     """添加命令行选项。"""
@@ -23,9 +27,7 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     """配置 pytest。"""
-    config.addinivalue_line(
-        "markers", "e2e: E2E end-to-end tests"
-    )
+    config.addinivalue_line("markers", "e2e: E2E end-to-end tests")
 
 
 @pytest.fixture(scope="session")

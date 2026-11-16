@@ -102,9 +102,7 @@ def _ensure_single_scenario(out_dir: Path, scenario_id: str) -> None:
     try:
         existing = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(
-            f"既有 manifest.json 无法解析，拒绝覆盖：{manifest_path}: {exc}"
-        ) from exc
+        raise ValueError(f"既有 manifest.json 无法解析，拒绝覆盖：{manifest_path}: {exc}") from exc
     existing_id = existing.get("scenario_id") if isinstance(existing, dict) else None
     if existing_id != scenario_id:
         raise ValueError(
@@ -148,10 +146,7 @@ def _manifest_payload(
         "epoch_start": observed,
         "schema_version": dataset.manifest.version,
         "total_rows": total_rows,
-        "files": [
-            {"path": item.path, "sha256": item.sha256, "rows": item.rows}
-            for item in files
-        ],
+        "files": [{"path": item.path, "sha256": item.sha256, "rows": item.rows} for item in files],
     }
 
 

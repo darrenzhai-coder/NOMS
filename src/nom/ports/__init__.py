@@ -12,6 +12,7 @@ from nom.ports.anomaly_detector import (
     DetectionError,
     DetectorKind,
 )
+from nom.ports.compressor import Compressor
 from nom.ports.data_source import (
     DataPoint,
     DataSource,
@@ -19,7 +20,9 @@ from nom.ports.data_source import (
     DataSourceKind,
     TelemetryBatch,
 )
+from nom.ports.operations_repository import OperationsRepository
 from nom.ports.platform import Platform
+from nom.ports.warning_repository import WarningRepository
 
 __all__ = [
     # 平台能力
@@ -36,4 +39,10 @@ __all__ = [
     "AnomalyScore",
     "AnomalyResult",
     "DetectionError",
+    # 压缩（F-DATA-07）
+    "Compressor",
+    # 运维数据仓储（F-DATA-06）
+    "OperationsRepository",
+    # 预警仓储（F-WARN-02）
+    "WarningRepository",
 ]

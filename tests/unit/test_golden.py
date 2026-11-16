@@ -7,11 +7,12 @@ evaluate_suite、区间计算函数、边界值。
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
-from nom.domain.fault import FaultMode, FaultModeCatalog, Severity
+from nom.domain.dataset import DatasetManifest
+from nom.domain.fault import Severity
 from nom.domain.golden import (
     AssertionKind,
     GoldenAssertion,
@@ -26,7 +27,6 @@ from nom.domain.golden import (
     compute_rul_metrics,
     evaluate_suite,
 )
-from nom.domain.dataset import DatasetManifest
 
 pytestmark = pytest.mark.unit
 
@@ -35,7 +35,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 _TOLERANCE = 1e-9
 
@@ -102,6 +102,7 @@ def _make_suite(**overrides) -> GoldenSuite:
 # AssertionKind
 # ---------------------------------------------------------------------------
 
+
 class TestAssertionKind:
     def test_values(self) -> None:
         assert AssertionKind.RECALL_RATE.value == "recall_rate"
@@ -115,6 +116,7 @@ class TestAssertionKind:
 # ---------------------------------------------------------------------------
 # GoldenAssertion
 # ---------------------------------------------------------------------------
+
 
 class TestGoldenAssertion:
     def test_construction(self) -> None:
@@ -180,6 +182,7 @@ class TestGoldenAssertion:
 # GoldenScenario
 # ---------------------------------------------------------------------------
 
+
 class TestGoldenScenario:
     def test_construction(self) -> None:
         s = _make_scenario()
@@ -187,10 +190,14 @@ class TestGoldenScenario:
         assert len(s.assertions) == 1
 
     def test_multiple_assertions(self) -> None:
-        s = _make_scenario(assertions=(
-            _make_assertion(kind=AssertionKind.RECALL_RATE),
-            _make_assertion(kind=AssertionKind.FALSE_ALARM_RATE, lower_bound=0.0, upper_bound=0.1),
-        ))
+        s = _make_scenario(
+            assertions=(
+                _make_assertion(kind=AssertionKind.RECALL_RATE),
+                _make_assertion(
+                    kind=AssertionKind.FALSE_ALARM_RATE, lower_bound=0.0, upper_bound=0.1
+                ),
+            )
+        )
         assert len(s.assertions) == 2
 
     def test_empty_assertions_fails(self) -> None:
@@ -206,6 +213,7 @@ class TestGoldenScenario:
 # ---------------------------------------------------------------------------
 # GoldenSuite
 # ---------------------------------------------------------------------------
+
 
 class TestGoldenSuite:
     def test_construction(self) -> None:
@@ -233,9 +241,7 @@ class TestGoldenSuite:
         )
         scenario2 = _make_scenario(
             scenario_id="sc2",
-            assertions=(
-                _make_assertion(kind=AssertionKind.HEALTH_SCORE_MIN),
-            ),
+            assertions=(_make_assertion(kind=AssertionKind.HEALTH_SCORE_MIN),),
         )
         suite = GoldenSuite(
             version="1.0.0",
@@ -259,6 +265,7 @@ class TestGoldenSuite:
 # evaluate_suite
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluateSuite:
     def test_all_pass(self) -> None:
         scenario = _make_scenario(
@@ -278,7 +285,9 @@ class TestEvaluateSuite:
         scenario = _make_scenario(
             assertions=(
                 _make_assertion(kind=AssertionKind.RECALL_RATE, lower_bound=0.8, upper_bound=1.0),
-                _make_assertion(kind=AssertionKind.FALSE_ALARM_RATE, lower_bound=0.0, upper_bound=0.1),
+                _make_assertion(
+                    kind=AssertionKind.FALSE_ALARM_RATE, lower_bound=0.0, upper_bound=0.1
+                ),
             ),
         )
         suite = _make_suite(scenarios=(scenario,))
@@ -294,9 +303,7 @@ class TestEvaluateSuite:
 
     def test_missing_metrics_fail(self) -> None:
         scenario = _make_scenario(
-            assertions=(
-                _make_assertion(kind=AssertionKind.RECALL_RATE),
-            ),
+            assertions=(_make_assertion(kind=AssertionKind.RECALL_RATE),),
         )
         suite = _make_suite(scenarios=(scenario,))
         report = evaluate_suite(suite, {})
@@ -307,14 +314,14 @@ class TestEvaluateSuite:
     def test_multiple_scenarios(self) -> None:
         scenario1 = _make_scenario(
             scenario_id="sc1",
-            assertions=(
-                _make_assertion(kind=AssertionKind.RECALL_RATE),
-            ),
+            assertions=(_make_assertion(kind=AssertionKind.RECALL_RATE),),
         )
         scenario2 = _make_scenario(
             scenario_id="sc2",
             assertions=(
-                _make_assertion(kind=AssertionKind.HEALTH_SCORE_MIN, lower_bound=0.7, upper_bound=1.0),
+                _make_assertion(
+                    kind=AssertionKind.HEALTH_SCORE_MIN, lower_bound=0.7, upper_bound=1.0
+                ),
             ),
         )
         suite = GoldenSuite(
@@ -336,6 +343,7 @@ class TestEvaluateSuite:
 # ---------------------------------------------------------------------------
 # compute_confidence_interval
 # ---------------------------------------------------------------------------
+
 
 class TestComputeConfidenceInterval:
     def test_n1_returns_mean(self) -> None:
@@ -370,6 +378,7 @@ class TestComputeConfidenceInterval:
 # compute_recall_rate
 # ---------------------------------------------------------------------------
 
+
 class TestComputeRecallRate:
     def test_normal(self) -> None:
         assert compute_recall_rate(tp=80, fn=20) == pytest.approx(0.8)
@@ -388,6 +397,7 @@ class TestComputeRecallRate:
 # compute_false_alarm_rate
 # ---------------------------------------------------------------------------
 
+
 class TestComputeFalseAlarmRate:
     def test_normal(self) -> None:
         assert compute_false_alarm_rate(fp=10, tn=90) == pytest.approx(0.1)
@@ -402,6 +412,7 @@ class TestComputeFalseAlarmRate:
 # ---------------------------------------------------------------------------
 # compute_rul_metrics
 # ---------------------------------------------------------------------------
+
 
 class TestComputeRulMetrics:
     def test_normal(self) -> None:
@@ -426,6 +437,7 @@ class TestComputeRulMetrics:
 # ---------------------------------------------------------------------------
 # compute_interval_coverage
 # ---------------------------------------------------------------------------
+
 
 class TestComputeIntervalCoverage:
     def test_all_hit(self) -> None:
@@ -453,6 +465,7 @@ class TestComputeIntervalCoverage:
 # ---------------------------------------------------------------------------
 # 边界值
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_negative_values_in_confidence_interval(self) -> None:

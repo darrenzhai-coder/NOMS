@@ -1,52 +1,251 @@
-# NOM Docker Compose 样例 (C-PKG-14)
+# NOM Docker Compose 多服务编排（D-04、ADR-0006 §4、C-PKG-14、C-SEC-08）
 #
-# 用法:
-#   docker-compose up -d
+# 启动（默认：5 服务拆分形态）：
+#   docker compose up -d
+#
+# 停止（逆序：api -> 只读服务 -> writer）：
+#   docker compose down
+#
+# 单进程兼容形态（回滚/对照）：
+#   docker compose --profile monolith up -d nom
+#
+# 查看日志：
+#   docker compose logs -f nom-api
+#   docker compose logs -f nom-writer
+#
+# 安全约束：
+#   - 仅 nom-api 绑定 127.0.0.1:8080，其余服务仅在内部网络监听（C-SEC-04）
+#   - 只读根文件系统（C-SEC-08）；只读服务应用层以 SQLite mode=ro 打开数据库
+#   - 数据卷持久化（C-PKG-14）；nom-writer 是唯一写者
+#   - 健康检查使用 HTTP 探针 /health（避免 T-02 自锁）
+#
+# 已知风险（见 docs/risk-register.md）：
+#   - SQLite WAL 下只读连接需要创建/读写 -shm/-wal，因此只读服务对 /data 为 rw 挂载，
+#     "只读"由应用层 mode=ro 保证，而非文件系统。
+#   - 端口 8080/8090-8093 需与业主端口规划核对（ADR-0006 待确认项 3）。
 
 version: "3.8"
 
+x-nom-common: &nom-common
+  image: nom:0.2.0
+  restart: unless-stopped
+  environment:
+    - PYTHONUTF8=1
+    - LANG=C.UTF-8
+    - LC_ALL=C.UTF-8
+    - NOM_PROBE_TOKEN=${NOM_PROBE_TOKEN:-}
+    # nom-api 的写请求经回环转发到 nom-writer（D-03）；端口必须与 writer 实际监听一致。
+    - NOM_SERVICE_WRITER_PORT=${NOM_SERVICE_WRITER_PORT:-8090}
+  security_opt:
+    - no-new-privileges:true
+  read_only: true
+  tmpfs:
+    - /tmp:size=50M,mode=777
+    - /var/log:size=50M,mode=777
+
+x-nom-readonly: &nom-readonly
+  <<: *nom-common
+  volumes:
+    - nom-data:/data
+  depends_on:
+    nom-writer:
+      condition: service_healthy
+
 services:
-  nom:
-    image: nom:0.1.0
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile
-    container_name: nom
-    restart: unless-stopped
+  # ===========================================================================
+  # 唯一写者：建库、迁移、业务写与审计写
+  # ===========================================================================
+  nom-writer:
+    <<: *nom-common
+    container_name: nom-writer
+    hostname: nom-writer
+    command:
+      - "service"
+      - "--name"
+      - "writer"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8090"
+      - "--data-dir"
+      - "/data"
+    volumes:
+      - nom-data:/data
+    # 内部网络不发布端口；如需排障可临时映射 127.0.0.1:8090
+    expose:
+      - "8090"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ===========================================================================
+  # 只读计算/报表服务
+  # ===========================================================================
+  nom-rules:
+    <<: *nom-readonly
+    container_name: nom-rules
+    hostname: nom-rules
+    command:
+      - "service"
+      - "--name"
+      - "rules"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8091"
+      - "--data-dir"
+      - "/data"
+    expose:
+      - "8091"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8091/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  nom-model:
+    <<: *nom-readonly
+    container_name: nom-model
+    hostname: nom-model
+    command:
+      - "service"
+      - "--name"
+      - "model"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8092"
+      - "--data-dir"
+      - "/data"
+    expose:
+      - "8092"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8092/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  nom-report:
+    <<: *nom-readonly
+    container_name: nom-report
+    hostname: nom-report
+    command:
+      - "service"
+      - "--name"
+      - "report"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8093"
+      - "--data-dir"
+      - "/data"
+    expose:
+      - "8093"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8093/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ===========================================================================
+  # 对外入口：仅本服务发布端口（C-SEC-04）
+  # ===========================================================================
+  nom-api:
+    <<: *nom-common
+    container_name: nom-api
+    hostname: nom-api
+    command:
+      - "service"
+      - "--name"
+      - "api"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--data-dir"
+      - "/data"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - nom-data:/var/lib/nom
-      - nom-logs:/var/log/nom
-    environment:
-      - PYTHONUTF8=1
-      - LANG=C.UTF-8
-      - LC_ALL=C.UTF-8
+      - nom-data:/data
+    depends_on:
+      nom-writer:
+        condition: service_healthy
+      nom-rules:
+        condition: service_started
+      nom-model:
+        condition: service_started
+      nom-report:
+        condition: service_started
     healthcheck:
-      test: ["CMD", "python", "-m", "nom", "--check", "--data-dir", "/var/lib/nom"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ===========================================================================
+  # 单进程兼容形态（回滚/对照用，默认不启动）
+  # ===========================================================================
+  nom:
+    <<: *nom-common
+    container_name: nom
+    hostname: nom
+    profiles: ["monolith"]
+    command:
+      - "--no-browser"
+      - "--strict-port"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--data-dir"
+      - "/data"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - nom-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 10s
 
+  # ===========================================================================
+  # 备份：一次性任务，调 nom-writer 内部备份接口（ADR-0006 §3）
+  # ===========================================================================
   nom-backup:
-    image: nom:0.1.0
+    image: nom:0.2.0
     container_name: nom-backup
     restart: "no"
+    hostname: nom-backup
+    profiles: ["backup"]
     volumes:
-      - nom-data:/var/lib/nom:ro
+      - nom-data:/data:ro
       - nom-backups:/backups
     environment:
       - PYTHONUTF8=1
-    command: ["--backup", "--data-dir", "/var/lib/nom"]
+      - LANG=C.UTF-8
+      - LC_ALL=C.UTF-8
+    command: ["--backup", "--data-dir", "/data", "--output", "/backups"]
     depends_on:
-      nom:
+      nom-writer:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=10M,mode=777
 
 volumes:
   nom-data:
     driver: local
-  nom-logs:
-    driver: local
+    name: nom-data
   nom-backups:
     driver: local
+    name: nom-backups

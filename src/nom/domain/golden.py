@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from nom.domain.fault import Severity
 from nom.domain.dataset import DatasetManifest
+from nom.domain.fault import Severity
 
 __all__ = [
     "AssertionKind",
@@ -47,6 +47,7 @@ _TOLERANCE = 1e-9
 # 枚举：断言类型
 # ---------------------------------------------------------------------------
 
+
 class AssertionKind(StrEnum):
     """黄金数据集断言类型。"""
 
@@ -61,6 +62,7 @@ class AssertionKind(StrEnum):
 # ---------------------------------------------------------------------------
 # 值对象：断言
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class GoldenAssertion:
@@ -84,9 +86,7 @@ class GoldenAssertion:
         if math.isnan(self.upper_bound) or math.isinf(self.upper_bound):
             errors.append("upper_bound 不能为 NaN 或 Inf")
         if self.lower_bound > self.upper_bound:
-            errors.append(
-                f"lower_bound({self.lower_bound}) 必须 ≤ upper_bound({self.upper_bound})"
-            )
+            errors.append(f"lower_bound({self.lower_bound}) 必须 ≤ upper_bound({self.upper_bound})")
         if errors:
             raise ValueError(f"GoldenAssertion 校验失败: {'; '.join(errors)}")
 
@@ -109,6 +109,7 @@ class GoldenAssertion:
 # ---------------------------------------------------------------------------
 # 值对象：场景断言集合
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class GoldenScenario:
@@ -133,6 +134,7 @@ class GoldenScenario:
 # ---------------------------------------------------------------------------
 # 值对象：断言套件
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class GoldenSuite:
@@ -190,6 +192,7 @@ class GoldenSuite:
 # 值对象：回归结果
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class RegressionResult:
     """单个断言的回归结果（不可变）。"""
@@ -204,6 +207,7 @@ class RegressionResult:
 # ---------------------------------------------------------------------------
 # 值对象：套件报告
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class SuiteReport:
@@ -227,6 +231,7 @@ class SuiteReport:
 # ---------------------------------------------------------------------------
 # 回归评估函数
 # ---------------------------------------------------------------------------
+
 
 def evaluate_suite(suite: GoldenSuite, metrics: dict[str, float]) -> SuiteReport:
     """评估套件中所有断言。
@@ -277,6 +282,7 @@ def evaluate_suite(suite: GoldenSuite, metrics: dict[str, float]) -> SuiteReport
 # ---------------------------------------------------------------------------
 # 区间计算函数（纯函数）
 # ---------------------------------------------------------------------------
+
 
 def compute_confidence_interval(
     values: tuple[float, ...], confidence: float = 0.95
@@ -400,7 +406,7 @@ def compute_rul_metrics(errors: tuple[float, ...]) -> tuple[float, float, float]
 
     n = len(errors)
     abs_sum = sum(abs(e) for e in errors)
-    sq_sum = sum(e ** 2 for e in errors)
+    sq_sum = sum(e**2 for e in errors)
     bias = sum(errors) / n
 
     mae = abs_sum / n

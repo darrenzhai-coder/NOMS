@@ -19,7 +19,16 @@ platform:
 data:
   db_path: "${DATA_DIR}/db/nom.db"
   ts_dir: "${DATA_DIR}/ts"
-  retention_days: 90
+  # 临时默认 18 个月（D3）；最终值由机组换料大纲校正（ADR-0018）。
+  retention_days: 540
+  # 换料周期折算值；retention_days 低于此值时拒绝启动。
+  refueling_cycle_days: 540
+  # 分级保留策略（ADR-0018）；audit_days=0 表示审计数据永久保留。
+  retention:
+    time_series_days: 540
+    structured_days: 540
+    unstructured_days: 540
+    audit_days: 0
   backup_dir: "${DATA_DIR}/db/backups"
   backup_keep: 7
   quality_gate:
@@ -71,3 +80,24 @@ concurrency:
   write_queue_max: 1000
   write_queue_timeout_ms: 2000
   diagnosis_parallel: 2
+# 存储容量上限（F-DATA-07、ADR-0012）
+# 超限拒绝写入，返回 507；null 表示无限制。
+storage:
+  max_bytes: 10737418240  # 10 GiB
+# 性能基准与容量实测阈值（F-SYS-13、GB/T 46129—2025 7.4.2.7/9.1.3）
+# D8 性能阈值未冻结时为 null，冻结后写入实测值。
+performance:
+  thresholds:  # null = 未冻结
+    stage_ms_warning: null
+    stage_ms_critical: null
+    api_p99_ms_warning: null
+    api_p99_ms_critical: null
+    db_write_tps_warning: null
+    db_write_tps_critical: null
+# 时间源配置（F-SYS-10、ADR-0017、GB/T 46129 7.4.2.4）
+# servers 为空时直接降级为 local，不做网络探测；偏差超 max_offset_ms 时自检失败。
+time_source:
+  enabled: true
+  servers: []
+  max_offset_ms: 100
+  timeout_ms: 500

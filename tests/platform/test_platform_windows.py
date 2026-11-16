@@ -11,8 +11,9 @@ from nom.adapters.platform_windows import WindowsPlatform
 pytestmark = pytest.mark.platform
 
 
-def test_directories_follow_localappdata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+def test_directories_follow_appdata(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # C-DATA-15：Windows 数据目录为 %APPDATA%\NOM（Roaming），非 %LOCALAPPDATA%
+    monkeypatch.setenv("APPDATA", str(tmp_path))
     platform = WindowsPlatform()
     assert platform.data_dir() == tmp_path / "NOM"
     assert platform.config_dir() == tmp_path / "NOM" / "config"

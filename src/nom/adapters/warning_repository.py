@@ -6,11 +6,8 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-
-from nom.ports.clock import Clock
 
 from nom.adapters.warning_engine import (
     Warning,
@@ -20,6 +17,7 @@ from nom.adapters.warning_engine import (
     resolve_warning,
 )
 from nom.domain.fault import Severity
+from nom.ports.clock import Clock
 
 __all__ = ["WarningRepository"]
 

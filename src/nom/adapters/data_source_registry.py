@@ -7,16 +7,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
-
-from nom.ports.clock import Clock
-from nom.ports.data_source import DataSource
-from nom.ports.idgen import IdGen
-from nom.ports.platform import Platform
 
 from nom.adapters.live_file import LiveFileDataSource
 from nom.adapters.replay import ReplayDataSource
 from nom.adapters.simulated import SimulatedDataSource
+from nom.ports.clock import Clock
+from nom.ports.data_source import DataSource
+from nom.ports.idgen import IdGen
+from nom.ports.platform import Platform
 
 __all__ = [
     "DataSourceRegistry",

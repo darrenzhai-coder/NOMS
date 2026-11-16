@@ -26,6 +26,7 @@ __all__ = [
 # 枚举
 # ---------------------------------------------------------------------------
 
+
 class RuleWhen(StrEnum):
     """规则触发条件类型。"""
 
@@ -38,6 +39,7 @@ class RuleWhen(StrEnum):
 # ---------------------------------------------------------------------------
 # 规则条件值对象
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RuleCondition:
@@ -59,9 +61,7 @@ class RuleCondition:
             if self.range_min is None or self.range_max is None:
                 raise ValueError("ON_RANGE 条件必须提供 range_min / range_max")
             if self.range_min >= self.range_max:
-                raise ValueError(
-                    f"range_min({self.range_min}) 必须 < range_max({self.range_max})"
-                )
+                raise ValueError(f"range_min({self.range_min}) 必须 < range_max({self.range_max})")
         if self.window_seconds is not None and self.window_seconds <= 0:
             raise ValueError("window_seconds 如果给出必须 > 0")
 
@@ -147,6 +147,7 @@ class Rule:
 # 命中结果值对象
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class RuleHit:
     """规则命中结果（不可变）。"""
@@ -163,6 +164,7 @@ class RuleHit:
 # ---------------------------------------------------------------------------
 # 规则集值对象
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RuleSet:

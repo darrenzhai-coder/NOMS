@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Callable
 
 from nom.domain.dataset import (
     DataPoint,
@@ -23,7 +23,6 @@ from nom.domain.dataset import (
 from nom.domain.scenario import (
     DegradationFunction,
     DegradationKind,
-    Metric,
     SensorSpec,
 )
 
@@ -41,6 +40,7 @@ __all__ = [
 # 枚举：失效判据
 # ---------------------------------------------------------------------------
 
+
 class FailureCriterion(StrEnum):
     """失效判据类型。"""
 
@@ -53,6 +53,7 @@ class FailureCriterion(StrEnum):
 # ---------------------------------------------------------------------------
 # 值对象：全寿命轨迹规格
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RunToFailureSpec:
@@ -91,6 +92,7 @@ class RunToFailureSpec:
 # 值对象：轨迹点
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class TrajectoryPoint:
     """轨迹点（不可变）。
@@ -112,6 +114,7 @@ class TrajectoryPoint:
 # ---------------------------------------------------------------------------
 # 值对象：轨迹结果
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RunToFailureResult:
@@ -159,6 +162,7 @@ class RunToFailureResult:
 # ---------------------------------------------------------------------------
 # 轨迹生成器
 # ---------------------------------------------------------------------------
+
 
 def generate_trajectory(
     spec: RunToFailureSpec,
@@ -212,9 +216,7 @@ def generate_trajectory(
         elif spec.failure_criterion == FailureCriterion.NEVER_FAIL:
             pass
 
-        points.append(
-            TrajectoryPoint(t_seconds=t, degradation=deg, is_terminal=is_terminal)
-        )
+        points.append(TrajectoryPoint(t_seconds=t, degradation=deg, is_terminal=is_terminal))
 
         if is_terminal and failure_time_hours is None:
             failure_time_hours = t / 3600.0
@@ -233,6 +235,7 @@ def generate_trajectory(
 # ---------------------------------------------------------------------------
 # 数据集生成器
 # ---------------------------------------------------------------------------
+
 
 def generate_dataset_from_trajectories(
     specs: tuple[RunToFailureSpec, ...],

@@ -113,12 +113,46 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (e.target === this) closeHandleDialog();
     });
     document.getElementById('acknowledge-btn').addEventListener('click', function() {
-        showToast('演示环境为只读仿真数据，确认操作未启用', 'info');
+        submitWarningAction('ack');
     });
     document.getElementById('resolve-btn').addEventListener('click', function() {
-        showToast('演示环境为只读仿真数据，解决操作未启用', 'info');
+        submitWarningAction('resolve');
     });
 });
+
+/**
+ * 提交预警处理动作（确认/解决），成功后刷新列表。
+ * @param {string} action - ack | resolve
+ */
+async function submitWarningAction(action) {
+    if (!currentWarningId) return;
+
+    const by = (window.CURRENT_USER && (CURRENT_USER.username || CURRENT_USER.name)) || 'anonymous';
+    const url = '/api/warnings/' + encodeURIComponent(currentWarningId) + '/' + action
+        + '?by=' + encodeURIComponent(by);
+
+    try {
+        const response = await fetch(url, { method: 'POST' });
+        const result = await response.json().catch(function() { return {}; });
+
+        if (response.ok && result.code === 200) {
+            showToast(action === 'ack' ? '已确认' : '已解决', 'success');
+            closeHandleDialog();
+            await loadWarnings();
+            return;
+        }
+        if (result.code === 409) {
+            showToast('预警状态已变更，已刷新列表，请重试', 'error');
+            closeHandleDialog();
+            await loadWarnings();
+            return;
+        }
+        showToast(result.message || '操作失败', 'error');
+    } catch (err) {
+        console.error('Warning action error:', err);
+        showToast('网络错误，请稍后重试', 'error');
+    }
+}
 
 async function loadWarnings() {
     const stateContainer = document.getElementById('warnings-state');
@@ -249,7 +283,7 @@ function openHandleDialog(warningId, trigger) {
     const target = warningItems.filter(function(w) { return w.id === warningId; })[0];
     const title = target ? target.title : '';
     document.getElementById('handle-hint').textContent =
-        `预警 ${warningId}${title ? '：' + title : ''}。演示环境不落库，处理动作未启用。`;
+        `预警 ${warningId}${title ? '：' + title : ''}。请确认预警状态后再执行处理动作。`;
 
     const dialog = document.getElementById('handle-dialog');
     activeDialog = dialog;

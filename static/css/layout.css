@@ -405,3 +405,444 @@
         margin-inline: auto;
     }
 }
+/* ===== 大屏全局监视页（F-DASH-04、G14） ===== */
+
+.wallboard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    min-height: calc(100vh - 8rem);
+    padding: var(--spacing-md);
+    background-color: var(--color-bg);
+}
+
+/* 顶部状态栏 */
+.wallboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--spacing-md);
+    padding: var(--spacing-md) var(--spacing-lg);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+.wallboard-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+.wallboard-logo {
+    font-size: 2rem;
+    flex-shrink: 0;
+}
+
+.wallboard-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0;
+}
+
+.wallboard-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-lg);
+}
+
+.wallboard-time {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.wallboard-date {
+    font-size: 1rem;
+    color: var(--color-text-light);
+}
+
+/* 连接状态指示器 */
+.wallboard-connection {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-xs) var(--spacing-md);
+    border-radius: var(--radius-pill);
+    font-size: 0.875rem;
+}
+
+.wallboard-connection[data-state="connected"] {
+    background-color: var(--color-success-bg);
+    color: var(--color-success-fg);
+}
+
+.wallboard-connection[data-state="disconnected"] {
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+}
+
+.connection-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+.wallboard-connection[data-state="disconnected"] .connection-dot {
+    animation: pulse-dot 1s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+/* 分辨率警告 */
+.wallboard-resolution-warning {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    background-color: var(--color-warning-bg);
+    border-radius: var(--radius-md);
+    color: var(--color-warning-fg);
+    font-size: 0.875rem;
+}
+
+.warning-icon {
+    font-size: 1.25rem;
+}
+
+/* 主内容区 */
+.wallboard-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    min-height: 0;
+}
+
+/* KPI 大屏紧凑型 */
+.kpi-bar-wallboard {
+    grid-template-columns: repeat(5, 1fr);
+    padding: var(--spacing-md) var(--spacing-lg);
+}
+
+.kpi-bar-wallboard .kpi-value {
+    font-size: 2rem;
+}
+
+.kpi-bar-wallboard .kpi-label {
+    font-size: 0.875rem;
+}
+
+/* 轮播区 */
+.wallboard-carousel {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.carousel-slide {
+    display: none;
+    height: 100%;
+    padding: var(--spacing-lg);
+}
+
+.carousel-slide[data-state="active"] {
+    display: flex;
+    flex-direction: column;
+}
+
+/* 大屏网格布局 */
+.wallboard-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+    flex: 1;
+    min-height: 0;
+}
+
+.wallboard-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-lg);
+}
+
+.wallboard-grid-1 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-lg);
+}
+
+/* 大屏图表容器 */
+.chart-md {
+    height: 280px;
+    padding: var(--spacing-md);
+}
+
+/* 大屏预警统计 */
+.warning-bar-wallboard {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--spacing-lg);
+}
+
+.warning-bar-wallboard .warn-item {
+    flex-direction: column;
+    text-align: center;
+    padding: var(--spacing-lg) var(--spacing-md);
+}
+
+.warning-bar-wallboard .warn-count {
+    font-size: 2.5rem;
+}
+
+.warning-bar-wallboard .warn-label {
+    font-size: 1rem;
+}
+
+/* 大屏设备列表 */
+.equipment-list-wallboard {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.equipment-list-wallboard .equipment-row {
+    grid-template-columns: 2fr 80px 80px 80px;
+    font-size: 1rem;
+    padding: var(--spacing-sm) var(--spacing-md);
+}
+
+/* 轮播指示器 */
+.carousel-indicators {
+    display: flex;
+    justify-content: center;
+    gap: var(--spacing-sm);
+    margin-top: calc(-1 * var(--spacing-xl));
+    position: relative;
+    z-index: 10;
+}
+
+.indicator-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--color-border);
+    border: 2px solid var(--color-bg-card);
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.indicator-dot:hover {
+    background-color: var(--color-text-light);
+}
+
+.indicator-dot.active {
+    background-color: var(--color-primary);
+}
+
+/* 大屏页脚 */
+.wallboard-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-lg);
+    padding: var(--spacing-md);
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+.wallboard-footer .footer-text {
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+.wallboard-footer .footer-mode {
+    font-size: 0.75rem;
+    color: var(--color-primary);
+    background-color: var(--color-info-bg);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+}
+
+/* ===== 响应式适配：三档视口（G19） ===== */
+
+/* 1366px 视口（中等屏） */
+@media (max-width: 1440px) {
+    .wallboard {
+        padding: var(--spacing-sm);
+        min-height: calc(100vh - 6rem);
+    }
+
+    .wallboard-title {
+        font-size: 1.25rem;
+    }
+
+    .wallboard-time {
+        font-size: 1.5rem;
+    }
+
+    .kpi-bar-wallboard .kpi-value {
+        font-size: 1.5rem;
+    }
+
+    .chart-md {
+        height: 240px;
+    }
+
+    .warning-bar-wallboard .warn-count {
+        font-size: 2rem;
+    }
+}
+
+/* 768px 视口（小屏） */
+@media (max-width: 768px) {
+    .wallboard {
+        min-height: calc(100vh - 4rem);
+    }
+
+    .wallboard-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .wallboard-meta {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .wallboard-title {
+        font-size: 1.125rem;
+    }
+
+    .wallboard-time {
+        font-size: 1.25rem;
+    }
+
+    .kpi-bar-wallboard {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .kpi-bar-wallboard .kpi-value {
+        font-size: 1.25rem;
+    }
+
+    .wallboard-grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-md {
+        height: 200px;
+    }
+
+    .warning-bar-wallboard {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .warning-bar-wallboard .warn-count {
+        font-size: 1.5rem;
+    }
+
+    .equipment-list-wallboard .equipment-row {
+        grid-template-columns: 1fr 60px 60px;
+        font-size: 0.875rem;
+    }
+
+    .equipment-list-wallboard .eq-status {
+        display: none;
+    }
+
+    .wallboard-footer {
+        flex-direction: column;
+        gap: var(--spacing-sm);
+        text-align: center;
+    }
+}
+
+/* 移动端只读视图（≤480px） */
+@media (max-width: 480px) {
+    .wallboard {
+        padding: var(--spacing-xs);
+    }
+
+    .wallboard-logo {
+        font-size: 1.5rem;
+    }
+
+    .wallboard-title {
+        font-size: 1rem;
+    }
+
+    .wallboard-time {
+        font-size: 1rem;
+    }
+
+    .wallboard-date {
+        font-size: 0.75rem;
+    }
+
+    .kpi-bar-wallboard {
+        grid-template-columns: 1fr 1fr;
+        gap: var(--spacing-xs);
+        padding: var(--spacing-sm);
+    }
+
+    .kpi-bar-wallboard .kpi-value {
+        font-size: 1rem;
+    }
+
+    .kpi-bar-wallboard .kpi-label {
+        font-size: 0.75rem;
+    }
+
+    .chart-md {
+        height: 160px;
+    }
+
+    .warning-bar-wallboard {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-sm);
+    }
+
+    .warning-bar-wallboard .warn-item {
+        padding: var(--spacing-sm);
+    }
+
+    .warning-bar-wallboard .warn-count {
+        font-size: 1.25rem;
+    }
+
+    .carousel-indicators {
+        margin-top: 0;
+        padding-top: var(--spacing-sm);
+    }
+
+    .wallboard-footer .footer-text {
+        font-size: 0.75rem;
+    }
+}
+
+/* 大屏适配（≥1600px） - 继承全局布局约束 */
+@media (min-width: 1600px) {
+    .wallboard {
+        max-width: 1600px;
+        margin-inline: auto;
+    }
+}
+
+/* 动效降级 */
+@media (prefers-reduced-motion: reduce) {
+    .wallboard-connection[data-state="disconnected"] .connection-dot {
+        animation: none;
+    }
+}

@@ -34,8 +34,9 @@ PBKDF2_ITERATIONS = 100_000
 _HASH_ALGO = "sha256"
 _KEY_LENGTH = 32
 _MIN_PASSWORD_LEN = 8
-# 会话 Cookie 三段式：用户 id、过期时间戳、HMAC 签名。
-_COOKIE_PARTS = 3
+# 会话 Cookie 四段式：用户 id、过期时间戳、会话版本、HMAC 签名。
+# 会话版本用于账号禁用/改密后立即失效既存会话（F-SYS-08、AC-SYS-06）。
+_COOKIE_PARTS = 4
 
 # 口令强度：至少 8 字符且含大小写字母 + 数字。
 _REQUIRED_CHAR_CLASSES = (
@@ -68,11 +69,12 @@ class SessionClaims:
 
     user_id: str
     expires_at: int  # Unix 时间戳（秒）
+    session_version: int = 0  # 账号会话版本号；改密/禁用后递增
 
     @property
     def payload(self) -> str:
         """待签名的明文（ASCII）。"""
-        return f"{self.user_id}:{self.expires_at}"
+        return f"{self.user_id}:{self.expires_at}:{self.session_version}"
 
     def is_expired(self, now: datetime) -> bool:
         """是否已过期。"""
@@ -138,10 +140,10 @@ def derive_session_secret(seed: str) -> bytes:
 
 
 def sign_session_cookie(claims: SessionClaims, secret: bytes) -> str:
-    """生成签名 Cookie 值：``{user_id}:{expires_at}:{hmac}``。"""
+    """生成签名 Cookie 值：``{user_id}:{expires_at}:{session_version}:{hmac}``。"""
     payload = claims.payload.encode("ascii")
     signature = hmac.new(secret, payload, hashlib.sha256).hexdigest()
-    return f"{claims.user_id}:{claims.expires_at}:{signature}"
+    return f"{claims.user_id}:{claims.expires_at}:{claims.session_version}:{signature}"
 
 
 def parse_session_cookie(
@@ -157,20 +159,31 @@ def parse_session_cookie(
     parts = cookie.split(":", _COOKIE_PARTS - 1)
     if len(parts) != _COOKIE_PARTS:
         return None
-    user_id, exp_text, signature = parts
-    if not user_id or not exp_text or not signature:
+    user_id, exp_text, version_text, signature = parts
+    if not user_id or not exp_text or not version_text or not signature:
         return None
     try:
         expires_at = int(exp_text)
+        session_version = int(version_text)
     except ValueError:
         return None
+    if session_version < 0:
+        return None
     expected = sign_session_cookie(
-        SessionClaims(user_id=user_id, expires_at=expires_at),
+        SessionClaims(
+            user_id=user_id,
+            expires_at=expires_at,
+            session_version=session_version,
+        ),
         secret,
     )
     if not hmac.compare_digest(expected, cookie):
         return None
-    candidate = SessionClaims(user_id=user_id, expires_at=expires_at)
+    candidate = SessionClaims(
+        user_id=user_id,
+        expires_at=expires_at,
+        session_version=session_version,
+    )
     if candidate.is_expired(now):
         return None
     return candidate

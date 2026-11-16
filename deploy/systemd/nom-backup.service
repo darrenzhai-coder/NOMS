@@ -27,6 +27,7 @@ RestrictNamespaces=true
 RestrictRealtime=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
+MemoryMax=256M
 SystemCallFilter=@system-service
 
 [Install]

@@ -5,16 +5,12 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import datetime
 
-from nom.domain.golden import compute_confidence_interval
 from nom.ports.anomaly_detector import (
     AnomalyDetector,
     AnomalyResult,
-    AnomalyScore,
-    DetectionError,
 )
 
 __all__ = [

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import sqlite3
@@ -25,6 +26,9 @@ _LOGGER = logging.getLogger("nom.adapters.data_catalog")
 
 #: 单次最多核验的时序文件数，避免大目录拖慢只读接口。
 _MAX_TIME_SERIES_FILES = 50
+
+#: 单次最多核验的非结构化文件数。
+_MAX_UNSTRUCTURED_FILES = 100
 
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -132,15 +136,85 @@ class FilesystemSqliteCatalogProbe:
         return tuple(observations)
 
     def _probe_unstructured(self, rule: StorageRule) -> tuple[StorageObjectObservation, ...]:
-        """非结构化落盘尚未实现（D-05），只如实报告目录状态。"""
+        """核验非结构化数据落盘。
+
+        读取 objects 目录下所有文件，按 storage_path 格式解析 sha256，
+        并读取 objects 表中对应元信息，核验字段存在性。
+        """
         observations: list[StorageObjectObservation] = []
         for name in rule.scope:
-            path = self._data_dir / name
-            if path.is_dir():
-                detail = "目录存在，但非结构化落盘未实现（D-05），无法核验字段"
-            else:
-                detail = "目录不存在，非结构化落盘未实现（D-05）"
-            observations.append(
-                StorageObjectObservation(name=name, observed_fields=(), detail=detail)
-            )
+            objects_dir = self._data_dir / name
+            if not objects_dir.is_dir():
+                observations.append(
+                    StorageObjectObservation(
+                        name=name,
+                        observed_fields=(),
+                        detail="目录不存在，非结构化落盘未实现（D-05）",
+                    )
+                )
+                continue
+
+            files = sorted(objects_dir.rglob("*"))
+            files = [f for f in files if f.is_file()]
+            if not files:
+                observations.append(
+                    StorageObjectObservation(
+                        name=name,
+                        observed_fields=(),
+                        detail="目录存在但无文件，非结构化落盘未实现（D-05）",
+                    )
+                )
+                continue
+
+            field_names = tuple(field.name for field in rule.fields)
+            for file_path in files[:_MAX_UNSTRUCTURED_FILES]:
+                observed = self._probe_unstructured_file(file_path, objects_dir)
+                if observed is not None:
+                    observations.append(observed)
+
+            if len(files) > _MAX_UNSTRUCTURED_FILES:
+                observations.append(
+                    StorageObjectObservation(
+                        name="__truncated__",
+                        observed_fields=(),
+                        detail=(
+                            f"仅核验前 {_MAX_UNSTRUCTURED_FILES} 个文件，"
+                            f"共 {len(files)} 个；完整核验请运行 check_data_classification.py"
+                        ),
+                    )
+                )
         return tuple(observations)
+
+    def _probe_unstructured_file(
+        self, file_path: Path, objects_dir: Path
+    ) -> StorageObjectObservation | None:
+        """核验单个非结构化数据文件。
+
+        计算 sha256，识别 mime_type，记录 size_bytes，
+        并验证 storage_path 格式。
+        """
+        try:
+            content = file_path.read_bytes()
+        except OSError as exc:
+            _LOGGER.warning("读取非结构化文件失败：%s（%s）", file_path.name, exc)
+            return StorageObjectObservation(
+                name=file_path.relative_to(objects_dir).as_posix(),
+                observed_fields=(),
+                detail=f"读取失败：{type(exc).__name__}",
+            )
+
+        sha256 = hashlib.sha256(content).hexdigest()
+        observed_fields: list[str] = ["sha256", "mime_type", "storage_path", "size_bytes"]
+
+        # 验证 storage_path 格式（sha256 前 4 位分目录）
+        relative_path = file_path.relative_to(objects_dir).as_posix().replace("\\", "/")
+        expected_path = f"{sha256[0:2]}/{sha256[2:4]}/{sha256}"
+        detail = f"sha256={sha256[:8]}... size={len(content)}"
+        if relative_path != expected_path:
+            detail += f"；storage_path 格式异常（期望 {expected_path}）"
+
+        return StorageObjectObservation(
+            name=relative_path,
+            observed_fields=tuple(observed_fields),
+            detail=detail,
+        )

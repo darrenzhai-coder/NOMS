@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from nom.adapters.fusion import FusionResult
-from nom.adapters.health_scorer import HealthLevel, HealthScore, HealthRepository
+from nom.adapters.health_scorer import HealthLevel, HealthScore
 from nom.adapters.report_generator import (
     Report,
     ReportContent,
@@ -33,7 +32,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 class _FixedClock(Clock):
@@ -70,12 +69,16 @@ def _make_meta() -> ReportMeta:
 
 def _make_health_score(eq_id: str, score: float) -> tuple[str, HealthScore]:
     level = HealthLevel.HEALTHY if score >= 80 else HealthLevel.DEGRADED
-    return (eq_id, HealthScore(score=score, level=level, trend=0.0, trend_direction="stable", confidence=0.9))
+    return (
+        eq_id,
+        HealthScore(score=score, level=level, trend=0.0, trend_direction="stable", confidence=0.9),
+    )
 
 
 # ---------------------------------------------------------------------------
 # ReportMeta
 # ---------------------------------------------------------------------------
+
 
 class TestReportMeta:
     def test_construction(self) -> None:
@@ -88,6 +91,7 @@ class TestReportMeta:
 # ---------------------------------------------------------------------------
 # ReportContent
 # ---------------------------------------------------------------------------
+
 
 class TestReportContent:
     def test_construction(self) -> None:
@@ -106,9 +110,15 @@ class TestReportContent:
 
     def test_to_dict(self) -> None:
         c = ReportContent(
-            summary="", equipment_count=0, diagnoses_count=0, warnings_count=0,
-            health_distribution={}, top_risk_equipments=(),
-            energy_savings={}, carbon_reduction={}, utilization_rate=0.0,
+            summary="",
+            equipment_count=0,
+            diagnoses_count=0,
+            warnings_count=0,
+            health_distribution={},
+            top_risk_equipments=(),
+            energy_savings={},
+            carbon_reduction={},
+            utilization_rate=0.0,
         )
         d = c.to_dict()
         assert isinstance(d, dict)
@@ -118,6 +128,7 @@ class TestReportContent:
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
+
 
 class TestReport:
     def _make_report(self) -> Report:
@@ -160,6 +171,7 @@ class TestReport:
 # ---------------------------------------------------------------------------
 # generate_report
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateReport:
     def test_normal(self) -> None:
@@ -216,6 +228,7 @@ class TestGenerateReport:
 # compute_analysis
 # ---------------------------------------------------------------------------
 
+
 class TestComputeAnalysis:
     def test_normal(self) -> None:
         health_scores = (
@@ -237,6 +250,7 @@ class TestComputeAnalysis:
 # ---------------------------------------------------------------------------
 # ReportRepository
 # ---------------------------------------------------------------------------
+
 
 class TestReportRepository:
     @pytest.fixture
@@ -273,9 +287,15 @@ class TestReportRepository:
         r = Report(
             meta=_make_meta(),
             content=ReportContent(
-                summary="", equipment_count=0, diagnoses_count=0, warnings_count=0,
-                health_distribution={}, top_risk_equipments=(),
-                energy_savings={}, carbon_reduction={}, utilization_rate=0.0,
+                summary="",
+                equipment_count=0,
+                diagnoses_count=0,
+                warnings_count=0,
+                health_distribution={},
+                top_risk_equipments=(),
+                energy_savings={},
+                carbon_reduction={},
+                utilization_rate=0.0,
             ),
         )
         repo.save(r)
@@ -293,15 +313,22 @@ class TestReportRepository:
 # AC-REP-01 / AC-ANL-02
 # ---------------------------------------------------------------------------
 
+
 class TestAcceptanceCriteria:
     def test_ac_rep01_footer_and_disclaimer(self) -> None:
         """报告含元信息页脚与免责声明（AC-REP-01）。"""
         r = Report(
             meta=_make_meta(),
             content=ReportContent(
-                summary="", equipment_count=0, diagnoses_count=0, warnings_count=0,
-                health_distribution={}, top_risk_equipments=(),
-                energy_savings={}, carbon_reduction={}, utilization_rate=0.0,
+                summary="",
+                equipment_count=0,
+                diagnoses_count=0,
+                warnings_count=0,
+                health_distribution={},
+                top_risk_equipments=(),
+                energy_savings={},
+                carbon_reduction={},
+                utilization_rate=0.0,
             ),
         )
         html = r.to_html()

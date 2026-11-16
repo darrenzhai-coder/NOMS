@@ -1,23 +1,8 @@
 #!/usr/bin/env python
 """打包脚本：PyInstaller onedir（Windows + Linux 各构建一次）。
 
-用法::
-
-    python scripts/package.py --platform windows  # 在 Windows 上构建
-    python scripts/package.py --platform linux     # 在 glibc ≤2.28 的 Linux 容器内构建
-
-产物::
-
-    dist/nom-{version}-{platform}/
-    dist/nom-{version}-{platform}.tar.gz
-
-约束::
-
-    - C-PKG-01：PyInstaller onedir（非 onefile）
-    - C-PKG-02：构建基线 glibc ≤2.28（manylinux_2_28 / rockylinux:8）
-    - C-PKG-03：BUILD-INFO.txt 随产物分发
-    - C-PKG-04：产物体积 ≤150MB（Windows/Linux onedir）
-    - C-DEP-09：记录构建镜像 digest
+约束: C-PKG-01 onedir / C-PKG-02 glibc ≤2.28 / C-PKG-03 BUILD-INFO.txt /
+      C-PKG-04 体积 ≤150MB / C-DEP-09 构建镜像 digest
 """
 
 from __future__ import annotations
@@ -34,6 +19,29 @@ import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+
+# 延迟导入：避免在非 Windows 环境加载 pywin32（C-PKG-07）
+def _get_shortcut_creator():  # type: ignore[no-untyped-def]
+    from shortcut import create_windows_shortcut
+
+    return create_windows_shortcut
+
+
+# 体积报告与 spec 生成模块（独立以控制 package.py 行数 ≤400）。
+# 以文件路径加载时（测试用 importlib）脚本目录不在 sys.path，需显式补齐。
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+try:
+    from _size_report import _generate_size_report, _get_largest_files
+    from _spec_generator import DATA_PATTERNS, generate_spec
+except ImportError:  # 独立模块缺失时降级，构建入口会检测并报错退出
+    _get_largest_files = None  # type: ignore
+    _generate_size_report = None  # type: ignore
+    generate_spec = None  # type: ignore
+    DATA_PATTERNS = []  # type: ignore[misc]
+
 __all__ = [
     "ensure_glibc_floor",
     "get_platform_tag",
@@ -41,50 +49,20 @@ __all__ = [
     "parse_glibc_version",
 ]
 
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIST_DIR = REPO_ROOT / "dist"
 BUILD_DIR = REPO_ROOT / "build"
 
+WINDOWS_TAG = "windows-x86_64"
+MAX_ARTIFACT_MB = 340  # TBD-15（2026-11-16 拍板重定）：onedir ≤340MB；镜像 ≤600MB
+
 GLIBC_FLOOR = (2, 28)
 GLIBC_PATTERN = re.compile(r"(\d+)\.(\d+)")
 
-WINDOWS_TAG = "windows-x86_64"
-MAX_ARTIFACT_MB = 150
+# 随包资源清单见 _spec_generator.DATA_PATTERNS（本文件保持 ≤400 行）
 
-# 需要随打包收集的静态资源与模板
-DATA_PATTERNS = [
-    "templates/**/*.html",
-    "static/**/*",
-    "config/default.yaml",
-    "alembic.ini",
-    "alembic/**/*",
-    "docs/adr/*.md",
-    "docs/exceptions.md",
-    "CHANGELOG.md",
-    "README.md",
-]
-
-# PyInstaller 隐藏导入（sklearn / duckdb / pyarrow 等需要显式声明）
-HIDDEN_IMPORTS = [
-    "sklearn.neighbors._partition_nodes",
-    "sklearn.neighbors._ball_tree",
-    "sklearn.neighbors._kd_tree",
-    "sklearn.neighbors._dist_metrics",
-    "sklearn.utils._cython_blas",
-    "sklearn.utils._typedefs",
-    "sklearn.utils._heap",
-    "sklearn.utils._sorting",
-    "sklearn.utils._vector_sentinel",
-    "pyarrow",
-    "duckdb",
-]
-
-MACHINE_ALIASES = {
-    "amd64": "x86_64",
-    "x86_64": "x86_64",
-    "arm64": "aarch64",
-    "aarch64": "aarch64",
-}
+MACHINE_ALIASES = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}
 
 
 def get_version() -> str:
@@ -94,7 +72,7 @@ def get_version() -> str:
 
         return _v("nom")
     except Exception:  # noqa: BLE001
-        return "0.1.0"
+        return "0.2.0"
 
 
 def get_commit_sha() -> str:
@@ -205,6 +183,8 @@ def collect_data_files() -> list[tuple[str, str]]:
     for pattern in DATA_PATTERNS:
         for path in REPO_ROOT.glob(pattern):
             if path.is_file():
+                if "__pycache__" in path.parts:
+                    continue
                 rel_dir = str(path.parent.relative_to(REPO_ROOT))
                 files.append((str(path), rel_dir))
     return files
@@ -253,70 +233,6 @@ def tree_size(root: Path) -> int:
     return sum(path.stat().st_size for path in root.rglob("*") if path.is_file())
 
 
-def generate_spec(platform_tag: str, data_files: list[tuple[str, str]]) -> str:
-    """生成 PyInstaller spec 文件。"""
-    entry = REPO_ROOT / "src" / "nom" / "__main__.py"
-    datas_lines = [f"        (r'{src}', r'{dest}')," for src, dest in data_files]
-    hidden_lines = [f"        '{imp}'," for imp in HIDDEN_IMPORTS]
-    return f"""# -*- mode: python -*-
-# PyInstaller spec for NOM (C-PKG-01: onedir)
-
-block_cipher = None
-
-a = Analysis(
-    [r'{entry}'],
-    pathex=[r'{REPO_ROOT}'],
-    binaries=[],
-    datas=[
-{chr(10).join(datas_lines)}
-    ],
-    hiddenimports=[
-{chr(10).join(hidden_lines)}
-    ],
-    hookspath=[],
-    hooksconfig={{}},  # type: ignore[no-untyped-call]
-    runtime_hooks=[],
-    excludes=[],
-    noarchive=False,
-)
-
-pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
-
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    [],
-    name='nom',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=True,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-)
-
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    name='nom',
-)
-"""
-
-
 def build_onedir(platform_tag: str) -> int:
     """按平台标签执行 PyInstaller onedir 构建。"""
     version = get_version()
@@ -337,7 +253,10 @@ def build_onedir(platform_tag: str) -> int:
     data_files = collect_data_files()
     print(f"  Collected {len(data_files)} data files")
 
-    spec_content = generate_spec(platform_tag, data_files)
+    if generate_spec is None:
+        print("  Spec 生成模块加载失败", file=sys.stderr)
+        return 1
+    spec_content = generate_spec(platform_tag, data_files, REPO_ROOT)
     spec_path.write_text(spec_content, encoding="utf-8")
     print(f"  Generated spec: {spec_path}")
 
@@ -351,8 +270,6 @@ def build_onedir(platform_tag: str) -> int:
         str(BUILD_DIR / "build"),
         "--distpath",
         str(DIST_DIR),
-        "--specpath",
-        str(BUILD_DIR),
         str(spec_path),
     ]
     print(f"  Running: {' '.join(cmd)}")
@@ -389,22 +306,49 @@ def build_onedir(platform_tag: str) -> int:
     (output_dir / "BUILD-INFO.sha256").write_text(f"{sha256}  {exe_name}\n", encoding="utf-8")
 
     size_mb = tree_size(output_dir) / 1024 / 1024
+
+    # 生成体积校验报告（C-PKG-03/C-PKG-04）
+    report_path = DIST_DIR / f"nom-{version}-{platform_tag}-size-report.txt"
+    if _get_largest_files is not None and _generate_size_report is not None:
+        largest_files = _get_largest_files(output_dir, top=20)
+        report_content = _generate_size_report(
+            output_dir, size_mb, largest_files, version, platform_tag, MAX_ARTIFACT_MB
+        )
+        report_path.write_text(report_content, encoding="utf-8")
+
     if size_mb > MAX_ARTIFACT_MB:
         print(
-            f"  产物体积 {size_mb:.1f}MB 超过 C-PKG-04 上限 {MAX_ARTIFACT_MB}MB",
+            f"  产物体积 {size_mb:.1f}MB 超过 C-PKG-03 上限 {MAX_ARTIFACT_MB}MB",
             file=sys.stderr,
         )
+        print(f"  体积报告: {report_path}", file=sys.stderr)
         return 1
 
-    tar_path = DIST_DIR / f"nom-{version}-{platform_tag}.tar.gz"
-    with tarfile.open(tar_path, "w:gz") as tar:
-        tar.add(output_dir, arcname=f"nom-{version}-{platform_tag}")
+    # Windows 使用 zip 格式；Linux 使用 tar.gz
+    if platform_tag == WINDOWS_TAG:
+        archive_path = DIST_DIR / f"nom-{version}-{platform_tag}.zip"
+        import zipfile
+
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for file_path in output_dir.rglob("*"):
+                if file_path.is_file():
+                    arcname = f"nom-{version}-{platform_tag}/{file_path.relative_to(output_dir)}"
+                    zf.write(file_path, arcname)
+    else:
+        archive_path = DIST_DIR / f"nom-{version}-{platform_tag}.tar.gz"
+        with tarfile.open(archive_path, "w:gz") as tar:
+            tar.add(output_dir, arcname=f"nom-{version}-{platform_tag}")
 
     print(f"  Output: {output_dir}")
-    print(f"  Archive: {tar_path}")
+    print(f"  Archive: {archive_path}")
     print(f"  Size: {size_mb:.1f} MB")
-    print(f"  SHA256: {sha256}")
 
+    if platform_tag == WINDOWS_TAG:
+        shortcut_ok = _get_shortcut_creator()(output_dir, exe_name)
+        if not shortcut_ok:
+            print("  警告：快捷方式生成失败，不影响产物", file=sys.stderr)
+
+    print("  ✅ Build complete")
     return 0
 
 

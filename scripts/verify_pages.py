@@ -110,7 +110,11 @@ def main() -> int:
     print("== 写操作（演示环境应明确拒绝） ==")
     for method, path in WRITE_APIS:
         resp = client.request(method, path)
-        body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        body = (
+            resp.json()
+            if resp.headers.get("content-type", "").startswith("application/json")
+            else {}
+        )
         ok = resp.status_code == 403 and body.get("code") == 403 and bool(body.get("message"))
         if not ok:
             failures += 1

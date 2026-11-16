@@ -107,8 +107,13 @@ def setup_logging(
     *,
     to_file: bool = True,
     stream: Any = None,
+    filename: str = "nom.log",
 ) -> Path | None:
-    """初始化根日志器，返回实际使用的日志文件路径（未落文件则为 ``None``）。"""
+    """初始化根日志器，返回实际使用的日志文件路径（未落文件则为 ``None``）。
+
+    ``filename`` 用于服务化形态下按服务隔离日志文件（ADR-0006 §4）；
+    默认 ``nom.log`` 保持单进程行为不变。
+    """
     config = settings.logging
     level = getattr(logging, config.level.upper(), logging.INFO)
     if config.json:
@@ -121,7 +126,7 @@ def setup_logging(
     if to_file and config.target == "file":
         log_dir = _resolve_log_dir(settings, platform)
         log_dir.mkdir(parents=True, exist_ok=True)
-        log_path = log_dir / "nom.log"
+        log_path = log_dir / filename
         file_handler = RotatingFileHandler(
             log_path,
             maxBytes=config.max_bytes,

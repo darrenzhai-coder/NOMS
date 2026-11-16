@@ -138,17 +138,27 @@
         }
 
         /**
+         * 操作人标识（优先会话用户名，回退匿名）
+         */
+        _actor() {
+            const user = window.CURRENT_USER || {};
+            return user.username || user.name || 'anonymous';
+        }
+
+        /**
          * 确认预警
          */
         async handleAcknowledge(id) {
             try {
-                const response = await this.api.post(`/api/warnings/${id}/acknowledge`, {
-                    note: this._getHandleNote()
-                });
+                const by = encodeURIComponent(this._actor());
+                const response = await this.api.post(`/api/warnings/${id}/ack?by=${by}`, {});
 
                 if (response.code === 200) {
                     showToast('已确认', 'success');
                     this._closeHandleDialog();
+                    this.loadWarnings();
+                } else if (response.code === 409) {
+                    showToast('预警状态已变更，请刷新后重试', 'error');
                     this.loadWarnings();
                 } else {
                     showToast(response.message || '确认失败', 'error');
@@ -163,13 +173,15 @@
          */
         async handleResolve(id) {
             try {
-                const response = await this.api.post(`/api/warnings/${id}/resolve`, {
-                    note: this._getHandleNote()
-                });
+                const by = encodeURIComponent(this._actor());
+                const response = await this.api.post(`/api/warnings/${id}/resolve?by=${by}`, {});
 
                 if (response.code === 200) {
                     showToast('已解决', 'success');
                     this._closeHandleDialog();
+                    this.loadWarnings();
+                } else if (response.code === 409) {
+                    showToast('预警状态已变更，请刷新后重试', 'error');
                     this.loadWarnings();
                 } else {
                     showToast(response.message || '解决失败', 'error');

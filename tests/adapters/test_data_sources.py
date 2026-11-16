@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import csv
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from nom.adapters.data_source_registry import DataSourceRegistry
 from nom.adapters.live_file import LiveFileDataSource
-from nom.adapters.replay import ReplayDataSource, _DUCKDB_AVAILABLE
+from nom.adapters.replay import _DUCKDB_AVAILABLE, ReplayDataSource
 from nom.adapters.simulated import SimulatedDataSource
 from nom.domain.scenario import Metric, ScenarioKind, ScenarioSpec, SensorSpec
 from nom.ports.clock import Clock
@@ -28,6 +28,7 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 # 固定桩
 # ---------------------------------------------------------------------------
+
 
 class _FixedClock(Clock):
     def __init__(self, value: datetime) -> None:
@@ -50,7 +51,7 @@ class _FixedIdGen(IdGen):
         return value
 
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _CLOCK = _FixedClock(_NOW)
 _IDGEN = _FixedIdGen(("id1", "id2"))
 
@@ -58,6 +59,7 @@ _IDGEN = _FixedIdGen(("id1", "id2"))
 # ---------------------------------------------------------------------------
 # SimulatedDataSource
 # ---------------------------------------------------------------------------
+
 
 class TestSimulatedDataSource:
     def test_is_available_true(self) -> None:
@@ -74,7 +76,7 @@ class TestSimulatedDataSource:
             "unknown_equipment",
             (),
             _NOW,
-            datetime(2026, 11, 6, 13, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC),
         )
         assert isinstance(batch, TelemetryBatch)
         assert len(batch.points) == 0
@@ -97,6 +99,7 @@ class TestSimulatedDataSource:
 # ---------------------------------------------------------------------------
 # ReplayDataSource
 # ---------------------------------------------------------------------------
+
 
 class TestReplayDataSource:
     def test_is_available_depends_on_duckdb(self, tmp_path: Path) -> None:
@@ -130,6 +133,7 @@ class TestReplayDataSource:
 # ---------------------------------------------------------------------------
 # LiveFileDataSource
 # ---------------------------------------------------------------------------
+
 
 class TestLiveFileDataSource:
     def _make_csv(self, path: Path, rows: list[dict[str, str]]) -> None:
@@ -172,8 +176,8 @@ class TestLiveFileDataSource:
             ],
         )
         src = LiveFileDataSource(tmp_path, _CLOCK, _IDGEN)
-        start = datetime(2026, 11, 6, 11, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2026, 11, 6, 13, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 11, 6, 11, 0, 0, tzinfo=UTC)
+        end = datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC)
         batch = src.query("eq1", (), start, end)
         assert len(batch.points) == 2
         assert batch.points[0].sensor_id == "s1"
@@ -186,13 +190,23 @@ class TestLiveFileDataSource:
         self._make_csv(
             csv_path,
             [
-                {"sensor_id": "s1", "metric": "temperature", "observed_at": "2026-11-06T12:00:00", "value": "80"},
-                {"sensor_id": "s2", "metric": "pressure", "observed_at": "2026-11-06T12:00:00", "value": "1.5"},
+                {
+                    "sensor_id": "s1",
+                    "metric": "temperature",
+                    "observed_at": "2026-11-06T12:00:00",
+                    "value": "80",
+                },
+                {
+                    "sensor_id": "s2",
+                    "metric": "pressure",
+                    "observed_at": "2026-11-06T12:00:00",
+                    "value": "1.5",
+                },
             ],
         )
         src = LiveFileDataSource(tmp_path, _CLOCK, _IDGEN)
-        start = datetime(2026, 11, 6, 11, 0, 0, tzinfo=timezone.utc)
-        end = datetime(2026, 11, 6, 13, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 11, 6, 11, 0, 0, tzinfo=UTC)
+        end = datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC)
         batch = src.query("eq2", ("s1",), start, end)
         assert len(batch.points) == 1
         assert batch.points[0].sensor_id == "s1"
@@ -205,6 +219,7 @@ class TestLiveFileDataSource:
 # ---------------------------------------------------------------------------
 # DataSourceRegistry
 # ---------------------------------------------------------------------------
+
 
 class TestDataSourceRegistry:
     def test_get_returns_active(self) -> None:
@@ -252,6 +267,7 @@ class TestDataSourceRegistry:
 # DataSourceError
 # ---------------------------------------------------------------------------
 
+
 class TestDataSourceError:
     def test_construction(self) -> None:
         exc = DataSourceError("test", "message")
@@ -264,9 +280,11 @@ class TestDataSourceError:
         assert exc.message == "msg"
         assert exc.detail == {"key": "value"}
 
+
 # ---------------------------------------------------------------------------
 # 质量位契约（ADR-0007 §2/§3）
 # ---------------------------------------------------------------------------
+
 
 def _make_scenario() -> ScenarioSpec:
     return ScenarioSpec(
@@ -338,7 +356,7 @@ class TestReplayQualityContract:
             "eq1",
             (),
             _NOW,
-            datetime(2026, 11, 6, 13, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC),
         )
 
     def test_quality_present_is_passthrough(self, tmp_path: Path) -> None:

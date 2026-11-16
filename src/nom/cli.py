@@ -57,6 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument(
         "--restore", dest="restore", type=Path, metavar="BACKUP", help="从备份恢复后退出"
     )
+    parser.add_argument(
+        "--cleanup", dest="cleanup", action="store_true", help="执行一次分级保留清理后退出"
+    )
+    parser.add_argument(
+        "--dry-run", dest="dry_run", action="store_true", help="与 --cleanup 连用，只统计不删除"
+    )
     return parser
 
 
@@ -118,9 +124,19 @@ def _run_check(settings: Settings) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI 主入口，返回进程退出码。"""
+    """CLI 主入口，返回进程退出码。
+
+    ``nom service ...`` 分流到服务子命令（D-02、ADR-0006）；
+    其余参数与返回值保持单进程全功能模式不变。
+    """
+    argv_list = list(sys.argv[1:] if argv is None else argv)
+    if argv_list and argv_list[0] == "service":
+        from nom.services.cli import service_main
+
+        return service_main(argv_list[1:])
+
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv_list)
 
     # 配置加载前先给一个基础日志配置，保证错误可见（仅 stdout）。
     logging.basicConfig(level=logging.INFO, format=_LOG_FORMAT, stream=sys.stdout)
@@ -133,17 +149,22 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         return _run_check(settings)
+    if args.cleanup:
+        from nom.retention_cli import run_retention_cleanup
+
+        return run_retention_cleanup(settings, dry_run=bool(args.dry_run))
     if args.backup:
         from nom.bootstrap import run_backup
 
         return run_backup(settings)
     if args.restore is not None:
-        _LOGGER.error("--restore 将在 M2 交付（恢复流程），当前版本不执行任何写入")
-        return EXIT_UNIMPLEMENTED
+        from nom.bootstrap import run_restore
+
+        return run_restore(settings, args.restore)
 
     from nom.bootstrap import serve
 
-    return serve(settings)
+    return serve(settings, config_path=args.config)
 
 
 if __name__ == "__main__":  # pragma: no cover

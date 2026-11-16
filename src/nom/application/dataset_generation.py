@@ -40,12 +40,11 @@ DEFAULT_QUALITY = "good"
 # 时间与质量位辅助
 # ---------------------------------------------------------------------------
 
+
 def _require_epoch(value: datetime | None) -> datetime:
     """校验并归一化为 UTC 时间；缺失时失败而不是取运行时刻。"""
     if value is None:
-        raise ValueError(
-            "epoch_start 必须由调用方提供（来自场景 YAML），禁止使用运行时刻"
-        )
+        raise ValueError("epoch_start 必须由调用方提供（来自场景 YAML），禁止使用运行时刻")
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("epoch_start 必须带时区（UTC ISO 8601）")
     return value.astimezone(UTC)
@@ -53,9 +52,7 @@ def _require_epoch(value: datetime | None) -> datetime:
 
 def _require_quality(quality: str) -> str:
     if quality not in QUALITY_VALUES:
-        raise ValueError(
-            f"非法 quality: {quality!r}，允许值：{sorted(QUALITY_VALUES)}"
-        )
+        raise ValueError(f"非法 quality: {quality!r}，允许值：{sorted(QUALITY_VALUES)}")
     return quality
 
 
@@ -67,6 +64,7 @@ def _format_utc(value: datetime) -> str:
 # ---------------------------------------------------------------------------
 # 采样与行视图
 # ---------------------------------------------------------------------------
+
 
 def _sample_times(duration_seconds: int, interval_seconds: int) -> list[float]:
     """返回 ``[0, interval, 2*interval, ...)`` 且严格小于 duration 的采样时刻。"""
@@ -139,9 +137,7 @@ def _build_rows(
                 equipment_id=point.equipment_id,
                 sensor_id=point.sensor_id,
                 metric=point.metric.value,
-                observed_at=_format_utc(
-                    epoch_start + timedelta(seconds=point.t_seconds)
-                ),
+                observed_at=_format_utc(epoch_start + timedelta(seconds=point.t_seconds)),
                 value=float(point.value),
                 quality=point.quality,
                 unit=point.metric.unit(),
@@ -164,6 +160,7 @@ def _rows_sha256(rows: tuple[ParquetRow, ...]) -> str:
 # ---------------------------------------------------------------------------
 # 公开接口
 # ---------------------------------------------------------------------------
+
 
 def generate_dataset(
     scenario: ScenarioSpec,
@@ -189,9 +186,7 @@ def generate_dataset(
     """
     # 首版只实现 normal 场景；其余类型的生成规则待业务确认（M-03）。
     if scenario.kind != ScenarioKind.NORMAL:
-        raise ValueError(
-            f"首版仅支持 kind=normal 场景，实际为 kind={scenario.kind.value!r}"
-        )
+        raise ValueError(f"首版仅支持 kind=normal 场景，实际为 kind={scenario.kind.value!r}")
     validate_scenario_id(scenario.id)
     if not isinstance(seed, int):
         raise ValueError("seed 必须为整数")

@@ -5,16 +5,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
-from pathlib import Path
 
-from nom.adapters.fusion import Evidence, FusionResult
+from nom.adapters.fusion import FusionResult
 from nom.domain.fault import Severity
 from nom.domain.rule import RuleHit
-from nom.ports.clock import Clock
 
 __all__ = [
     "WarningStatus",
@@ -31,6 +28,7 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # 枚举
 # ---------------------------------------------------------------------------
+
 
 class WarningStatus(StrEnum):
     """预警状态。"""
@@ -52,6 +50,7 @@ class WarningType(StrEnum):
 # ---------------------------------------------------------------------------
 # 值对象：预警
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class Warning:
@@ -112,6 +111,7 @@ class Warning:
 # 值对象：预警报告
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class WarningReport:
     """预警报告（不可变）。"""
@@ -151,6 +151,7 @@ class WarningReport:
 # ---------------------------------------------------------------------------
 # 预警生成
 # ---------------------------------------------------------------------------
+
 
 def generate_warnings(
     rule_hits: tuple[RuleHit, ...],
@@ -199,9 +200,9 @@ def generate_warnings(
                     # 统一转为 UTC 时区
                     last_seen = existing.last_seen_at
                     if last_seen.tzinfo is None:
-                        last_seen = last_seen.replace(tzinfo=timezone.utc)
+                        last_seen = last_seen.replace(tzinfo=UTC)
                     if now.tzinfo is None:
-                        now_utc = now.replace(tzinfo=timezone.utc)
+                        now_utc = now.replace(tzinfo=UTC)
                     else:
                         now_utc = now
                     if (now_utc - last_seen).total_seconds() > cooldown_seconds:
@@ -259,9 +260,8 @@ def generate_warnings(
 # 预警确认/解决
 # ---------------------------------------------------------------------------
 
-def acknowledge_warning(
-    warning: Warning, handled_by: str, note: str
-) -> Warning:
+
+def acknowledge_warning(warning: Warning, handled_by: str, note: str) -> Warning:
     """确认预警（返回新实例，status=ACKNOWLEDGED）。"""
     return Warning(
         id=warning.id,

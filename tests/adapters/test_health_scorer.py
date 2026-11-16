@@ -5,9 +5,8 @@
 
 from __future__ import annotations
 
-import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -29,7 +28,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 class _FixedClock(Clock):
@@ -46,6 +45,7 @@ _WEIGHTS = HealthWeights(anomaly=25.0, fault_prob=25.0, life_consumed=25.0, rul_
 # ---------------------------------------------------------------------------
 # HealthLevel
 # ---------------------------------------------------------------------------
+
 
 class TestHealthLevel:
     def test_values(self) -> None:
@@ -64,6 +64,7 @@ class TestHealthLevel:
 # ---------------------------------------------------------------------------
 # HealthScore
 # ---------------------------------------------------------------------------
+
 
 class TestHealthScore:
     def test_construction(self) -> None:
@@ -105,6 +106,7 @@ class TestHealthScore:
 # compute_trend
 # ---------------------------------------------------------------------------
 
+
 class TestComputeTrend:
     def test_increasing(self) -> None:
         slope, direction = compute_trend((10.0, 20.0, 30.0, 40.0))
@@ -135,6 +137,7 @@ class TestComputeTrend:
 # compute_health_score
 # ---------------------------------------------------------------------------
 
+
 class TestComputeHealthScore:
     def test_normal(self) -> None:
         s = compute_health_score(0.1, 0.05, 0.2, 0.8, _WEIGHTS)
@@ -155,7 +158,9 @@ class TestComputeHealthScore:
         # 再极端
         s4 = compute_health_score(0.85, 0.85, 0.85, 0.15, _WEIGHTS)
         # (...)=0.85+0.85+0.85+0.85=3.4, score=100-21.25=78.75 → DEGRADED
-        assert s4.level == HealthLevel.DEGRADED, f"Expected DEGRADED, got {s4.level} with score {s4.score}"
+        assert s4.level == HealthLevel.DEGRADED, (
+            f"Expected DEGRADED, got {s4.level} with score {s4.score}"
+        )
 
     def test_critical(self) -> None:
         # 需要 score 40-59 → 6.25*(...) = 41-60 → (...) = 6.56-9.6
@@ -179,7 +184,10 @@ class TestComputeHealthScore:
         assert low.confidence > high.confidence
 
     def test_weights_sum_100(self) -> None:
-        assert _WEIGHTS.anomaly + _WEIGHTS.fault_prob + _WEIGHTS.life_consumed + _WEIGHTS.rul_low == 100.0
+        assert (
+            _WEIGHTS.anomaly + _WEIGHTS.fault_prob + _WEIGHTS.life_consumed + _WEIGHTS.rul_low
+            == 100.0
+        )
 
     def test_nan_returns_insufficient(self) -> None:
         s = compute_health_score(float("nan"), 0.0, 0.0, 1.0, _WEIGHTS)
@@ -199,6 +207,7 @@ class TestComputeHealthScore:
 # ---------------------------------------------------------------------------
 # HealthRepository
 # ---------------------------------------------------------------------------
+
 
 class TestHealthRepository:
     @pytest.fixture

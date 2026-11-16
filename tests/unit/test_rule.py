@@ -6,7 +6,7 @@ RuleSet 查询、RuleHit 不可变性。
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -26,7 +26,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 def _make_condition(
@@ -73,6 +73,7 @@ def _make_rule_set(*rules: Rule, version: str = "1.0.0") -> RuleSet:
 # ---------------------------------------------------------------------------
 # RuleCondition
 # ---------------------------------------------------------------------------
+
 
 class TestRuleCondition:
     def test_on_above_construction(self) -> None:
@@ -121,6 +122,7 @@ class TestRuleCondition:
 # ---------------------------------------------------------------------------
 # Rule.is_satisfied
 # ---------------------------------------------------------------------------
+
 
 class TestRuleIsSatisfied:
     def test_on_above_satisfied(self) -> None:
@@ -175,6 +177,7 @@ class TestRuleIsSatisfied:
 # ---------------------------------------------------------------------------
 # Rule
 # ---------------------------------------------------------------------------
+
 
 class TestRule:
     def test_construction(self) -> None:
@@ -235,6 +238,7 @@ class TestRule:
 # RuleSet
 # ---------------------------------------------------------------------------
 
+
 class TestRuleSet:
     def test_get_exists(self) -> None:
         rs = _make_rule_set(_make_rule("A"), _make_rule("B"))
@@ -280,6 +284,7 @@ class TestRuleSet:
 # ---------------------------------------------------------------------------
 # RuleHit
 # ---------------------------------------------------------------------------
+
 
 class TestRuleHit:
     def test_construction(self) -> None:

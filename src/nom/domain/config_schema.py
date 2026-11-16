@@ -15,7 +15,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-
 __all__ = [
     "ConfidenceThresholds",
     "HealthWeights",
@@ -23,6 +22,7 @@ __all__ = [
     "AnalysisParams",
     "DiagnosisConfig",
     "DomainConfig",
+    "ThresholdConfig",
     "validate_domain_config",
 ]
 
@@ -89,8 +89,12 @@ class HealthWeights:
         errors: list[str] = []
 
         # NaN / Inf 校验
-        for name, val in (("anomaly", self.anomaly), ("fault_prob", self.fault_prob),
-                          ("life_consumed", self.life_consumed), ("rul_low", self.rul_low)):
+        for name, val in (
+            ("anomaly", self.anomaly),
+            ("fault_prob", self.fault_prob),
+            ("life_consumed", self.life_consumed),
+            ("rul_low", self.rul_low),
+        ):
             if math.isnan(val):
                 errors.append(f"{name} 权重不能为 NaN")
             if math.isinf(val):
@@ -224,6 +228,36 @@ class DiagnosisConfig:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class ThresholdConfig:
+    """性能阈值配置（F-SYS-13）：stage_ms / api_p99_ms / db_write_tps 的 warning/critical。
+
+    所有阈值均为可选；未冻结时为 None，表示「待业务方拍板」。
+    """
+
+    stage_ms_warning: float | None = None
+    stage_ms_critical: float | None = None
+    api_p99_ms_warning: float | None = None
+    api_p99_ms_critical: float | None = None
+    db_write_tps_warning: float | None = None
+    db_write_tps_critical: float | None = None
+
+    def __post_init__(self) -> None:
+        errors: list[str] = []
+        for name in ("stage_ms", "api_p99_ms", "db_write_tps"):
+            warn_val = getattr(self, f"{name}_warning")
+            crit_val = getattr(self, f"{name}_critical")
+            if warn_val is None and crit_val is None:
+                continue
+            if warn_val is None or crit_val is None:
+                errors.append(f"{name}: warning 与 critical 必须同时为 None 或同时为数值")
+                continue
+            if not (0 < warn_val < crit_val):
+                errors.append(f"{name}: warning({warn_val}) 必须 > 0 且 < critical({crit_val})")
+        if errors:
+            raise ValueError(f"ThresholdConfig 校验失败: {'; '.join(errors)}")
+
+
 # ---------------------------------------------------------------------------
 # 值对象：领域配置（顶层聚合）
 # ---------------------------------------------------------------------------
@@ -231,17 +265,19 @@ class DiagnosisConfig:
 
 @dataclass(frozen=True, slots=True)
 class DomainConfig:
-    """领域层配置聚合根：diagnosis + quality_gate + analysis。"""
+    """领域层配置聚合根：diagnosis + quality_gate + analysis + performance。"""
 
     diagnosis: DiagnosisConfig
     quality_gate: QualityGateThresholds
     analysis: AnalysisParams
+    performance: ThresholdConfig | None = None
 
     def __repr__(self) -> str:
         return (
             f"DomainConfig(diagnosis={self.diagnosis}, "
             f"quality_gate={self.quality_gate}, "
-            f"analysis={self.analysis})"
+            f"analysis={self.analysis}, "
+            f"performance={self.performance})"
         )
 
 

@@ -5,13 +5,13 @@
 
 from __future__ import annotations
 
-import pytest
 import httpx
+import pytest
 
 pytestmark = pytest.mark.e2e
 
 
-# 10 个页面清单（与附录 B.1 一致）
+# 11 个页面清单（与附录 B.1 一致，含大屏全局监视页）
 PAGES = [
     "/login",
     "/dashboard",
@@ -23,6 +23,7 @@ PAGES = [
     "/reports",
     "/settings",
     "/self-check",
+    "/wallboard",
 ]
 
 # 静态资源清单
@@ -40,10 +41,16 @@ STATIC_ASSETS = [
     "/static/js/csrf.js",
 ]
 
-# 核心 API 清单
+# 核心 API 清单（T-24：不得断言不存在的路由）
 CORE_APIS = [
     "/api/health",
-    "/api/data-sources",
+]
+
+# 受保护 API：未认证必须 401（AC-SEC-01 / G03）
+PROTECTED_APIS = [
+    "/api/equipment",
+    "/api/warnings",
+    "/api/audit",
 ]
 
 
@@ -69,17 +76,22 @@ class TestSmoke:
         for asset in STATIC_ASSETS:
             with httpx.Client(base_url=self.base_url) as client:
                 response = client.get(asset)
-                assert response.status_code == 200, (
-                    f"静态资源 {asset} 返回 {response.status_code}"
-                )
+                assert response.status_code == 200, f"静态资源 {asset} 返回 {response.status_code}"
 
     def test_core_api_200(self):
         """核心 API 200（AC-01）"""
         for api in CORE_APIS:
             with httpx.Client(base_url=self.base_url) as client:
                 response = client.get(api)
-                assert response.status_code == 200, (
-                    f"核心 API {api} 返回 {response.status_code}"
+                assert response.status_code == 200, f"核心 API {api} 返回 {response.status_code}"
+
+    def test_protected_api_requires_auth(self):
+        """受保护 API 未认证返回 401（AC-SEC-01 / G03）"""
+        for api in PROTECTED_APIS:
+            with httpx.Client(base_url=self.base_url) as client:
+                response = client.get(api)
+                assert response.status_code == 401, (
+                    f"受保护 API {api} 未认证应返回 401，实际 {response.status_code}"
                 )
 
     def test_no_404(self):

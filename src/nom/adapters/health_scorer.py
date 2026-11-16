@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -28,6 +27,7 @@ __all__ = [
 # 枚举：健康等级
 # ---------------------------------------------------------------------------
 
+
 class HealthLevel(StrEnum):
     """健康等级。"""
 
@@ -41,6 +41,7 @@ class HealthLevel(StrEnum):
 # ---------------------------------------------------------------------------
 # 值对象：健康评分
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class HealthScore:
@@ -84,6 +85,7 @@ class HealthScore:
 # 趋势计算
 # ---------------------------------------------------------------------------
 
+
 def compute_trend(scores: tuple[float, ...]) -> tuple[float, str]:
     """计算趋势斜率与方向。
 
@@ -115,6 +117,7 @@ def compute_trend(scores: tuple[float, ...]) -> tuple[float, str]:
 # ---------------------------------------------------------------------------
 # 健康评分计算
 # ---------------------------------------------------------------------------
+
 
 def compute_health_score(
     anomaly_score: float,
@@ -204,6 +207,7 @@ def compute_health_score(
 # 健康仓储
 # ---------------------------------------------------------------------------
 
+
 class HealthRepository:
     """健康仓储（写 ``diagnosis`` 表的 health_score 字段）。
 
@@ -257,9 +261,7 @@ class HealthRepository:
             finally:
                 conn.close()
 
-    def get_latest(
-        self, eq_id: str, limit: int = 10
-    ) -> tuple[tuple[datetime, HealthScore], ...]:
+    def get_latest(self, eq_id: str, limit: int = 10) -> tuple[tuple[datetime, HealthScore], ...]:
         """查询最新的健康评分。"""
         import sqlite3
 

@@ -14,12 +14,18 @@ from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from nom.api.schemas.envelope import Envelope
+from nom.api.schemas.health import HealthCheckItem, ServiceHealth
 from nom.application.config import Settings
 from nom.application.errors import ErrorCode
 from nom.application.self_check import CheckReport
 from nom.ports.platform import Platform
 
-__all__ = ["PROBE_TOKEN_HEADER", "create_health_router"]
+__all__ = [
+    "PROBE_TOKEN_HEADER",
+    "build_health_payload",
+    "create_health_router",
+    "create_service_health_router",
+]
 
 _LOGGER = logging.getLogger("nom.api.health")
 
@@ -34,7 +40,7 @@ def _authorized(request: Request, probe_token: str | None) -> bool:
     return bool(supplied) and hmac.compare_digest(supplied, probe_token)
 
 
-def _build_payload(
+def build_health_payload(
     report: CheckReport,
     settings: Settings,
     platform: Platform,
@@ -85,11 +91,38 @@ def create_health_router(
         """
         report = await run_in_threadpool(collect)
         detailed = _authorized(request, probe_token)
-        payload = _build_payload(report, settings, platform, detailed=detailed)
+        payload = build_health_payload(report, settings, platform, detailed=detailed)
         if not report.ok:
             response.status_code = int(ErrorCode.UNAVAILABLE)
             _LOGGER.warning("健康检查未通过：%s", [item.name for item in report.failures])
             return Envelope.failure(ErrorCode.UNAVAILABLE, data=payload)
         return Envelope.success(payload)
+
+    return router
+
+
+def create_service_health_router(
+    *,
+    service_name: str,
+    port: int,
+    settings: Settings,
+    collect: Callable[[], CheckReport],
+):
+    """创建 ``GET /health``：每个服务进程的统一探针端点（D-02）。
+
+    与 ``/api/health`` 共用同一 ``collect``（即 ``nom --check`` 的实现）。
+    """
+    router = APIRouter(tags=["系统"])
+
+    @router.get("/health", response_model=ServiceHealth, summary="服务健康检查")
+    def health() -> ServiceHealth:
+        report = collect()
+        return ServiceHealth(
+            service=service_name,
+            port=port,
+            status="ok" if report.ok else "degraded",
+            version=settings.app.version,
+            checks=tuple(HealthCheckItem(name=item.name, ok=item.ok) for item in report.items),
+        )
 
     return router

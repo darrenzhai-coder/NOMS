@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from nom.ports.clock import Clock
@@ -85,7 +85,7 @@ class LiveFileDataSource(DataSource):
         points: list[DataPoint] = []
 
         try:
-            with open(file_path, "r", encoding=self._encoding) as f:
+            with open(file_path, encoding=self._encoding) as f:
                 reader = csv.DictReader(f)
                 for row in reader:
                     sensor_id = row.get("sensor_id", "")
@@ -98,7 +98,7 @@ class LiveFileDataSource(DataSource):
                         continue
                     # 统一转为 UTC 时区感知时间再比较
                     if obs_dt.tzinfo is None:
-                        obs_dt = obs_dt.replace(tzinfo=timezone.utc)
+                        obs_dt = obs_dt.replace(tzinfo=UTC)
                     if obs_dt < start or obs_dt >= end:
                         continue
                     metric = row.get("metric", "")
@@ -113,6 +113,7 @@ class LiveFileDataSource(DataSource):
                             observed_at=obs_dt,
                             value=value,
                             quality="unknown",
+                            time_source=getattr(self._clock, "time_source", "local"),
                         )
                     )
         except OSError as exc:

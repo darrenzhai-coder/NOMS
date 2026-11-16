@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +27,7 @@ def _read_json(path: Path) -> object:
 # ---------------------------------------------------------------------------
 # 1. 文件存在性与命名
 # ---------------------------------------------------------------------------
+
 
 def test_vendor_bundle_exists() -> None:
     p = STATIC / "js" / "vendor" / "three" / "three.bundle.min.js"
@@ -59,8 +59,12 @@ def test_vendor_license_exists() -> None:
 
 
 def test_model_files_exist() -> None:
-    for name in ["nuclear_plant.glb", "collision_proxies.glb",
-                 "equipment_mapping.json", "views.json"]:
+    for name in [
+        "nuclear_plant.glb",
+        "collision_proxies.glb",
+        "equipment_mapping.json",
+        "views.json",
+    ]:
         p = MODELS / name
         assert p.exists(), f"模型资产缺失: {p}"
 
@@ -75,9 +79,15 @@ def test_model_filenames_ascii() -> None:
 # 2. plant3d 模块无 ESM 语法
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("module", [
-    "plant3d.js", "plant3d_mapping.js", "plant3d_camera.js",
-])
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        "plant3d.js",
+        "plant3d_mapping.js",
+        "plant3d_camera.js",
+    ],
+)
 def test_plant3d_modules_no_esm(module: str) -> None:
     content = _read(STATIC / "js" / module)
     # 顶层 import/export 在 SPA 切页后会按经典脚本执行，必须禁止
@@ -94,6 +104,7 @@ def test_plant3d_modules_no_esm(module: str) -> None:
 # 3. 模板引用校验
 # ---------------------------------------------------------------------------
 
+
 def test_dashboard_uses_plant3d_script() -> None:
     content = _read(TEMPLATES / "dashboard.html")
     assert 'src="/static/js/plant3d.js' in content, "dashboard 未引用 plant3d.js"
@@ -102,7 +113,7 @@ def test_dashboard_uses_plant3d_script() -> None:
 
 def test_dashboard_has_plant3d_container() -> None:
     content = _read(TEMPLATES / "dashboard.html")
-    assert 'data-plant3d' in content, "缺少 data-plant3d 容器"
+    assert "data-plant3d" in content, "缺少 data-plant3d 容器"
     assert 'class="plant3d-viewport"' in content, "缺少 viewport"
     assert 'role="status"' in content, "缺少状态区 role"
 
@@ -110,8 +121,8 @@ def test_dashboard_has_plant3d_container() -> None:
 def test_dashboard_eq_name_is_button() -> None:
     content = _read(TEMPLATES / "dashboard.html")
     # 设备名称列应改为 button
-    assert '<button' in content, "设备名称未改为 button"
-    assert 'data-equipment-id' in content, "缺少 data-equipment-id"
+    assert "<button" in content, "设备名称未改为 button"
+    assert "data-equipment-id" in content, "缺少 data-equipment-id"
 
 
 def test_dashboard_no_module_type() -> None:
@@ -123,11 +134,14 @@ def test_dashboard_no_module_type() -> None:
 # 4. 设备映射 JSON 校验
 # ---------------------------------------------------------------------------
 
+
 def test_equipment_mapping_schema() -> None:
     data = _read_json(MODELS / "equipment_mapping.json")
     assert isinstance(data, dict), "mapping 应为对象"
     # v1.2 升级为 2.1（新增 device_alias_mapping 分离）
-    assert data.get("schemaVersion") in ("2.0", "2.1"), f"schemaVersion 错误: {data.get('schemaVersion')}"
+    assert data.get("schemaVersion") in ("2.0", "2.1"), (
+        f"schemaVersion 错误: {data.get('schemaVersion')}"
+    )
     equipment = data.get("equipment", [])
     assert isinstance(equipment, list), "equipment 应为数组"
     assert len(equipment) >= 180, f"设备数不足: {len(equipment)}"
@@ -178,6 +192,7 @@ def test_views_json_schema() -> None:
 # 5. 安全断言：无控制/下发类文案
 # ---------------------------------------------------------------------------
 
+
 def test_no_control_keywords_in_templates() -> None:
     forbidden = ["控制指令", "下发", "执行操作", "启动设备", "停机"]
     content = _read(TEMPLATES / "dashboard.html")
@@ -188,12 +203,17 @@ def test_no_control_keywords_in_templates() -> None:
 def test_no_status_color_in_3d_css() -> None:
     content = _read(STATIC / "css" / "pages.css")
     # 三维高亮应使用中性色，不得复用 fault/risk 色板
-    assert "--color-danger" not in content.split(".plant3d")[1:2][0] if len(content.split(".plant3d")) > 2 else True
+    assert (
+        "--color-danger" not in content.split(".plant3d")[1:2][0]
+        if len(content.split(".plant3d")) > 2
+        else True
+    )
 
 
 # ---------------------------------------------------------------------------
 # 6. app.js 清理钩子
 # ---------------------------------------------------------------------------
+
 
 def test_appjs_has_plant3d_cleanup() -> None:
     content = _read(STATIC / "js" / "app.js")
@@ -204,6 +224,7 @@ def test_appjs_has_plant3d_cleanup() -> None:
 # ---------------------------------------------------------------------------
 # 7. 设置页 display 分组
 # ---------------------------------------------------------------------------
+
 
 def test_settings_has_display_section() -> None:
     content = _read(TEMPLATES / "settings.html")

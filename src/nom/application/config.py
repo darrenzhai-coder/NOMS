@@ -10,6 +10,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from nom import __version__
+from nom.domain.config_schema import ThresholdConfig
+from nom.domain.retention import RetentionPolicy
 
 __all__ = [
     "AnalysisConfig",
@@ -19,11 +21,17 @@ __all__ = [
     "ConfigIssue",
     "DataConfig",
     "DiagnosisConfig",
+    "ExternalSourceConfig",
+    "ExternalSourcesConfig",
     "LoggingConfig",
     "PlatformConfig",
     "QualityGateConfig",
+    "RetentionConfig",
     "RulesConfig",
     "Settings",
+    "StorageConfig",
+    "ThresholdConfig",
+    "TimeSourceConfig",
 ]
 
 
@@ -71,15 +79,46 @@ class QualityGateConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class RetentionConfig:
+    """分级保留策略（ADR-0018）；``audit_days=0`` 表示审计数据永久保留。"""
+
+    time_series_days: int = 540
+    structured_days: int = 540
+    unstructured_days: int = 540
+    audit_days: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class TimeSourceConfig:
+    """时间源配置（F-SYS-10、ADR-0017）。"""
+
+    enabled: bool = True
+    servers: tuple[str, ...] = ()
+    max_offset_ms: float = 100.0
+    timeout_ms: int = 500
+
+
+@dataclass(frozen=True, slots=True)
 class DataConfig:
     """``data`` 段。"""
 
     db_path: Path = Path("db/nom.db")
     ts_dir: Path = Path("ts")
-    retention_days: int = 90
+    retention_days: int = 540
+    refueling_cycle_days: int = 540
+    retention: RetentionConfig = RetentionConfig()
     backup_dir: Path = Path("db/backups")
     backup_keep: int = 7
     quality_gate: QualityGateConfig = QualityGateConfig()
+
+    def to_retention_policy(self) -> RetentionPolicy:
+        """构造分级保留策略（ADR-0018）。"""
+        return RetentionPolicy(
+            time_series_days=self.retention.time_series_days,
+            structured_days=self.retention.structured_days,
+            unstructured_days=self.retention.unstructured_days,
+            audit_days=self.retention.audit_days,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +185,36 @@ class ConcurrencyConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class StorageConfig:
+    """``storage`` 段（F-DATA-07、ADR-0012）。"""
+
+    max_bytes: int | None = None  # None = 无限制
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalSourceConfig:
+    """单个外部数据源配置（F-DATA-05、ADR-0010）。"""
+
+    name: str = ""
+    type: str = ""  # dcs / third_party / file_drop
+    endpoint: str = ""
+    auth_token: str | None = None
+    whitelist: tuple[str, ...] = ()
+    poll_interval_ms: int = 5000
+    quality_fallback: str = "bad"
+    timeout_seconds: float = 10.0
+    options: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalSourcesConfig:
+    """sources 段：外部只读数据源族配置。"""
+
+    sources: tuple[ExternalSourceConfig, ...] = ()
+    enabled: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     """合并后的完整配置。"""
 
@@ -158,6 +227,10 @@ class Settings:
     logging: LoggingConfig = LoggingConfig()
     auth: AuthConfig = AuthConfig()
     concurrency: ConcurrencyConfig = ConcurrencyConfig()
+    storage: StorageConfig = StorageConfig()
+    external_sources: ExternalSourcesConfig = ExternalSourcesConfig()
+    time_source: TimeSourceConfig = TimeSourceConfig()
+    performance: ThresholdConfig | None = None
 
     def with_app(self, **changes: object) -> Settings:
         """返回替换 ``app`` 段字段后的新配置。"""
@@ -177,6 +250,24 @@ class Settings:
         data = self.data
         if data.retention_days <= 0:
             issues.append(ConfigIssue("data.retention_days", "必须为正整数"))
+        if data.refueling_cycle_days <= 0:
+            issues.append(ConfigIssue("data.refueling_cycle_days", "必须为正整数"))
+        elif data.retention_days < data.refueling_cycle_days:
+            issues.append(
+                ConfigIssue(
+                    "data.retention_days",
+                    f"({data.retention_days} 天) 低于换料周期折算值 "
+                    f"({data.refueling_cycle_days} 天)，拒绝启动",
+                )
+            )
+        if data.retention.time_series_days <= 0:
+            issues.append(ConfigIssue("data.retention.time_series_days", "必须为正整数"))
+        if data.retention.structured_days <= 0:
+            issues.append(ConfigIssue("data.retention.structured_days", "必须为正整数"))
+        if data.retention.unstructured_days <= 0:
+            issues.append(ConfigIssue("data.retention.unstructured_days", "必须为正整数"))
+        if data.retention.audit_days < 0:
+            issues.append(ConfigIssue("data.retention.audit_days", "不能为负"))
         if data.backup_keep <= 0:
             issues.append(ConfigIssue("data.backup_keep", "必须为正整数"))
         if not 0 <= data.quality_gate.jump_rate_limit <= 1:
@@ -212,4 +303,32 @@ class Settings:
             issues.append(ConfigIssue("concurrency.write_queue_timeout_ms", "必须为正整数"))
         if conc.diagnosis_parallel <= 0:
             issues.append(ConfigIssue("concurrency.diagnosis_parallel", "必须为正整数"))
+
+        sto = self.storage
+        if sto.max_bytes is not None and sto.max_bytes <= 0:
+            issues.append(ConfigIssue("storage.max_bytes", "必须为正整数或 null"))
+
+        ts_conf = self.time_source
+        if ts_conf.max_offset_ms <= 0:
+            issues.append(ConfigIssue("time_source.max_offset_ms", "必须为正数"))
+        if ts_conf.timeout_ms <= 0:
+            issues.append(ConfigIssue("time_source.timeout_ms", "必须为正整数"))
+        if any(not server.strip() for server in ts_conf.servers):
+            issues.append(ConfigIssue("time_source.servers", "不能包含空服务器名"))
+
+        # 外部数据源校验
+        for idx, src in enumerate(self.external_sources.sources):
+            prefix = f"external_sources.sources[{idx}]"
+            if not src.name:
+                issues.append(ConfigIssue(f"{prefix}.name", "不能为空"))
+            if src.type not in {"dcs", "third_party", "file_drop"}:
+                issues.append(ConfigIssue(f"{prefix}.type", "必须是 dcs/third_party/file_drop"))
+            if not src.endpoint:
+                issues.append(ConfigIssue(f"{prefix}.endpoint", "不能为空"))
+            if src.poll_interval_ms < 0:
+                issues.append(ConfigIssue(f"{prefix}.poll_interval_ms", "不能为负"))
+            if src.timeout_seconds <= 0:
+                issues.append(ConfigIssue(f"{prefix}.timeout_seconds", "必须为正数"))
+            if src.quality_fallback not in {"good", "suspect", "bad", "missing", "unknown"}:
+                issues.append(ConfigIssue(f"{prefix}.quality_fallback", "非法质量位"))
         return issues

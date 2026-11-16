@@ -31,10 +31,7 @@ SCENARIO_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 def validate_scenario_id(value: str) -> str:
     """校验 ``scenario.id`` 可作为文件名前缀；不合法时抛 ``ValueError``。"""
     if not isinstance(value, str) or not SCENARIO_ID_PATTERN.fullmatch(value):
-        raise ValueError(
-            f"非法 scenario.id：{value!r}；"
-            "必须匹配 ^[a-z0-9][a-z0-9_-]{0,63}$"
-        )
+        raise ValueError(f"非法 scenario.id：{value!r}；必须匹配 ^[a-z0-9][a-z0-9_-]{{0,63}}$")
     return value
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 from pathlib import Path
 
 from alembic import command
@@ -20,8 +21,21 @@ __all__ = [
     "upgrade_to_head",
 ]
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-ALEMBIC_DIR = _REPO_ROOT / "alembic"
+
+def _resource_root() -> Path:
+    """资源根目录：打包态为 PyInstaller 解包目录，开发态为仓库根。
+
+    PyInstaller onedir 把 datas（``alembic/``、``templates/`` 等）放进
+    ``_internal``，由 ``sys._MEIPASS`` 指向；此时不能再按源码相对路径推导，
+    否则 ``--restore``/首启迁移会因找不到 ``alembic/`` 而无法启动（M4-01-BUG）。
+    """
+    frozen_root = getattr(sys, "_MEIPASS", None)
+    if frozen_root:
+        return Path(frozen_root)
+    return Path(__file__).resolve().parents[3]
+
+
+ALEMBIC_DIR = _resource_root() / "alembic"
 
 
 def alembic_config(db_path: Path | None = None) -> Config:

@@ -6,14 +6,19 @@ RUL 点估计 + 区间 + 不可估计降级。
 from __future__ import annotations
 
 import math
-import random
-from collections.abc import Iterator
-from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 
-from nom.domain.dataset import RulLabel
+from nom.adapters.rul_math import (
+    _bootstrap_ci,
+    _compute_prediction_interval,
+    _compute_residual_std,
+    _compute_residuals,
+    _compute_uncertainty_interval,
+    _linear_fit,
+    evaluate_effectiveness,
+)
+from nom.adapters.rul_types import RulEstimate, RulStatus
 from nom.domain.run_to_failure import RunToFailureResult
 from nom.ports.clock import Clock
 
@@ -22,105 +27,10 @@ __all__ = [
     "RulEstimate",
     "estimate_rul",
     "estimate_rul_from_trajectory",
+    "evaluate_effectiveness",
     "RulRepository",
 ]
 
-
-# ---------------------------------------------------------------------------
-# 枚举：RUL 三态
-# ---------------------------------------------------------------------------
-
-class RulStatus(StrEnum):
-    """RUL 状态三态。"""
-
-    ESTIMATED = "estimated"
-    UNCERTAIN = "uncertain"
-    INSUFFICIENT = "insufficient"
-
-
-# ---------------------------------------------------------------------------
-# 值对象：RUL 估计
-# ---------------------------------------------------------------------------
-
-@dataclass(frozen=True, slots=True)
-class RulEstimate:
-    """RUL 估计（不可变）。"""
-
-    point_estimate: float | None  # 小时
-    lower_bound: float | None  # 小时
-    upper_bound: float | None  # 小时
-    status: RulStatus
-    confidence: float
-    degradation: float | None = None
-    method: str = "insufficient"
-
-    def is_estimated(self) -> bool:
-        return self.status == RulStatus.ESTIMATED
-
-    def is_uncertain(self) -> bool:
-        return self.status == RulStatus.UNCERTAIN
-
-    def is_insufficient(self) -> bool:
-        return self.status == RulStatus.INSUFFICIENT
-
-    def to_payload(self) -> dict[str, object]:
-        """返回用于入库的 payload 字典。"""
-        return {
-            "point_estimate": self.point_estimate,
-            "lower_bound": self.lower_bound,
-            "upper_bound": self.upper_bound,
-            "status": self.status.value,
-            "confidence": self.confidence,
-            "degradation": self.degradation,
-            "method": self.method,
-        }
-
-
-# ---------------------------------------------------------------------------
-# 趋势拟合（最小二乘法）
-# ---------------------------------------------------------------------------
-
-def _linear_fit(values: list[float]) -> tuple[float, float, float]:
-    """线性回归，返回 (slope, intercept, r2)。"""
-    n = len(values)
-    if n < 2:
-        return (0.0, values[0] if values else 0.0, 0.0)
-    x_mean = (n - 1) / 2.0
-    y_mean = sum(values) / n
-    numerator = sum((i - x_mean) * (v - y_mean) for i, v in enumerate(values))
-    denominator = sum((i - x_mean) ** 2 for i in range(n))
-    if denominator == 0:
-        return (0.0, y_mean, 0.0)
-    slope = numerator / denominator
-    intercept = y_mean - slope * x_mean
-    # R²
-    ss_res = sum((v - (slope * i + intercept)) ** 2 for i, v in enumerate(values))
-    ss_tot = sum((v - y_mean) ** 2 for v in values)
-    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
-    return (slope, intercept, r2)
-
-
-def _bootstrap_ci(
-    values: list[float], n_bootstrap: int = 100, seed: int = 42
-) -> tuple[float, float]:
-    """Bootstrap 重采样计算置信区间。"""
-    if len(values) < 3:
-        return (0.0, 0.0)
-    rng = random.Random(seed)
-    slopes = []
-    for _ in range(n_bootstrap):
-        sample = [rng.choice(values) for _ in range(len(values))]
-        slope, _, _ = _linear_fit(sample)
-        slopes.append(slope)
-    slopes.sort()
-    lo = slopes[int(n_bootstrap * 0.05)]
-    hi = slopes[int(n_bootstrap * 0.95)]
-    return (lo, hi)
-
-
-# ---------------------------------------------------------------------------
-# RUL 预测函数
-# ---------------------------------------------------------------------------
 
 def estimate_rul(
     health_scores: tuple[float, ...],
@@ -134,6 +44,7 @@ def estimate_rul(
     - 样本量 < 3：返回 INSUFFICIENT（AC-RUL-01）
     - linear_extrapolation：用最小二乘法拟合健康分趋势，外推到健康分=0
     - confidence：趋势 R²（拟合优度）
+    - 不确定度量化：Bootstrap 置信区间 + 残差标准差 + 预测区间
     """
     if len(health_scores) < 3 or design_life_hours <= 0:
         return RulEstimate(
@@ -143,6 +54,11 @@ def estimate_rul(
             status=RulStatus.INSUFFICIENT,
             confidence=0.0,
             method="insufficient",
+            uncertainty_interval=None,
+            confidence_level=confidence,
+            prediction_interval=None,
+            residual_std=None,
+            effective_samples=0,
         )
 
     # 过滤 NaN/inf
@@ -155,10 +71,16 @@ def estimate_rul(
             status=RulStatus.INSUFFICIENT,
             confidence=0.0,
             method="insufficient",
+            uncertainty_interval=None,
+            confidence_level=confidence,
+            prediction_interval=None,
+            residual_std=None,
+            effective_samples=0,
         )
 
     # 线性拟合
     slope, intercept, r2 = _linear_fit(valid_scores)
+    n = len(valid_scores)
 
     if slope >= 0:
         # 健康分上升或稳定，无法预测失效
@@ -169,11 +91,14 @@ def estimate_rul(
             status=RulStatus.UNCERTAIN,
             confidence=r2,
             method=method,
+            uncertainty_interval=None,
+            confidence_level=confidence,
+            prediction_interval=None,
+            residual_std=None,
+            effective_samples=n,
         )
 
     # 外推到 health_score = 0 的时间点
-    # score = slope * t + intercept = 0
-    # t = -intercept / slope
     if slope == 0:
         return RulEstimate(
             point_estimate=None,
@@ -182,31 +107,37 @@ def estimate_rul(
             status=RulStatus.UNCERTAIN,
             confidence=r2,
             method=method,
+            uncertainty_interval=None,
+            confidence_level=confidence,
+            prediction_interval=None,
+            residual_std=None,
+            effective_samples=n,
         )
 
     t_to_failure = -intercept / slope  # 索引单位
     # 转换为小时
+    hours_per_index = 24.0
     if len(timestamps) >= 2:
         time_span = (timestamps[-1] - timestamps[0]).total_seconds() / 3600.0
         if time_span > 0:
             hours_per_index = time_span / (len(timestamps) - 1)
-            rul_hours = t_to_failure * hours_per_index
-        else:
-            rul_hours = t_to_failure * 24.0  # 默认 24 小时/索引
-    else:
-        rul_hours = t_to_failure * 24.0
+    rul_hours = t_to_failure * hours_per_index
+
+    # 残差分析
+    residuals = _compute_residuals(valid_scores, slope, intercept)
+    residual_std = _compute_residual_std(residuals)
 
     # Bootstrap 置信区间
     slope_lo, slope_hi = _bootstrap_ci(valid_scores)
-    if slope_lo < 0 and slope_hi < 0:
-        rul_lo = -intercept / slope_hi  # 更陡 → 更短 RUL
-        rul_hi = -intercept / slope_lo  # 更平缓 → 更长 RUL
-        if len(timestamps) >= 2:
-            rul_lo *= hours_per_index
-            rul_hi *= hours_per_index
-    else:
-        rul_lo = rul_hours * 0.5
-        rul_hi = rul_hours * 1.5
+    uncertainty_interval = _compute_uncertainty_interval(
+        rul_hours, slope_lo, slope_hi, intercept, hours_per_index
+    )
+    rul_lo, rul_hi = uncertainty_interval
+
+    # 预测区间（含残差不确定性）
+    prediction_interval = _compute_prediction_interval(
+        rul_hours, residual_std, hours_per_index, confidence
+    )
 
     rul_hours = max(0.0, rul_hours)
     rul_lo = max(0.0, rul_lo)
@@ -219,6 +150,11 @@ def estimate_rul(
         status=RulStatus.ESTIMATED,
         confidence=r2,
         method=method,
+        uncertainty_interval=uncertainty_interval,
+        confidence_level=confidence,
+        prediction_interval=prediction_interval,
+        residual_std=residual_std,
+        effective_samples=n,
     )
 
 
@@ -240,6 +176,11 @@ def estimate_rul_from_trajectory(
             status=RulStatus.UNCERTAIN,
             confidence=0.5,
             method="trajectory",
+            uncertainty_interval=None,
+            confidence_level=0.95,
+            prediction_interval=None,
+            residual_std=None,
+            effective_samples=len(trajectory.points),
         )
 
     rul = trajectory.failure_time_hours - current_t
@@ -253,12 +194,13 @@ def estimate_rul_from_trajectory(
         status=RulStatus.ESTIMATED,
         confidence=0.9,
         method="trajectory",
+        uncertainty_interval=(rul * 0.8, rul * 1.2),
+        confidence_level=0.95,
+        prediction_interval=(rul * 0.7, rul * 1.3),
+        residual_std=rul * 0.1,
+        effective_samples=len(trajectory.points),
     )
 
-
-# ---------------------------------------------------------------------------
-# RUL 仓储
-# ---------------------------------------------------------------------------
 
 class RulRepository:
     """RUL 仓储（写 ``diagnosis`` 表的 rul 字段）。
@@ -314,9 +256,7 @@ class RulRepository:
             finally:
                 conn.close()
 
-    def get_latest(
-        self, eq_id: str, limit: int = 10
-    ) -> tuple[tuple[datetime, RulEstimate], ...]:
+    def get_latest(self, eq_id: str, limit: int = 10) -> tuple[tuple[datetime, RulEstimate], ...]:
         """查询最新的 RUL 估计。"""
         import sqlite3
 

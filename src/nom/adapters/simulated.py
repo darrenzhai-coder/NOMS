@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import random
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
 from nom.domain.scenario import (
     DegradationFunction,
@@ -24,7 +23,6 @@ from nom.ports.clock import Clock
 from nom.ports.data_source import (
     DataPoint,
     DataSource,
-    DataSourceError,
     DataSourceKind,
     TelemetryBatch,
 )
@@ -46,6 +44,7 @@ _SCENARIO_TO_DEGRADATION: dict[ScenarioKind, DegradationKind] = {
 # 内部状态
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class _SimulatedSensorState:
     """仿真测点状态（不可变）。"""
@@ -62,6 +61,7 @@ class _SimulatedSensorState:
 # ---------------------------------------------------------------------------
 # 仿真数据源
 # ---------------------------------------------------------------------------
+
 
 class SimulatedDataSource(DataSource):
     """仿真数据源。
@@ -167,13 +167,13 @@ class SimulatedDataSource(DataSource):
 
                 observed_at = datetime.fromtimestamp(t)
                 points.append(
-                DataPoint(
-                    sensor_id=sid,
-                    metric=st.spec.metric.value,
-                    observed_at=observed_at,
-                    value=value,
-                    quality="good",
-                )
+                    DataPoint(
+                        sensor_id=sid,
+                        metric=st.spec.metric.value,
+                        observed_at=observed_at,
+                        value=value,
+                        quality="good",
+                    )
                 )
                 t += st.spec.sampling_interval_seconds
 

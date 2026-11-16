@@ -60,9 +60,7 @@ class FilesystemDatasetPublisher:
 
         # 先检查全部冲突，避免只写入一半产物。
         if target_parquet.exists() and not force:
-            raise FileExistsError(
-                f"目标已存在：{target_parquet}；如需覆盖请显式使用 --force"
-            )
+            raise FileExistsError(f"目标已存在：{target_parquet}；如需覆盖请显式使用 --force")
         if (
             target_schema is not None
             and target_schema.is_file()
@@ -70,8 +68,7 @@ class FilesystemDatasetPublisher:
             and not force
         ):
             raise FileExistsError(
-                f"目标 schema.json 已存在且内容不同：{target_schema}；"
-                "如需覆盖请显式使用 --force"
+                f"目标 schema.json 已存在且内容不同：{target_schema}；如需覆盖请显式使用 --force"
             )
 
         overwritten = target_parquet.exists()
@@ -106,13 +103,9 @@ class FilesystemDatasetPublisher:
         try:
             table = pq.read_table(parquet_path, columns=["equipment_id"])
         except Exception as exc:
-            raise ValueError(
-                f"读取 equipment_id 列失败：{parquet_path}: {exc}"
-            ) from exc
+            raise ValueError(f"读取 equipment_id 列失败：{parquet_path}: {exc}") from exc
         values = {
-            str(value)
-            for value in table.column("equipment_id").to_pylist()
-            if value is not None
+            str(value) for value in table.column("equipment_id").to_pylist() if value is not None
         }
         if not values:
             raise ValueError(f"产物缺少有效 equipment_id：{parquet_path}")

@@ -7,12 +7,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-
-from nom.domain.fault import Severity
-from nom.ports.clock import Clock
 
 from nom.adapters.fusion import (
     DiagnosisStatus,
@@ -20,6 +16,8 @@ from nom.adapters.fusion import (
     FusionResult,
     RuleHitEvidence,
 )
+from nom.domain.fault import Severity
+from nom.ports.clock import Clock
 
 __all__ = ["DiagnosisRepository"]
 

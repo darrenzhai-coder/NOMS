@@ -1,0 +1,64 @@
+# 外部只读数据源配置（F-DATA-05、ADR-0010、GB/T 46129 6.1.2.4）
+#
+# 所有适配器只读，不写回外部系统。
+# 连接失败 / 超时 / 越权统一抛 DataSourceError，质量位记 bad。
+#
+# 字段说明：
+#   name: 数据源唯一标识
+#   type: 数据源类型（dcs / third_party / file_drop）
+#   endpoint: 连接端点（URL 或本地路径）；支持 ${DATA_DIR} 占位符
+#   auth: 认证配置（仅 token，不存密码）
+#   whitelist: 允许访问的点位 / 端点 / 文件后缀（空表示全部）
+#   poll_interval_ms: 轮询间隔（毫秒），0 表示事件驱动
+#   quality_fallback: 质量位回退值（good/suspect/bad/missing/unknown）
+#   timeout_seconds: 超时秒数
+#   options: 适配器专属配置
+
+sources:
+  # DCS / OPC-UA 只读订阅
+  - name: dcs_main
+    type: dcs
+    endpoint: "opc.tcp://10.0.1.10:4840"
+    auth:
+      token: null
+    whitelist:
+      - "ns=2;s=temp_001"
+      - "ns=2;s=pressure_002"
+      - "ns=2;s=flow_*"
+    poll_interval_ms: 1000
+    quality_fallback: bad
+    timeout_seconds: 5.0
+    options:
+      protocol: opcua
+      stub_mode: "true"  # 骨架模式：启用仿真数据
+
+  # 第三方 REST API 只读接入
+  - name: third_party_plant
+    type: third_party
+    endpoint: "https://plant-api.example.com/v1/"
+    auth:
+      token: "${THIRD_PARTY_TOKEN}"
+    whitelist:
+      - "sensor/temp_*"
+      - "sensor/pressure_*"
+    poll_interval_ms: 10000
+    quality_fallback: bad
+    timeout_seconds: 15.0
+    options:
+      response_format: json  # json | parquet | csv
+      time_range_param: "range"
+
+  # 文件拖放监控
+  - name: file_incoming
+    type: file_drop
+    endpoint: "${DATA_DIR}/incoming"
+    auth:
+      token: null
+    whitelist:
+      - ".parquet"
+      - ".csv"
+    poll_interval_ms: 0  # 事件驱动（watchdog）
+    quality_fallback: bad
+    timeout_seconds: 30.0
+    options:
+      encoding: utf-8

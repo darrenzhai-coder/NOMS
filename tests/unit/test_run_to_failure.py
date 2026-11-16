@@ -6,24 +6,22 @@ TrajectoryPoint、RunToFailureResult、generate_dataset_from_trajectories、边�
 
 from __future__ import annotations
 
-import random
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
-from nom.domain.dataset import GeneratedDataset
+from nom.domain.run_to_failure import (
+    FailureCriterion,
+    RunToFailureResult,
+    RunToFailureSpec,
+    TrajectoryPoint,
+    generate_dataset_from_trajectories,
+    generate_trajectory,
+)
 from nom.domain.scenario import (
     DegradationKind,
     Metric,
     SensorSpec,
-)
-from nom.domain.run_to_failure import (
-    FailureCriterion,
-    RunToFailureSpec,
-    RunToFailureResult,
-    TrajectoryPoint,
-    generate_dataset_from_trajectories,
-    generate_trajectory,
 )
 
 pytestmark = pytest.mark.unit
@@ -33,7 +31,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 def _make_spec(
@@ -70,6 +68,7 @@ def _make_sensor_spec() -> SensorSpec:
 # RunToFailureSpec
 # ---------------------------------------------------------------------------
 
+
 class TestRunToFailureSpec:
     def test_construction(self) -> None:
         spec = _make_spec()
@@ -104,6 +103,7 @@ class TestRunToFailureSpec:
 # ---------------------------------------------------------------------------
 # generate_trajectory
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateTrajectory:
     def test_linear_fails_within_design_life(self) -> None:
@@ -186,6 +186,7 @@ class TestGenerateTrajectory:
 # TrajectoryPoint
 # ---------------------------------------------------------------------------
 
+
 class TestTrajectoryPoint:
     def test_t_zero_degradation_zero(self) -> None:
         p = TrajectoryPoint(t_seconds=0.0, degradation=0.0, is_terminal=False)
@@ -209,6 +210,7 @@ class TestTrajectoryPoint:
 # ---------------------------------------------------------------------------
 # RunToFailureResult
 # ---------------------------------------------------------------------------
+
 
 class TestRunToFailureResult:
     def _make_result(self, failure_time: float | None = 0.0) -> RunToFailureResult:
@@ -246,15 +248,14 @@ class TestRunToFailureResult:
 
     def test_rul_at_no_points(self) -> None:
         spec = _make_spec()
-        r = RunToFailureResult(
-            spec=spec, points=(), failure_time_hours=None, total_points=0
-        )
+        r = RunToFailureResult(spec=spec, points=(), failure_time_hours=None, total_points=0)
         assert r.rul_at(0.0) is None
 
 
 # ---------------------------------------------------------------------------
 # generate_dataset_from_trajectories
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateDatasetFromTrajectories:
     def test_output_size(self) -> None:
@@ -301,6 +302,7 @@ class TestGenerateDatasetFromTrajectories:
 # ---------------------------------------------------------------------------
 # 边界值
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_empty_equipment_ids_returns_empty(self) -> None:

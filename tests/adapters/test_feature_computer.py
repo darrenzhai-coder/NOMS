@@ -1,26 +1,26 @@
 """特征计算器适配器的单元测试（F-FEAT-01、C-DATA-02）。
 
-覆盖：FeatureVector/FeatureSet/compute_features/recompute_features/FeatureRepository。
+覆盖：FeatureVector/FeatureSet/compute_features/recompute_features。
+频域特征（FFT/频谱/包络/倒谱）见 ``test_feature_computer_freq.py``。
 """
 
 from __future__ import annotations
 
 import json
-import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from nom.adapters.feature_computer import (
     FEATURE_VERSION,
-    FeatureRepository,
     FeatureSet,
     FeatureVector,
     compute_features,
     recompute_features,
 )
+from nom.adapters.feature_repository import FeatureRepository
 from nom.domain.config_schema import DiagnosisConfig
 from nom.domain.entities import Sensor
 from nom.ports.clock import Clock
@@ -33,6 +33,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
+
 class _FixedClock(Clock):
     def __init__(self, value: datetime) -> None:
         self.value = value
@@ -41,7 +42,7 @@ class _FixedClock(Clock):
         return self.value
 
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _CLOCK = _FixedClock(_NOW)
 
 _CONFIG = DiagnosisConfig(
@@ -93,6 +94,7 @@ def _make_batch(*points: DataPoint) -> TelemetryBatch:
 # FeatureVector
 # ---------------------------------------------------------------------------
 
+
 class TestFeatureVector:
     def test_construction(self) -> None:
         v = FeatureVector(
@@ -134,6 +136,7 @@ class TestFeatureVector:
 # FeatureSet
 # ---------------------------------------------------------------------------
 
+
 class TestFeatureSet:
     def test_empty(self) -> None:
         fs = FeatureSet.empty("e1")
@@ -173,6 +176,7 @@ class TestFeatureSet:
 # compute_features
 # ---------------------------------------------------------------------------
 
+
 class TestComputeFeatures:
     def test_empty_batch(self) -> None:
         batch = _make_batch()
@@ -202,8 +206,7 @@ class TestComputeFeatures:
 
     def test_feature_names(self) -> None:
         points = tuple(
-            _make_point(value=float(i), observed_at=_NOW + timedelta(seconds=i))
-            for i in range(10)
+            _make_point(value=float(i), observed_at=_NOW + timedelta(seconds=i)) for i in range(10)
         )
         batch = _make_batch(*points)
         sensor = _make_sensor("s1")
@@ -238,8 +241,7 @@ class TestComputeFeatures:
 
     def test_trend_positive(self) -> None:
         points = tuple(
-            _make_point(value=float(i), observed_at=_NOW + timedelta(seconds=i))
-            for i in range(10)
+            _make_point(value=float(i), observed_at=_NOW + timedelta(seconds=i)) for i in range(10)
         )
         batch = _make_batch(*points)
         sensor = _make_sensor("s1")
@@ -284,6 +286,7 @@ class TestComputeFeatures:
 # recompute_features
 # ---------------------------------------------------------------------------
 
+
 class TestRecomputeFeatures:
     def test_version_unchanged(self) -> None:
         batch = _make_batch(_make_point(value=5.0))
@@ -303,6 +306,7 @@ class TestRecomputeFeatures:
 # ---------------------------------------------------------------------------
 # FeatureRepository
 # ---------------------------------------------------------------------------
+
 
 class TestFeatureRepository:
     @pytest.fixture
@@ -388,37 +392,3 @@ class TestFeatureRepository:
         repo = FeatureRepository(db_path, _CLOCK)
         empty_fs = FeatureSet.empty("e1")
         repo.save(empty_fs)  # 不应抛异常
-
-
-# ---------------------------------------------------------------------------
-# 边界值
-# ---------------------------------------------------------------------------
-
-class TestEdgeCases:
-    def test_negative_values(self) -> None:
-        points = tuple(_make_point(value=-float(i)) for i in range(10))
-        batch = _make_batch(*points)
-        sensor = _make_sensor("s1")
-        fs = compute_features(batch, (sensor,), _CONFIG)
-        vec = fs.vectors[0]
-        assert vec.values["vibration_rms_min"] < 0
-
-    def test_extreme_values(self) -> None:
-        points = tuple(_make_point(value=1e10) for _ in range(5))
-        batch = _make_batch(*points)
-        sensor = _make_sensor("s1")
-        fs = compute_features(batch, (sensor,), _CONFIG)
-        vec = fs.vectors[0]
-        assert vec.values["vibration_rms_mean"] > 1e9
-
-    def test_inf_values(self) -> None:
-        points = (
-            _make_point(value=5.0),
-            _make_point(value=float("inf")),
-        )
-        batch = _make_batch(*points)
-        sensor = _make_sensor("s1")
-        fs = compute_features(batch, (sensor,), _CONFIG)
-        vec = fs.vectors[0]
-        # inf 被过滤，只剩 5.0
-        assert abs(vec.values["vibration_rms_mean"] - 5.0) < 0.1

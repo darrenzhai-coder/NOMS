@@ -76,6 +76,7 @@ def _scenario(
 # 行数与确定性
 # ---------------------------------------------------------------------------
 
+
 def test_row_count_is_predictable() -> None:
     dataset = generate_dataset(_scenario(), 42, epoch_start=_EPOCH)
     # duration=180 / interval=60 -> 3 个时刻；2 个测点 -> 6 行。
@@ -117,6 +118,7 @@ def test_manifest_fields() -> None:
 # ---------------------------------------------------------------------------
 # 行视图与质量位
 # ---------------------------------------------------------------------------
+
 
 def test_rows_have_exactly_seven_columns() -> None:
     dataset = generate_dataset(_scenario(), 42, epoch_start=_EPOCH)
@@ -163,6 +165,7 @@ def test_normal_scenario_has_no_fault_marker() -> None:
 # ---------------------------------------------------------------------------
 # 正常基线（baseline）
 # ---------------------------------------------------------------------------
+
 
 def test_zero_noise_value_equals_baseline() -> None:
     sensor = SensorSpec.from_metric(
@@ -239,6 +242,7 @@ def test_missing_baseline_is_rejected() -> None:
 # 首版场景约束（M-03/M-04/M-05）
 # ---------------------------------------------------------------------------
 
+
 def test_non_normal_kind_is_rejected() -> None:
     scenario = _scenario(kind=ScenarioKind.GRADUAL, fault_mode_code="BEARING_WEAR")
     with pytest.raises(ValueError, match="normal") as exc_info:
@@ -271,6 +275,7 @@ def test_invalid_scenario_id_is_rejected(scenario_id: str) -> None:
 # 输入校验
 # ---------------------------------------------------------------------------
 
+
 def test_invalid_quality_is_rejected() -> None:
     with pytest.raises(ValueError, match="quality"):
         generate_dataset(_scenario(), 42, epoch_start=_EPOCH, quality="degraded")
@@ -284,13 +289,16 @@ def test_missing_epoch_start_is_rejected() -> None:
 def test_naive_epoch_start_is_rejected() -> None:
     with pytest.raises(ValueError, match="时区"):
         generate_dataset(
-            _scenario(), 42, epoch_start=datetime(2026, 1, 1)  # noqa: DTZ001
+            _scenario(),
+            42,
+            epoch_start=datetime(2026, 1, 1),  # noqa: DTZ001
         )
 
 
 # ---------------------------------------------------------------------------
 # 端口契约（内存 FakeWriter）
 # ---------------------------------------------------------------------------
+
 
 class FakeWriter:
     """内存写入器：只记录调用并返回确定性摘要。"""

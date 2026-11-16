@@ -29,6 +29,7 @@ __all__ = [
 # 枚举：场景类型
 # ---------------------------------------------------------------------------
 
+
 class ScenarioKind(StrEnum):
     """仿真场景类型。"""
 
@@ -41,6 +42,7 @@ class ScenarioKind(StrEnum):
 # ---------------------------------------------------------------------------
 # 枚举：指标类型（与文档 §4.4 数据字典 7 个指标一一对应）
 # ---------------------------------------------------------------------------
+
 
 class Metric(StrEnum):
     """监测指标类型（数据字典 §4.4）。"""
@@ -101,6 +103,7 @@ _METRIC_RANGES_MAX: dict[Metric, float] = {
 # 值对象：测点规格
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class SensorSpec:
     """测点规格（不可变）。
@@ -121,19 +124,14 @@ class SensorSpec:
 
     def __post_init__(self) -> None:
         if self.range_min >= self.range_max:
-            raise ValueError(
-                f"range_min({self.range_min}) 必须 < range_max({self.range_max})"
-            )
+            raise ValueError(f"range_min({self.range_min}) 必须 < range_max({self.range_max})")
         if self.sampling_interval_seconds <= 0:
             raise ValueError("sampling_interval_seconds 必须 > 0")
         if self.noise_amplitude < 0:
             raise ValueError("noise_amplitude 必须 ≥ 0")
-        if self.baseline is not None and not (
-            self.range_min <= self.baseline <= self.range_max
-        ):
+        if self.baseline is not None and not (self.range_min <= self.baseline <= self.range_max):
             raise ValueError(
-                f"baseline({self.baseline}) 必须在量程 "
-                f"[{self.range_min}, {self.range_max}] 内"
+                f"baseline({self.baseline}) 必须在量程 [{self.range_min}, {self.range_max}] 内"
             )
 
     @staticmethod
@@ -170,6 +168,7 @@ class SensorSpec:
 # 值对象：仿真场景规格
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class ScenarioSpec:
     """仿真场景规格（不可变）。
@@ -198,9 +197,7 @@ class ScenarioSpec:
             raise ValueError("duration_seconds 必须 > 0")
         if self.kind in (ScenarioKind.GRADUAL, ScenarioKind.ABRUPT):
             if not self.fault_mode_code:
-                raise ValueError(
-                    f"{self.kind.value} 场景必须指定 fault_mode_code"
-                )
+                raise ValueError(f"{self.kind.value} 场景必须指定 fault_mode_code")
         elif self.kind == ScenarioKind.NORMAL and self.fault_mode_code is not None:
             raise ValueError("NORMAL 场景不能指定 fault_mode_code")
 
@@ -208,6 +205,7 @@ class ScenarioSpec:
 # ---------------------------------------------------------------------------
 # 接口：退化函数
 # ---------------------------------------------------------------------------
+
 
 @runtime_checkable
 class DegradationFunction(Protocol):
@@ -220,13 +218,13 @@ class DegradationFunction(Protocol):
     负时间返回 0；超过失效阈值返回 1。
     """
 
-    def evaluate(self, t_seconds: float, params: dict[str, float]) -> float:
-        ...
+    def evaluate(self, t_seconds: float, params: dict[str, float]) -> float: ...
 
 
 # ---------------------------------------------------------------------------
 # 退化函数实现（纯函数 / 固定种子可复现）
 # ---------------------------------------------------------------------------
+
 
 class _LinearDegradation:
     """LINEAR: f(t) = min(1, t / T), T = params["timescale"]。"""
@@ -303,6 +301,7 @@ class _RandomWalkDegradation:
 # ---------------------------------------------------------------------------
 # 枚举：退化函数类型 + 解析
 # ---------------------------------------------------------------------------
+
 
 class DegradationKind(StrEnum):
     """退化函数类型。"""

@@ -1,6 +1,13 @@
-"""Windows 产物冒烟（AC-01）。
+"""Windows 产物冒烟（AC-01、C-TEST-06）。
 
 仅在 Windows 上运行；产物路径见 ``conftest.py``。
+
+测试项：
+1. 启动服务并等待 /api/health 就绪
+2. 10 个页面返回 200
+3. /static/** 资源返回 200
+4. 核心 API 返回 200
+5. --check 只读自检返回 0
 """
 
 from __future__ import annotations
@@ -19,7 +26,7 @@ pytestmark = pytest.mark.skipif(
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_windows_artifact_smoke(
+def test_windows_smoke(
     windows_artifact: Path,
     free_port: int,
     tmp_path: Path,
@@ -40,7 +47,11 @@ def test_windows_artifact_smoke(
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=300,
         check=False,
     )
-    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    assert result.returncode == 0, (
+        f"Windows 冒烟测试失败\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )

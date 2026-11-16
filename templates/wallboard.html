@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+
+{% block title %}全局监视 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="wallboard" id="wallboard-root">
+    <!-- 顶部状态栏 -->
+    <header class="wallboard-header">
+        <div class="wallboard-brand">
+            <span class="wallboard-logo">⚛️</span>
+            <h1 class="wallboard-title">核电智能运维平台 · 全局监视</h1>
+        </div>
+        <div class="wallboard-meta">
+            <span class="wallboard-time" id="wallboard-time">--:--:--</span>
+            <span class="wallboard-date" id="wallboard-date">----/--/--</span>
+            <span class="wallboard-connection" id="wallboard-connection" data-state="connected">
+                <span class="connection-dot"></span>
+                <span class="connection-text">已连接</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- 1920 宽度校验提示（非 1920 时显示） -->
+    <div class="wallboard-resolution-warning" id="resolution-warning" hidden>
+        <span class="warning-icon">⚠️</span>
+        <span class="warning-text">当前分辨率 <span id="current-resolution">-</span>，推荐 1920×1080 以获得最佳大屏体验</span>
+    </div>
+
+    <!-- 四态容器 -->
+    <div id="wallboard-state" class="state-container" data-state="loading">
+        <div class="state-loading">加载中...</div>
+        <div class="state-empty">暂无数据</div>
+        <div class="state-error">加载失败</div>
+        <div class="state-forbidden">无权限访问</div>
+    </div>
+
+    <!-- 主内容区：KPI + 轮播区 -->
+    <div class="wallboard-main">
+        <!-- KPI 指标条（大屏紧凑型） -->
+        <div class="kpi-bar kpi-bar-wallboard">
+            <div class="kpi-item">
+                <span class="kpi-value" id="kpi-total">-</span>
+                <span class="kpi-label">设备总数</span>
+            </div>
+            <div class="kpi-item">
+                <span class="kpi-value kpi-success" id="kpi-running">-</span>
+                <span class="kpi-label">运行中</span>
+            </div>
+            <div class="kpi-item">
+                <span class="kpi-value" id="kpi-health">-</span>
+                <span class="kpi-label">平均健康分</span>
+            </div>
+            <div class="kpi-item">
+                <span class="kpi-value kpi-warning" id="kpi-warnings">-</span>
+                <span class="kpi-label">活跃预警</span>
+            </div>
+            <div class="kpi-item">
+                <span class="kpi-value" id="kpi-fault">-</span>
+                <span class="kpi-label">故障设备</span>
+            </div>
+        </div>
+
+        <!-- 轮播区 -->
+        <div class="wallboard-carousel">
+            <!-- 轮播项 1：健康分布 + 健康趋势 -->
+            <div class="carousel-slide" data-slide="0">
+                <div class="wallboard-grid wallboard-grid-2">
+                    <div class="chart-block">
+                        <h2 class="section-title">健康分布</h2>
+                        <div class="chart-container chart-md">
+                            <canvas id="health-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-block">
+                        <h2 class="section-title">健康趋势</h2>
+                        <div class="chart-container chart-md">
+                            <canvas id="trend-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 轮播项 2：预警等级统计 -->
+            <div class="carousel-slide" data-slide="1">
+                <div class="wallboard-grid wallboard-grid-1">
+                    <div class="chart-block">
+                        <h2 class="section-title">预警等级统计</h2>
+                        <div id="warning-stats" class="warning-bar warning-bar-wallboard"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 轮播项 3：关注设备列表 -->
+            <div class="carousel-slide" data-slide="2">
+                <div class="wallboard-grid wallboard-grid-1">
+                    <div class="chart-block">
+                        <h2 class="section-title">关注设备</h2>
+                        <div id="top-equipment" class="equipment-list equipment-list-wallboard"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 轮播指示器 -->
+        <div class="carousel-indicators" id="carousel-indicators">
+            <span class="indicator-dot active" data-slide="0"></span>
+            <span class="indicator-dot" data-slide="1"></span>
+            <span class="indicator-dot" data-slide="2"></span>
+        </div>
+    </div>
+
+    <!-- 底部只读提示 -->
+    <footer class="wallboard-footer">
+        <span class="footer-text">本平台仅供参考，诊断结论不作为生产控制指令。</span>
+        <span class="footer-mode">只读模式</span>
+    </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    'use strict';
+
+    // 配置
+    const CAROUSEL_INTERVAL = 10000; // 10s 轮播（可断言）
+    const POLLING_INTERVAL = 30000;  // 30s 数据刷新
+    const CONNECTION_TIMEOUT = 45000; // 45s 无响应判定断线
+
+    // 状态
+    let currentSlide = 0;
+    let carouselTimer = null;
+    let lastDataTime = Date.now();
+    let isPaused = false;
+
+    // DOM 元素
+    let stateContainer = null;
+    let rootEl = null;
+    let timeEl = null;
+    let dateEl = null;
+    let connectionEl = null;
+    let resolutionWarning = null;
+    let currentResEl = null;
+    let indicatorsContainer = null;
+
+    // 初始化
+    function init() {
+        stateContainer = document.getElementById('wallboard-state');
+        rootEl = document.getElementById('wallboard-root');
+        timeEl = document.getElementById('wallboard-time');
+        dateEl = document.getElementById('wallboard-date');
+        connectionEl = document.getElementById('wallboard-connection');
+        resolutionWarning = document.getElementById('resolution-warning');
+        currentResEl = document.getElementById('current-resolution');
+        indicatorsContainer = document.getElementById('carousel-indicators');
+
+        if (!stateContainer) {
+            console.error('Wallboard: missing state container');
+            return;
+        }
+
+        // 1920 宽度校验
+        checkResolution();
+        window.addEventListener('resize', checkResolution);
+
+        // 时间更新
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // 轮播绑定
+        bindCarousel();
+
+        // 初始数据加载
+        loadData();
+
+        // 定时刷新
+        setInterval(loadData, POLLING_INTERVAL);
+
+        // 断线检测
+        setInterval(checkConnection, 15000);
+    }
+
+    // 1920 宽度校验
+    function checkResolution() {
+        var width = window.innerWidth;
+        var height = window.innerHeight;
+        if (currentResEl) {
+            currentResEl.textContent = width + '×' + height;
+        }
+        // 非 1920 宽度时显示提示（允许 ±100px 容差）
+        if (Math.abs(width - 1920) > 100) {
+            if (resolutionWarning) {
+                resolutionWarning.hidden = false;
+            }
+        } else {
+            if (resolutionWarning) {
+                resolutionWarning.hidden = true;
+            }
+        }
+    }
+
+    // 时间更新
+    function updateTime() {
+        if (!timeEl || !dateEl) return;
+        var now = new Date();
+        var h = String(now.getHours()).padStart(2, '0');
+        var m = String(now.getMinutes()).padStart(2, '0');
+        var s = String(now.getSeconds()).padStart(2, '0');
+        timeEl.textContent = h + ':' + m + ':' + s;
+        var y = now.getFullYear();
+        var mo = String(now.getMonth() + 1).padStart(2, '0');
+        var d = String(now.getDate()).padStart(2, '0');
+        dateEl.textContent = y + '/' + mo + '/' + d;
+    }
+
+    // 轮播绑定
+    function bindCarousel() {
+        // 点击指示器切换
+        if (indicatorsContainer) {
+            indicatorsContainer.addEventListener('click', function(e) {
+                var dot = e.target.closest('.indicator-dot');
+                if (!dot) return;
+                var slide = parseInt(dot.dataset.slide, 10);
+                goToSlide(slide);
+                resetCarouselTimer();
+            });
+        }
+
+        // 自动轮播
+        startCarousel();
+
+        // 鼠标悬停暂停（大屏模式下可交互）
+        if (rootEl) {
+            rootEl.addEventListener('mouseenter', function() {
+                isPaused = true;
+                pauseCarousel();
+            });
+            rootEl.addEventListener('mouseleave', function() {
+                isPaused = false;
+                startCarousel();
+            });
+        }
+    }
+
+    function startCarousel() {
+        pauseCarousel();
+        carouselTimer = setInterval(function() {
+            if (!isPaused) {
+                nextSlide();
+            }
+        }, CAROUSEL_INTERVAL);
+    }
+
+    function pauseCarousel() {
+        if (carouselTimer) {
+            clearInterval(carouselTimer);
+            carouselTimer = null;
+        }
+    }
+
+    function resetCarouselTimer() {
+        startCarousel();
+    }
+
+    function nextSlide() {
+        var slides = document.querySelectorAll('.carousel-slide');
+        var total = slides.length;
+        if (total === 0) return;
+        goToSlide((currentSlide + 1) % total);
+    }
+
+    function goToSlide(index) {
+        var slides = document.querySelectorAll('.carousel-slide');
+        var dots = document.querySelectorAll('.indicator-dot');
+        if (index < 0 || index >= slides.length) return;
+
+        // 隐藏当前幻灯片
+        slides[currentSlide].style.display = 'none';
+        dots[currentSlide].classList.remove('active');
+
+        // 显示目标幻灯片
+        currentSlide = index;
+        slides[currentSlide].style.display = 'block';
+        dots[currentSlide].classList.add('active');
+    }
+
+    // 数据加载
+    async function loadData() {
+        if (!stateContainer) return;
+
+        try {
+            stateContainer.dataset.state = 'loading';
+
+            // 并行加载所有数据
+            var [overviewRes, equipmentRes, healthRes, trendRes, warningRes] = await Promise.all([
+                fetch('/api/dashboard/overview'),
+                fetch('/api/equipment/top'),
+                fetch('/api/health/distribution'),
+                fetch('/api/health/trend'),
+                fetch('/api/warning/stats')
+            ]);
+
+            if (!overviewRes.ok || !equipmentRes.ok) {
+                throw new Error('HTTP ' + overviewRes.status);
+            }
+
+            var overview = await overviewRes.json();
+            var equipment = await equipmentRes.json();
+            var health = await healthRes.json();
+            var trend = await trendRes.json();
+            var warning = await warningRes.json();
+
+            // 更新最后数据时间
+            lastDataTime = Date.now();
+            setConnectionState('connected');
+
+            // 渲染 KPI
+            renderKPI(overview.data);
+
+            // 渲染关注设备
+            renderTopEquipment(equipment.data);
+
+            // 渲染健康分布饼图
+            var healthData = Object.entries(health.data || {}).map(function(kv) {
+                return { label: kv[0], value: kv[1] };
+            });
+            createChart('health-chart', 'pie', healthData, { title: '设备健康分布' });
+
+            // 渲染趋势折线图
+            var trendData = (trend.data || []).map(function(d) {
+                return { label: d.date, value: d.avgHealth };
+            });
+            createChart('trend-chart', 'line', trendData, { title: '健康趋势' });
+
+            // 渲染预警统计
+            renderWarningStats(warning.data);
+
+            // 初始化幻灯片显示
+            var slides = document.querySelectorAll('.carousel-slide');
+            slides.forEach(function(s, i) {
+                s.style.display = i === currentSlide ? 'block' : 'none';
+            });
+
+            stateContainer.dataset.state = 'loaded';
+
+        } catch (err) {
+            console.error('Wallboard data load error:', err);
+            stateContainer.dataset.state = 'error';
+        }
+    }
+
+    // 断线检测
+    function checkConnection() {
+        var elapsed = Date.now() - lastDataTime;
+        if (elapsed > CONNECTION_TIMEOUT) {
+            setConnectionState('disconnected');
+        }
+    }
+
+    function setConnectionState(state) {
+        if (!connectionEl) return;
+        connectionEl.dataset.state = state;
+        var textEl = connectionEl.querySelector('.connection-text');
+        if (textEl) {
+            textEl.textContent = state === 'connected' ? '已连接' : '断线重连中...';
+        }
+    }
+
+    // 渲染 KPI
+    function renderKPI(data) {
+        if (!data) return;
+        var totalEl = document.getElementById('kpi-total');
+        var runningEl = document.getElementById('kpi-running');
+        var healthEl = document.getElementById('kpi-health');
+        var warningEl = document.getElementById('kpi-warnings');
+        var faultEl = document.getElementById('kpi-fault');
+
+        if (totalEl) totalEl.textContent = data.totalEquipment ?? '-';
+        if (runningEl) runningEl.textContent = data.runningEquipment ?? '-';
+        if (healthEl) healthEl.textContent = data.avgHealth != null ? Number(data.avgHealth).toFixed(1) : '-';
+        if (warningEl) warningEl.textContent = data.totalWarnings ?? '-';
+        if (faultEl) faultEl.textContent = data.faultEquipment ?? '-';
+    }
+
+    // 渲染关注设备
+    function renderTopEquipment(data) {
+        var container = document.getElementById('top-equipment');
+        if (!container) return;
+
+        if (!data || data.length === 0) {
+            container.innerHTML = '<p class="empty-text">暂无关注设备</p>';
+            return;
+        }
+
+        container.innerHTML = data.map(function(eq) {
+            var sc = eq.healthScore >= 80 ? 'score-healthy'
+                   : eq.healthScore >= 60 ? 'score-degraded'
+                   : 'score-risk';
+            return '<div class="equipment-row" data-id="' + eq.id + '">'
+                + '<span class="eq-name" title="' + (eq.name || '') + '">' + (eq.name || '') + '</span>'
+                + '<span class="eq-score ' + sc + '">' + (eq.healthScore ?? '-') + '</span>'
+                + '<span class="eq-status">' + (eq.status || '') + '</span>'
+                + '<span class="eq-warn">' + (eq.warningCount || 0) + '</span>'
+            + '</div>';
+        }).join('');
+    }
+
+    // 渲染预警统计
+    function renderWarningStats(data) {
+        var container = document.getElementById('warning-stats');
+        if (!container || !data) return;
+
+        var labels = { critical: '严重', major: '重要', minor: '一般', info: '提示' };
+        var cls = { critical: 'warn-critical', major: 'warn-major', minor: 'warn-minor', info: 'warn-info' };
+
+        container.innerHTML = Object.entries(data).map(function(kv) {
+            var level = kv[0];
+            var count = kv[1];
+            return '<div class="warn-item ' + (cls[level] || '') + '">'
+                + '<span class="warn-count">' + count + '</span>'
+                + '<span class="warn-label">' + (labels[level] || level) + '</span>'
+            + '</div>';
+        }).join('');
+    }
+
+    // 创建图表（Chart.js）
+    function createChart(canvasId, type, data, options) {
+        var canvas = document.getElementById(canvasId);
+        if (!canvas || !window.Chart) return;
+
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // 销毁旧图表实例
+        var chartKey = '_chart_' + canvasId;
+        if (window[chartKey]) {
+            window[chartKey].destroy();
+        }
+
+        var chartData;
+        if (type === 'pie') {
+            chartData = {
+                labels: data.map(function(d) { return d.label; }),
+                datasets: [{
+                    data: data.map(function(d) { return d.value; }),
+                    backgroundColor: ['#059669', '#d97706', '#dc2626', '#6b7280']
+                }]
+            };
+        } else {
+            chartData = {
+                labels: data.map(function(d) { return d.label; }),
+                datasets: [{
+                    label: options.title || '',
+                    data: data.map(function(d) { return d.value; }),
+                    borderColor: '#1a56db',
+                    backgroundColor: 'rgba(26, 86, 219, 0.1)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            };
+        }
+
+        window[chartKey] = new window.Chart(ctx, {
+            type: type,
+            data: chartData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: type === 'pie',
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+
+    // DOMContentLoaded 后初始化
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+{% endblock %}

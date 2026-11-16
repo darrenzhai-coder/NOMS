@@ -7,4 +7,11 @@ Terminal=false
 Type=Application
 Categories=Science;Engineering;
 Keywords=nuclear;maintenance;diagnostics;
-# Icon 未设置：仓库当前无 PNG/SVG 图标资源，待图标资源落地后补充（不阻塞安装）
+Icon=nom
+# Icon 说明：
+#  - 打包后产物目录包含 nom.png（由 build.sh 复制）
+#  - 安装时 install.sh 将 nom.png 复制到 ~/.local/share/icons/hicolor/48x48/apps/
+#  - 系统图标主题中 nom 不存在时回退到可执行文件图标
+#  - 待图标资源落地后可替换为 SVG 或高清 PNG
+StartupNotify=true
+StartupWMClass=nom

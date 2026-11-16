@@ -5,8 +5,7 @@
 
 from __future__ import annotations
 
-import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -31,16 +30,13 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _THRESHOLDS = ConfidenceThresholds(high=0.8, low=0.2)
 
 
 def _make_features(n: int = 10) -> tuple[dict[str, float], ...]:
     """生成 n 个正常特征向量。"""
-    return tuple(
-        {"feature_a": float(i), "feature_b": float(i * 2)}
-        for i in range(n)
-    )
+    return tuple({"feature_a": float(i), "feature_b": float(i * 2)} for i in range(n))
 
 
 def _make_anomaly_features(n: int = 10) -> tuple[dict[str, float], ...]:
@@ -54,6 +50,7 @@ def _make_anomaly_features(n: int = 10) -> tuple[dict[str, float], ...]:
 # ---------------------------------------------------------------------------
 # StatisticalDetector
 # ---------------------------------------------------------------------------
+
 
 class TestStatisticalDetector:
     def test_kind_and_version(self) -> None:
@@ -121,6 +118,7 @@ class TestStatisticalDetector:
 # EnsembleDetector
 # ---------------------------------------------------------------------------
 
+
 class TestEnsembleDetector:
     def _make_ensemble(self, fusion: str = "weighted") -> EnsembleDetector:
         d1 = StatisticalDetector(_THRESHOLDS)
@@ -183,6 +181,7 @@ class TestEnsembleDetector:
 # DetectionReport
 # ---------------------------------------------------------------------------
 
+
 class TestDetectionReport:
     def test_construction(self) -> None:
         scores = (
@@ -237,9 +236,7 @@ class TestDetectionReport:
         assert "s2" not in sensors
 
     def test_to_payload(self) -> None:
-        scores = (
-            AnomalyScore(sensor_id="s1", value=0.9, is_anomalous=True, threshold=0.8),
-        )
+        scores = (AnomalyScore(sensor_id="s1", value=0.9, is_anomalous=True, threshold=0.8),)
         result = AnomalyResult(
             equipment_id="e1",
             observed_at=_NOW,
@@ -266,6 +263,7 @@ class TestDetectionReport:
 # ---------------------------------------------------------------------------
 # EvaluationReport
 # ---------------------------------------------------------------------------
+
 
 class TestEvaluationReport:
     def test_construction(self) -> None:
@@ -308,6 +306,7 @@ class TestEvaluationReport:
 # evaluate_detector
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluateDetector:
     def test_normal_evaluation(self) -> None:
         d = StatisticalDetector(_THRESHOLDS)
@@ -344,6 +343,7 @@ class TestEvaluateDetector:
 # ---------------------------------------------------------------------------
 # 边界值
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_single_point(self) -> None:

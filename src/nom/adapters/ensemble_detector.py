@@ -1,37 +1,78 @@
-"""集成异常检测器适配器（F-DET-01）。
+"""集成异常检测器适配器（F-DET-01、C-AI-01/02）。
 
 支持 weighted/majority/max 三种融合策略。
+检测器权重可从 F-SYS-01 规则加载。
 sklearn 不可用时，IsolationForest/GBDT 子检测器 is_trained=False，
 ensemble 降级为统计基线。
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from datetime import datetime
 
 from nom.ports.anomaly_detector import (
     AnomalyDetector,
-    AnomalyResult,
     AnomalyScore,
     DetectionError,
     DetectorKind,
 )
 
-__all__ = ["EnsembleDetector"]
+__all__ = ["EnsembleDetector", "DetectorWeights", "FusionStrategy"]
+
+
+@dataclass(frozen=True, slots=True)
+class DetectorWeights:
+    """检测器权重配置。
+
+    权重之和必须等于 1.0（允许 ±0.001 浮点误差）。
+    """
+
+    statistical: float = 0.4
+    frequency: float = 0.3
+    deep_learning: float = 0.3
+
+    def __post_init__(self) -> None:
+        errors: list[str] = []
+        total = self.statistical + self.frequency + self.deep_learning
+        if abs(total - 1.0) > 0.001:
+            errors.append(f"权重之和({total:.6f}) 必须 = 1.0")
+        if self.statistical < 0 or self.frequency < 0 or self.deep_learning < 0:
+            errors.append("权重必须 ≥ 0")
+        if errors:
+            raise ValueError(f"DetectorWeights 校验失败: {'; '.join(errors)}")
+
+    def to_tuple(self) -> tuple[float, ...]:
+        """转换为元组。"""
+        return (self.statistical, self.frequency, self.deep_learning)
+
+
+class FusionStrategy:
+    """融合策略枚举。"""
+
+    WEIGHTED = "weighted"
+    MAJORITY = "majority"
+    MAX = "max"
+    MIN = "min"
+    MEDIAN = "median"
+
+    @classmethod
+    def all(cls) -> tuple[str, ...]:
+        """返回所有支持的策略。"""
+        return (cls.WEIGHTED, cls.MAJORITY, cls.MAX, cls.MIN, cls.MEDIAN)
 
 
 class EnsembleDetector(AnomalyDetector):
     """集成异常检测器。
 
     融合策略：
-    - weighted: 加权平均
+    - weighted: 加权平均（默认）
     - majority: 多数投票
     - max: 取最大分数
+    - min: 取最小分数
+    - median: 取中位数
     """
 
-    __slots__ = ("_detectors", "_weights", "_fusion")
+    __slots__ = ("_detectors", "_weights", "_fusion", "_detector_kinds")
 
     VERSION = "1.0.0"
 
@@ -43,9 +84,12 @@ class EnsembleDetector(AnomalyDetector):
     ) -> None:
         if not detectors:
             raise ValueError("detectors 不能为空")
+        if fusion not in FusionStrategy.all():
+            raise ValueError(f"不支持的融合策略: {fusion}，支持: {FusionStrategy.all()}")
         self._detectors = detectors
         self._weights = weights
         self._fusion = fusion
+        self._detector_kinds = tuple(d.kind for d in detectors)
 
     @property
     def kind(self) -> str:
@@ -71,9 +115,7 @@ class EnsembleDetector(AnomalyDetector):
                     message=f"训练失败: {exc}",
                 ) from exc
 
-    def predict(
-        self, features: tuple[dict[str, float], ...]
-    ) -> tuple[AnomalyScore, ...]:
+    def predict(self, features: tuple[dict[str, float], ...]) -> tuple[AnomalyScore, ...]:
         """预测异常分数。
 
         融合策略：
@@ -123,25 +165,31 @@ class EnsembleDetector(AnomalyDetector):
                 weights = tuple(1.0 / n_detectors for _ in range(n_detectors))
 
         for i in range(n_features):
-            if self._fusion == "weighted":
-                # 加权平均
+            values = [scores[i].value for scores in all_scores if i < len(scores)]
+            if not values:
+                score_val = 0.0
+            elif self._fusion == "weighted":
                 weighted_sum = 0.0
                 for j, scores in enumerate(all_scores):
                     if i < len(scores):
                         weighted_sum += scores[i].value * weights[j]
                 score_val = weighted_sum
             elif self._fusion == "majority":
-                # 多数投票
                 votes = sum(
-                    1 for scores in all_scores
-                    if i < len(scores) and scores[i].is_anomalous
+                    1 for scores in all_scores if i < len(scores) and scores[i].is_anomalous
                 )
                 score_val = 1.0 if votes > n_detectors / 2 else 0.0
             elif self._fusion == "max":
-                # 取最大分数
-                score_val = max(
-                    (scores[i].value for scores in all_scores if i < len(scores)),
-                    default=0.0,
+                score_val = max(values)
+            elif self._fusion == "min":
+                score_val = min(values)
+            elif self._fusion == "median":
+                sorted_vals = sorted(values)
+                mid = len(sorted_vals) // 2
+                score_val = (
+                    sorted_vals[mid]
+                    if len(sorted_vals) % 2 == 1
+                    else (sorted_vals[mid - 1] + sorted_vals[mid]) / 2
                 )
             else:
                 score_val = 0.0

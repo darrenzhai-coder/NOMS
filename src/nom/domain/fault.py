@@ -11,7 +11,6 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
 
 __all__ = [
     "Severity",
@@ -23,6 +22,7 @@ __all__ = [
 # ---------------------------------------------------------------------------
 # 枚举
 # ---------------------------------------------------------------------------
+
 
 class Severity(StrEnum):
     """故障严重程度。"""
@@ -78,6 +78,7 @@ class FaultMode:
 # 目录值对象
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class FaultModeCatalog:
     """故障模式目录（不可变，按 code 索引）。"""
@@ -90,7 +91,6 @@ class FaultModeCatalog:
     def __post_init__(self) -> None:
         by_code: dict[str, FaultMode] = {}
         for m in self.modes:
-
             by_code[m.code] = m
         # 直接写入 frozen dataclass 的私有字段
         object.__setattr__(self, "_by_code", by_code)

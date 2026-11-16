@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -28,16 +28,18 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class FixedClock(Clock):
     """确定性时钟。"""
+
     value: datetime
 
     def now_utc(self) -> datetime:
         return self.value
 
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _SITE_CODE = SiteCode.from_raw("A-1")
 _SYSTEM_CODE = SystemCode.from_raw("SYS-0001")
 _EQUIPMENT_CODE = EquipmentCode.from_raw("SP-0001")
@@ -46,6 +48,7 @@ _EQUIPMENT_CODE = EquipmentCode.from_raw("SP-0001")
 # ---------------------------------------------------------------------------
 # Site / System / Component
 # ---------------------------------------------------------------------------
+
 
 class TestSite:
     def test_construction(self) -> None:
@@ -81,6 +84,7 @@ class TestComponent:
 # ---------------------------------------------------------------------------
 # Equipment：软删除 + 乐观锁
 # ---------------------------------------------------------------------------
+
 
 class TestEquipment:
     def _make(self, **overrides):
@@ -159,6 +163,7 @@ class TestEquipment:
 # ---------------------------------------------------------------------------
 # Sensor：校验
 # ---------------------------------------------------------------------------
+
 
 class TestSensor:
     def test_construction(self) -> None:

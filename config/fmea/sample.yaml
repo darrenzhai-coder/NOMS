@@ -1,0 +1,81 @@
+# FMEA 示例条目（F-FMEA-01、GB/T 46129 6.1.1.1）
+# 覆盖泵组/电机/轴承三类设备
+
+entries:
+  - code: FMEA-PUMP-001
+    equipment_type: pump
+    failure_mode: 泵轴承磨损
+    failure_cause: 润滑不良、异物进入
+    failure_effect: 振动加剧、温度升高、最终导致泵停机
+    detection_method: 振动频谱分析、温度监测
+    sensor_mapping:
+      - metric: vibration_velocity
+        unit: mm/s
+        sampling_seconds: 60
+        range_min: 0
+        range_max: 50
+        description: 振动速度有效值
+      - metric: bearing_temperature
+        unit: "°C"
+        sampling_seconds: 300
+        range_min: 0
+        range_max: 120
+        description: 轴承温度
+    severity: 7
+    occurrence: 5
+    detection: 3
+    status: approved
+    version: "1.0.0"
+    fault_mode_codes:
+      - PUMP_BEARING_WEAR
+    updated_at: "2026-11-08T10:00:00+08:00"
+
+  - code: FMEA-MOTOR-001
+    equipment_type: motor
+    failure_mode: 绝缘老化
+    failure_cause: 长期过载、受潮、环境腐蚀
+    failure_effect: 短路、停机、可能引发火灾
+    detection_method: 绝缘电阻测试、温度监测
+    sensor_mapping:
+      - metric: insulation_resistance
+        unit: MΩ
+        sampling_seconds: 3600
+        range_min: 0
+        range_max: 1000
+        description: 绝缘电阻
+      - metric: winding_temperature
+        unit: "°C"
+        sampling_seconds: 60
+        range_min: 0
+        range_max: 180
+        description: 绕组温度
+    severity: 9
+    occurrence: 4
+    detection: 4
+    status: approved
+    version: "1.0.0"
+    fault_mode_codes:
+      - MOTOR_INSULATION_AGING
+    updated_at: "2026-11-08T10:00:00+08:00"
+
+  - code: FMEA-BEARING-001
+    equipment_type: bearing
+    failure_mode: 疲劳剥落
+    failure_cause: 循环载荷、润滑不足
+    failure_effect: 振动异常、噪声增大、最终失效
+    detection_method: 振动加速度包络分析
+    sensor_mapping:
+      - metric: vibration_acceleration_envelope
+        unit: m/s²
+        sampling_seconds: 10
+        range_min: 0
+        range_max: 500
+        description: 振动加速度包络值
+    severity: 6
+    occurrence: 6
+    detection: 2
+    status: draft
+    version: "1.0.0"
+    fault_mode_codes:
+      - BEARING_SPALLING
+    updated_at: "2026-11-08T10:00:00+08:00"

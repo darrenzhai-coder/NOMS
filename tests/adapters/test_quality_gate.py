@@ -5,9 +5,8 @@
 
 from __future__ import annotations
 
-import math
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,13 +15,12 @@ from nom.adapters.quality_gate import (
     QualityCheckResult,
     QualityGrade,
     QualityIssue,
-    QualityRepository,
     QualityReport,
+    QualityRepository,
     check_quality,
 )
 from nom.domain.config_schema import QualityGateThresholds
 from nom.domain.entities import Sensor
-from nom.domain.scenario import Metric
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataPoint, TelemetryBatch
 
@@ -33,6 +31,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
+
 class _FixedClock(Clock):
     def __init__(self, value: datetime) -> None:
         self.value = value
@@ -41,7 +40,7 @@ class _FixedClock(Clock):
         return self.value
 
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _CLOCK = _FixedClock(_NOW)
 
 _THRESHOLDS = QualityGateThresholds(jump_rate_limit=0.1, flatline_points=3)
@@ -89,6 +88,7 @@ def _make_batch(*points: DataPoint) -> TelemetryBatch:
 # QualityCheckResult
 # ---------------------------------------------------------------------------
 
+
 class TestQualityCheckResult:
     def test_ok_good(self) -> None:
         r = QualityCheckResult(
@@ -128,6 +128,7 @@ class TestQualityCheckResult:
 # QualityReport
 # ---------------------------------------------------------------------------
 
+
 class TestQualityReport:
     def _make_report(self) -> QualityReport:
         results = (
@@ -153,9 +154,7 @@ class TestQualityReport:
                 reasons=("时间戳非单调",),
             ),
         )
-        return QualityReport.build(
-            equipment_id="e1", generated_at=_NOW, results=results
-        )
+        return QualityReport.build(equipment_id="e1", generated_at=_NOW, results=results)
 
     def test_counts(self) -> None:
         r = self._make_report()
@@ -179,6 +178,7 @@ class TestQualityReport:
 # ---------------------------------------------------------------------------
 # check_quality
 # ---------------------------------------------------------------------------
+
 
 class TestCheckQuality:
     def test_empty_batch(self) -> None:
@@ -258,7 +258,9 @@ class TestCheckQuality:
     def test_mixed_issues(self) -> None:
         points = (
             _make_point(sensor_id="s1", value=300.0, observed_at=_NOW),  # 越界 → BAD
-            _make_point(sensor_id="s1", value=80.0, observed_at=_NOW + timedelta(seconds=60)),  # 正常 → 但跳变率=1.0 也触发 JUMP → SUSPECT
+            _make_point(
+                sensor_id="s1", value=80.0, observed_at=_NOW + timedelta(seconds=60)
+            ),  # 正常 → 但跳变率=1.0 也触发 JUMP → SUSPECT
         )
         batch = _make_batch(*points)
         sensor = _make_sensor("s1")
@@ -271,6 +273,7 @@ class TestCheckQuality:
 # ---------------------------------------------------------------------------
 # QualityRepository
 # ---------------------------------------------------------------------------
+
 
 class TestQualityRepository:
     @pytest.fixture
@@ -311,9 +314,7 @@ class TestQualityRepository:
                 reasons=(),
             ),
         )
-        report = QualityReport.build(
-            equipment_id="e1", generated_at=_NOW, results=results
-        )
+        report = QualityReport.build(equipment_id="e1", generated_at=_NOW, results=results)
         repo.save(report)
         latest = repo.get_latest("e1", "s1")
         assert len(latest) == 1
@@ -331,9 +332,7 @@ class TestQualityRepository:
                 reasons=("量程越界",),
             ),
         )
-        report = QualityReport.build(
-            equipment_id="e1", generated_at=_NOW, results=results
-        )
+        report = QualityReport.build(equipment_id="e1", generated_at=_NOW, results=results)
         repo.save(report)
         bad = repo.get_bad("e1")
         assert len(bad) == 1
@@ -347,6 +346,7 @@ class TestQualityRepository:
 # ---------------------------------------------------------------------------
 # 边界值
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_single_point(self) -> None:

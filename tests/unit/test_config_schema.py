@@ -6,8 +6,6 @@ AnalysisParams / DiagnosisConfig / DomainConfig / validate_domain_config
 
 from __future__ import annotations
 
-import math
-
 import pytest
 
 from nom.domain.config_schema import (
@@ -19,7 +17,6 @@ from nom.domain.config_schema import (
     QualityGateThresholds,
     validate_domain_config,
 )
-
 
 # ---------------------------------------------------------------------------
 # ConfidenceThresholds
@@ -412,7 +409,6 @@ class TestDomainConfig:
         )
         errors = validate_domain_config(cfg)
         assert errors == []
-
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,156 @@
+# 传感器映射配置（F-DIAG-01、C-DOM-03/05/09）。
+# 所有映射数据来自本文件，禁止代码字面量（C-DOM-03/05/09）。
+# 新增传感器映射只加数据，不改代码。
+
+sensor_mappings:
+  # 主泵振动传感器
+  - sensor_id: "pump_01_vibration_rms"
+    component: "主泵轴承"
+    subsystem: "冷却系统"
+    location: "1号机组-冷却泵房-A区"
+    metric_type: "vibration"
+    unit: "mm/s"
+    normal_range_min: 0.0
+    normal_range_max: 2.5
+
+  - sensor_id: "pump_01_vibration_peak"
+    component: "主泵轴承"
+    subsystem: "冷却系统"
+    location: "1号机组-冷却泵房-A区"
+    metric_type: "vibration"
+    unit: "mm/s"
+    normal_range_min: 0.0
+    normal_range_max: 5.0
+
+  - sensor_id: "pump_01_temperature"
+    component: "主泵电机"
+    subsystem: "冷却系统"
+    location: "1号机组-冷却泵房-A区"
+    metric_type: "temperature"
+    unit: "°C"
+    normal_range_min: 30.0
+    normal_range_max: 85.0
+
+  # 蒸汽发生器传感器
+  - sensor_id: "sg_01_pressure"
+    component: "蒸汽发生器"
+    subsystem: "一回路"
+    location: "1号机组-反应堆厂房-B区"
+    metric_type: "pressure"
+    unit: "MPa"
+    normal_range_min: 5.0
+    normal_range_max: 7.0
+
+  - sensor_id: "sg_01_level"
+    component: "蒸汽发生器"
+    subsystem: "一回路"
+    location: "1号机组-反应堆厂房-B区"
+    metric_type: "level"
+    unit: "%"
+    normal_range_min: 40.0
+    normal_range_max: 60.0
+
+  - sensor_id: "sg_01_temperature"
+    component: "蒸汽发生器"
+    subsystem: "一回路"
+    location: "1号机组-反应堆厂房-B区"
+    metric_type: "temperature"
+    unit: "°C"
+    normal_range_min: 250.0
+    normal_range_max: 300.0
+
+  # 稳压器传感器
+  - sensor_id: "pressurizer_pressure"
+    component: "稳压器"
+    subsystem: "一回路"
+    location: "1号机组-反应堆厂房-C区"
+    metric_type: "pressure"
+    unit: "MPa"
+    normal_range_min: 15.0
+    normal_range_max: 16.0
+
+  - sensor_id: "pressurizer_level"
+    component: "稳压器"
+    subsystem: "一回路"
+    location: "1号机组-反应堆厂房-C区"
+    metric_type: "level"
+    unit: "%"
+    normal_range_min: 40.0
+    normal_range_max: 60.0
+
+  # 主泵电流传感器
+  - sensor_id: "pump_01_current"
+    component: "主泵电机"
+    subsystem: "冷却系统"
+    location: "1号机组-冷却泵房-A区"
+    metric_type: "current"
+    unit: "A"
+    normal_range_min: 50.0
+    normal_range_max: 150.0
+
+  # 冷却水流量传感器
+  - sensor_id: "cooling_water_flow"
+    component: "冷却水管路"
+    subsystem: "冷却系统"
+    location: "1号机组-冷却泵房-B区"
+    metric_type: "flow"
+    unit: "m³/h"
+    normal_range_min: 100.0
+    normal_range_max: 300.0
+
+  # 温度传感器（通用）
+  - sensor_id: "temp_bearing_01"
+    component: "轴承"
+    subsystem: "旋转设备"
+    location: "1号机组-设备间-D区"
+    metric_type: "temperature"
+    unit: "°C"
+    normal_range_min: 40.0
+    normal_range_max: 90.0
+
+  - sensor_id: "temp_bearing_02"
+    component: "轴承"
+    subsystem: "旋转设备"
+    location: "1号机组-设备间-D区"
+    metric_type: "temperature"
+    unit: "°C"
+    normal_range_min: 40.0
+    normal_range_max: 90.0
+
+  # 振动传感器（通用）
+  - sensor_id: "vib_motor_01"
+    component: "电机"
+    subsystem: "旋转设备"
+    location: "1号机组-设备间-E区"
+    metric_type: "vibration"
+    unit: "mm/s"
+    normal_range_min: 0.0
+    normal_range_max: 1.5
+
+  - sensor_id: "vib_motor_02"
+    component: "电机"
+    subsystem: "旋转设备"
+    location: "1号机组-设备间-E区"
+    metric_type: "vibration"
+    unit: "mm/s"
+    normal_range_min: 0.0
+    normal_range_max: 1.5
+
+  # 压力传感器（通用）
+  - sensor_id: "pressure_oil_01"
+    component: "润滑油系统"
+    subsystem: "辅助系统"
+    location: "1号机组-润滑站-F区"
+    metric_type: "pressure"
+    unit: "MPa"
+    normal_range_min: 0.1
+    normal_range_max: 0.5
+
+  - sensor_id: "pressure_coolant_01"
+    component: "冷却液系统"
+    subsystem: "辅助系统"
+    location: "1号机组-冷却站-G区"
+    metric_type: "pressure"
+    unit: "MPa"
+    normal_range_min: 0.2
+    normal_range_max: 0.8

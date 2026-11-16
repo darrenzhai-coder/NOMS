@@ -6,11 +6,9 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 __all__ = [
@@ -28,6 +26,10 @@ class DataSourceKind(str):
     SIMULATED = "simulated"
     REPLAY = "replay"
     LIVE_FILE = "live_file"
+    # 外部只读数据源（F-DATA-05、ADR-0010）
+    DCS = "dcs"
+    THIRD_PARTY = "third_party"
+    FILE_DROP = "file_drop"
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +43,8 @@ class DataPoint:
     #: 质量位，取值见 ``nom.domain.quality.QUALITY_VALUES``；
     #: 数据源未提供质量信息时为 ``unknown``，禁止默认成 ``good``（ADR-0007 §2）。
     quality: str = "unknown"
+    #: 时间标签来源：``ntp`` / ``local``（F-SYS-10、ADR-0017）。
+    time_source: str = "local"
 
 
 @dataclass(frozen=True, slots=True)

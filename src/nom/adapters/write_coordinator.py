@@ -5,17 +5,12 @@
 
 from __future__ import annotations
 
-import queue
 import sqlite3
-import threading
-from collections.abc import Callable
-
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import TypeVar
 
-from nom.adapters.write_queue import SqliteWriteQueue, WriteQueueStats
+from nom.adapters.write_queue import SqliteWriteQueue
 from nom.application.errors import AppError, ErrorCode
 from nom.ports.clock import Clock
 
@@ -70,6 +65,7 @@ class WriteCoordinator:
         队列满时捕获 QueueFullError，返回 429。
         写失败时返回 503。
         """
+
         def _op(conn: sqlite3.Connection) -> object:
             cursor = conn.cursor()
             placeholders = ",".join("?" for _ in values)
@@ -79,7 +75,7 @@ class WriteCoordinator:
                 update_set = ",".join(f"{k}=excluded.{k}" for k in unique_keys)
                 sql = f"""
                     INSERT INTO {table} ({cols}) VALUES ({placeholders})
-                    ON CONFLICT({','.join(unique_keys)}) DO UPDATE SET {update_set}
+                    ON CONFLICT({",".join(unique_keys)}) DO UPDATE SET {update_set}
                 """
             else:
                 sql = f"INSERT INTO {table} ({cols}) VALUES ({placeholders})"
@@ -131,7 +127,9 @@ class WriteCoordinator:
         return WriteHealth(
             pending=stats.depth,
             queue_size=stats.depth,
-            queue_max=self._queue._queue.maxsize if hasattr(self._queue._queue, 'maxsize') else 1000,
+            queue_max=self._queue._queue.maxsize
+            if hasattr(self._queue._queue, "maxsize")
+            else 1000,
             submitted=stats.submitted,
             completed=stats.completed,
             failed=stats.failed,

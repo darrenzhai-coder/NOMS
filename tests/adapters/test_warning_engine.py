@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from nom.adapters.fusion import DiagnosisStatus, Evidence, FusionResult
+from nom.adapters.fusion import DiagnosisStatus, FusionResult
 from nom.adapters.warning_engine import (
     Warning,
     WarningReport,
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.unit
 # 固定桩
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=timezone.utc)
+_NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 
 
 class _FixedClock(Clock):
@@ -73,7 +73,6 @@ def _make_rule_hit() -> RuleHit:
         value=85.0,
         threshold=80.0,
         hit_at=_NOW,
-
     )
 
 
@@ -99,6 +98,7 @@ def _make_fusion_result() -> FusionResult:
 # ---------------------------------------------------------------------------
 # Warning
 # ---------------------------------------------------------------------------
+
 
 class TestWarning:
     def test_construction(self) -> None:
@@ -139,6 +139,7 @@ class TestWarning:
 # WarningReport
 # ---------------------------------------------------------------------------
 
+
 class TestWarningReport:
     def _make_report(self) -> WarningReport:
         w1 = _make_warning("W1", WarningStatus.ACTIVE)
@@ -170,6 +171,7 @@ class TestWarningReport:
 # ---------------------------------------------------------------------------
 # generate_warnings
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateWarnings:
     def test_new_warning(self) -> None:
@@ -203,6 +205,7 @@ class TestGenerateWarnings:
 # acknowledge_warning / resolve_warning
 # ---------------------------------------------------------------------------
 
+
 class TestAcknowledgeResolve:
     def test_acknowledge(self) -> None:
         w = _make_warning()
@@ -226,6 +229,7 @@ class TestAcknowledgeResolve:
 # ---------------------------------------------------------------------------
 # WarningRepository
 # ---------------------------------------------------------------------------
+
 
 class TestWarningRepository:
     @pytest.fixture

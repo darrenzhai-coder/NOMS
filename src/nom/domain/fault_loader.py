@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from nom.domain.fault import FaultMode, FaultModeCatalog, Severity, _ASCII_CODE_RE
+from nom.domain.fault import _ASCII_CODE_RE, FaultMode, FaultModeCatalog, Severity
 
 __all__ = [
     "FaultModeRepository",
@@ -26,6 +26,7 @@ _PLACEHOLDER_PREFIX = "_HOLD_"
 # ---------------------------------------------------------------------------
 # 端口：领域层端口（由 application 层实现）
 # ---------------------------------------------------------------------------
+
 
 @runtime_checkable
 class FaultModeRepository(Protocol):
@@ -43,6 +44,7 @@ class FaultModeRepository(Protocol):
 # 版本元数据
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class CatalogVersion:
     """目录版本元数据。"""
@@ -56,6 +58,7 @@ class CatalogVersion:
 # ---------------------------------------------------------------------------
 # 加载器
 # ---------------------------------------------------------------------------
+
 
 class FaultModeLoader:
     """故障模式目录加载器（依赖注入 FaultModeRepository）。"""
@@ -77,6 +80,7 @@ class FaultModeLoader:
 # ---------------------------------------------------------------------------
 # 校验（纯函数，不依赖任何端口）
 # ---------------------------------------------------------------------------
+
 
 def validate_catalog(catalog: FaultModeCatalog) -> list[str]:
     """校验目录完整性，返回问题列表（空 = 通过）。
@@ -115,6 +119,7 @@ def validate_catalog(catalog: FaultModeCatalog) -> list[str]:
 # ---------------------------------------------------------------------------
 # 合并占位目录（TBD-06 未签署时用）
 # ---------------------------------------------------------------------------
+
 
 def merge_placeholder_catalog(
     base: FaultModeCatalog,

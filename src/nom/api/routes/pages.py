@@ -23,23 +23,18 @@ from fastapi.templating import Jinja2Templates
 
 from nom.application.config import Settings
 from nom.domain.auth import derive_session_secret, parse_session_cookie
+from nom.pages import build_nav_pages
 from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
 
 _LOGGER = logging.getLogger("nom.api.routes.pages")
 
 # 导航菜单项（navbar.html 遍历 pages）。
+# 唯一数据源是 ``nom.pages.PAGES``：此处不再手工维护第二份清单，
+# 由 ``build_nav_pages()`` 派生，``scripts/check_nav.py`` 负责护栏校验。
 # 「设置」不属于全局运维导航，入口在左下角用户菜单中，与「个人信息」并列。
 # 「大屏监视」为只读全局监视页，投放大屏使用（G14）。
-_NAV_PAGES: list[dict[str, Any]] = [
-    {"route": "/dashboard", "icon": "📊", "name": "首页态势", "requires_auth": True},
-    {"route": "/equipment", "icon": "⚙️", "name": "设备台账", "requires_auth": True},
-    {"route": "/warnings", "icon": "⚠️", "name": "预警待办", "requires_auth": True},
-    {"route": "/analysis", "icon": "📈", "name": "分析节能", "requires_auth": True},
-    {"route": "/reports", "icon": "📄", "name": "报告", "requires_auth": True},
-    {"route": "/self-check", "icon": "✅", "name": "自检", "requires_auth": True},
-    {"route": "/wallboard", "icon": "🖥️", "name": "大屏监视", "requires_auth": True},
-]
+_NAV_PAGES: list[dict[str, Any]] = [dict(item) for item in build_nav_pages()]
 
 # 设置页内的二级分组导航。anchor 必须与 settings.html 中各 section 的 id 一致，
 # 只列出当前真实存在的内容，不预留空壳分组。
@@ -49,6 +44,13 @@ _SETTINGS_SECTIONS: list[dict[str, str]] = [
     {"anchor": "notification", "icon": "🔔", "name": "通知"},
     {"anchor": "display", "icon": "🖥️", "name": "显示"},
     {"anchor": "about", "icon": "ℹ️", "name": "关于"},
+]
+
+# 管理员专属分组：非管理员不渲染导航与内容（G04/G06/G17）。
+_ADMIN_SETTINGS_SECTIONS: list[dict[str, str]] = [
+    {"anchor": "platform", "icon": "⚙️", "name": "平台配置"},
+    {"anchor": "accounts", "icon": "👥", "name": "账号管理"},
+    {"anchor": "audit", "icon": "📜", "name": "审计日志"},
 ]
 
 # 未登录用户占位对象
@@ -129,15 +131,14 @@ def create_pages_router(
         static_dir / "js" / "components.js",
         static_dir / "js" / "runtime.js",
         static_dir / "js" / "request.js",
+        static_dir / "js" / "settings_admin.js",
         static_dir / "js" / "vendor" / "chart.js",
         static_dir / "js" / "vendor" / "three" / "three.bundle.min.js",
         static_dir / "js" / "plant3d.js",
         static_dir / "js" / "plant3d_mapping.js",
         static_dir / "js" / "plant3d_camera.js",
     ]
-    asset_version = str(
-        int(max((p.stat().st_mtime for p in asset_files if p.exists()), default=0))
-    )
+    asset_version = str(int(max((p.stat().st_mtime for p in asset_files if p.exists()), default=0)))
 
     def _resolve_user(request: Request) -> dict[str, Any]:
         """从签名会话 Cookie 解析当前用户；失败返回 guest。"""
@@ -150,7 +151,7 @@ def create_pages_router(
         if claims is None:
             return _GUEST_USER
         row = auth_repository.get_user_by_id(claims.user_id)
-        if row is None:
+        if row is None or not row.is_active or row.session_version != claims.session_version:
             return _GUEST_USER
         return {
             "is_authenticated": True,
@@ -168,6 +169,15 @@ def create_pages_router(
         Starlette >=0.29 的 TemplateResponse(request, name, context) 内部
         会自动将 request 放入 context，此处无需手动添加。
         """
+        current_user = _resolve_user(request)
+        # 管理员分组插入「关于」之前；非管理员不渲染导航与内容。
+        about = [item for item in _SETTINGS_SECTIONS if item["anchor"] == "about"]
+        base = [item for item in _SETTINGS_SECTIONS if item["anchor"] != "about"]
+        sections = (
+            base
+            + (list(_ADMIN_SETTINGS_SECTIONS) if current_user["role"] == "admin" else [])
+            + about
+        )
         ctx: dict[str, Any] = {
             "app_name": settings.app.name,
             "app_version": settings.app.version,
@@ -176,10 +186,10 @@ def create_pages_router(
             # 从 cookie 回填，保证 <meta name="csrf-token"> 与 double-submit 校验一致。
             "csrf_token": request.cookies.get("csrf_token", ""),
             "client_tz": "Asia/Shanghai",
-            "current_user": _resolve_user(request),
+            "current_user": current_user,
             "current_route": request.url.path,
             "pages": _NAV_PAGES,
-            "settings_sections": _SETTINGS_SECTIONS,
+            "settings_sections": sections,
             "python_version": _python_version(),
             "log_level": settings.logging.level,
             "data_dir_name": _data_dir_name(settings),
@@ -221,7 +231,9 @@ def create_pages_router(
     async def equipment_detail_page(request: Request, equipment_id: str) -> Any:
         """设备 360 详情。"""
         return templates.TemplateResponse(
-            request, "equipment_detail.html", _ctx(request, {"equipment_id": equipment_id}),
+            request,
+            "equipment_detail.html",
+            _ctx(request, {"equipment_id": equipment_id}),
         )
 
     @router.get("/warnings", response_class=HTMLResponse, name="warnings")
@@ -233,7 +245,9 @@ def create_pages_router(
     async def diagnosis_detail_page(request: Request, diagnosis_id: str) -> Any:
         """诊断详情。"""
         return templates.TemplateResponse(
-            request, "diagnosis_detail.html", _ctx(request, {"diagnosis_id": diagnosis_id}),
+            request,
+            "diagnosis_detail.html",
+            _ctx(request, {"diagnosis_id": diagnosis_id}),
         )
 
     @router.get("/analysis", response_class=HTMLResponse, name="analysis")

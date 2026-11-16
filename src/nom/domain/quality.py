@@ -20,9 +20,7 @@ __all__ = ["QUALITY_VALUES", "QualityGrade"]
 
 
 #: 允许的质量位取值（ADR-0007 §1）。
-QUALITY_VALUES: frozenset[str] = frozenset(
-    {"good", "suspect", "bad", "missing", "unknown"}
-)
+QUALITY_VALUES: frozenset[str] = frozenset({"good", "suspect", "bad", "missing", "unknown"})
 
 
 class QualityGrade(StrEnum):

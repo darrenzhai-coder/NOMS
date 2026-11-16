@@ -22,7 +22,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/dist}"
 PLATFORM="$(uname -m)-linux-gnu"
-INSTALL_DIR_DEFAULT="${INSTALL_DIR_DEFAULT:-/opt/nom}"
+# C-ARCH-18: 不使用 root 运行，默认安装到用户目录
+# C-DATA-15: 数据按 XDG 规范
+INSTALL_DIR_DEFAULT="${INSTALL_DIR_DEFAULT:-${HOME}/.local/share/NOM}"
 
 cd "${REPO_ROOT}"
 
@@ -81,8 +83,23 @@ cp -a "${REPO_ROOT}/deploy" "${DIST_PATH}/deploy"
 cp "${SCRIPT_DIR}/install.sh" "${DIST_PATH}/install.sh"
 cp "${SCRIPT_DIR}/nom.desktop" "${DIST_PATH}/nom.desktop"
 
-sed -i "s|@VERSION@|${VERSION}|g; s|@INSTALL_DIR@|${INSTALL_DIR_DEFAULT}|g" \
-  "${DIST_PATH}/install.sh" "${DIST_PATH}/nom.desktop"
+# 图标文件（C-FE-09）
+# 为桌面入口提供 48x48 PNG 图标
+if command -v convert >/dev/null 2>&1; then
+  # 使用 ImageMagick 从 SVG 生成 PNG
+  convert -background none -resize 48x48 "${REPO_ROOT}/static/icon.svg" "${DIST_PATH}/nom.png" 2>/dev/null || true
+elif command -v rsvg-convert >/dev/null 2>&1; then
+  rsvg-convert -w 48 -h 48 -o "${DIST_PATH}/nom.png" "${REPO_ROOT}/static/icon.svg" 2>/dev/null || true
+fi
+# 如果没有转换工具，复制 SVG 作为备用
+if [[ ! -f "${DIST_PATH}/nom.png" ]]; then
+  cp "${REPO_ROOT}/static/icon.svg" "${DIST_PATH}/nom.svg"
+fi
+
+sed -i "s|@VERSION@|${VERSION}|g; s|@INSTALL_DIR@|\${HOME}/.local/share/NOM|g" \
+  "${DIST_PATH}/install.sh"
+sed -i "s|@VERSION@|${VERSION}|g" \
+  "${DIST_PATH}/nom.desktop"
 chmod +x "${DIST_PATH}/install.sh"
 
 # 重新生成归档，确保包含 install.sh 与 deploy/（覆盖 package.py 的初次归档）
@@ -91,5 +108,5 @@ tar -czf "${TAR_PATH}" -C "${OUTPUT_DIR}" "${DIST_BASENAME}"
 
 echo "  Output: ${DIST_PATH}"
 echo "  Archive: ${TAR_PATH}"
-echo "  Install: ${DIST_PATH}/install.sh ${INSTALL_DIR_DEFAULT}"
+echo "  Install: ${DIST_PATH}/install.sh \${HOME}/.local/share/NOM"
 echo "=== Build complete ==="

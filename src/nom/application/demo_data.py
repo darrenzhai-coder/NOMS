@@ -11,12 +11,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 __all__ = [
     "DEMO_DEVICES",
     "DEMO_HEALTH_DISTRIBUTION",
     "DEMO_TREND",
+    "DEMO_EQUIPMENT_HEALTH_TREND",
     "DEMO_WARNINGS",
     "DEMO_WARNING_STATS",
     "DEMO_OVERVIEW",
@@ -26,7 +27,7 @@ __all__ = [
 ]
 
 # 基准时间
-_BASE = datetime(2026, 11, 6, 14, 30, 0, tzinfo=timezone.utc)
+_BASE = datetime(2026, 11, 6, 14, 30, 0, tzinfo=UTC)
 
 
 def _ts(days_ago: float) -> str:
@@ -179,7 +180,13 @@ DEMO_DEVICES: list[dict] = [
         "dataSource": "simulated",
         "sensors": [
             {"name": "真空度", "value": -94.5, "unit": "kPa", "limit": -96.0, "status": "正常"},
-            {"name": "冷却水进出口温差", "value": 9.8, "unit": "℃", "limit": 12.0, "status": "正常"},
+            {
+                "name": "冷却水进出口温差",
+                "value": 9.8,
+                "unit": "℃",
+                "limit": 12.0,
+                "status": "正常",
+            },
             {"name": "凝结水含氧量", "value": 12, "unit": "μg/L", "limit": 30, "status": "正常"},
             {"name": "热井水位", "value": 1.2, "unit": "m", "limit": 1.5, "status": "正常"},
         ],
@@ -333,6 +340,7 @@ DEMO_OVERVIEW: dict = {
 # 设备详情辅助
 # ----------------------------------------------------------------------
 
+
 def _find_device(equipment_id: str) -> dict | None:
     for d in DEMO_DEVICES:
         if d["id"] == equipment_id or d["code"] == equipment_id:
@@ -352,7 +360,9 @@ def DEMO_EQUIPMENT_DETAIL(equipment_id: str) -> dict | None:
         "warnings": related,
         "rul": {
             "estimable": dev["healthScore"] < 80,
-            "remainingDays": max(0, int((dev["healthScore"] - 40) * 3.5)) if dev["healthScore"] < 80 else None,
+            "remainingDays": max(0, int((dev["healthScore"] - 40) * 3.5))
+            if dev["healthScore"] < 80
+            else None,
             "confidence": "low" if dev["healthScore"] < 60 else "medium",
             "modelVersion": "baseline-v0",
         },

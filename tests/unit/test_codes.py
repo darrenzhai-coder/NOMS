@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
 
 import pytest
 
@@ -17,7 +15,6 @@ from nom.domain.codes import (
     SystemCode,
     SystemKind,
 )
-from nom.ports.idgen import IdGen
 
 pytestmark = pytest.mark.unit
 
@@ -25,6 +22,7 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 # 枚举
 # ---------------------------------------------------------------------------
+
 
 class TestEquipmentStatus:
     def test_values(self) -> None:
@@ -65,6 +63,7 @@ class TestSystemKind:
 # ---------------------------------------------------------------------------
 # 编码值对象
 # ---------------------------------------------------------------------------
+
 
 class TestEquipmentCode:
     def test_from_raw_valid(self) -> None:
@@ -131,9 +130,11 @@ class TestSystemCode:
 # 编码生成器（IdGen 注入）
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class FakeIdGen:
     """可确定性 IdGen 替身。"""
+
     values: tuple[str, ...]
     index: int = 0
 

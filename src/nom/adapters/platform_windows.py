@@ -23,11 +23,11 @@ class WindowsPlatform:
     """``nom.ports.platform.Platform`` 的 Windows 实现。"""
 
     def data_dir(self) -> Path:
-        """返回 ``%LOCALAPPDATA%/NOM``；缺失时回退用户目录。"""
-        local_appdata = os.environ.get("LOCALAPPDATA")
-        if local_appdata:
-            return Path(local_appdata) / "NOM"
-        return Path.home() / "AppData" / "Local" / "NOM"
+        """返回 ``%APPDATA%/NOM``（Roaming）；缺失时回退用户目录。"""
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            return Path(appdata) / "NOM"
+        return Path.home() / "AppData" / "Roaming" / "NOM"
 
     def config_dir(self) -> Path:
         """返回数据目录下的 ``config``。"""

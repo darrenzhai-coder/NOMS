@@ -23,7 +23,7 @@ class Platform(Protocol):
     def data_dir(self) -> Path:
         """返回默认数据目录。
 
-        Windows 为 ``%LOCALAPPDATA%/NOM``；Linux 为
+        Windows 为 ``%APPDATA%/NOM``（C-DATA-15）；Linux 为
         ``$XDG_DATA_HOME/nom`` 或 ``~/.local/share/nom``。
         显式 ``--data-dir`` 的覆盖发生在上层配置合并，不在本方法内。
         """

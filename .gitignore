@@ -53,3 +53,11 @@ start.txt
 
 # 重复的前端静态副本（正式资源在根 static/，避免双份维护）
 src/static/
+# 外部参考资料与原始交付包（只读输入，不入库）
+GBT+46129-2025.pdf
+p16099-*.pdf
+NuclearPlant3D_Delivery_v*/
+*.bak-*
+.tmp-*
+reports/
+bench-data/nom-review-data/

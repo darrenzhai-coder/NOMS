@@ -89,6 +89,144 @@
                 <p class="text-muted">关闭后仍可在首页手动加载。该偏好仅保存在本机浏览器。</p>
             </section>
 
+            {% if current_user.role == 'admin' %}
+            <section class="form-section" id="platform">
+                <h2>平台配置</h2>
+                <p class="text-muted">保存前先校验；非法值会被拒绝且不改变现有配置。</p>
+                <form id="platform-settings-form" autocomplete="off">
+                    <div class="form-group">
+                        <label for="confidence-high">诊断置信度上限（0~1）</label>
+                        <input type="number" id="confidence-high" step="0.01" min="0" max="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="confidence-low">诊断置信度下限（0~1）</label>
+                        <input type="number" id="confidence-low" step="0.01" min="0" max="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="min-valid-sensors">最小有效传感器数</label>
+                        <input type="number" id="min-valid-sensors" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>健康评分权重（四项之和须为 100）</label>
+                        <div class="inline-fields">
+                            <input type="number" id="weight-anomaly" min="0" aria-label="异常权重" required>
+                            <input type="number" id="weight-fault-prob" min="0" aria-label="故障概率权重" required>
+                            <input type="number" id="weight-life-consumed" min="0" aria-label="寿命消耗权重" required>
+                            <input type="number" id="weight-rul-low" min="0" aria-label="RUL 权重" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="quality-jump-rate">质量门跳变率上限（0~1）</label>
+                        <input type="number" id="quality-jump-rate" step="0.01" min="0" max="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="quality-flatline-points">质量门平直线点数（&gt;1）</label>
+                        <input type="number" id="quality-flatline-points" min="2" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="retention-days">数据保留期（天，须 ≥ 换料周期）</label>
+                        <input type="number" id="retention-days" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>分级保留期（天；审计 0 表示永久）</label>
+                        <div class="inline-fields">
+                            <input type="number" id="retention-time-series" min="1" aria-label="时序数据保留天数" required>
+                            <input type="number" id="retention-structured" min="1" aria-label="结构化数据保留天数" required>
+                            <input type="number" id="retention-unstructured" min="1" aria-label="非结构化数据保留天数" required>
+                            <input type="number" id="retention-audit" min="0" aria-label="审计数据保留天数" required>
+                        </div>
+                    </div>
+                </form>
+                <div class="data-source-list" id="data-source-list">
+                    <p class="text-muted">外部数据源：加载中...</p>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" id="save-platform-settings-btn" type="button">保存配置</button>
+                </div>
+            </section>
+
+            <section class="form-section" id="accounts">
+                <h2>账号管理</h2>
+                <form id="create-user-form" autocomplete="off">
+                    <div class="form-group">
+                        <label for="new-username">用户名</label>
+                        <input type="text" id="new-username" maxlength="64" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-user-role">角色</label>
+                        <select id="new-user-role">
+                            <option value="viewer">viewer（只读）</option>
+                            <option value="operator">operator（运维）</option>
+                            <option value="admin">admin（管理员）</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-user-password">初始口令（留空则系统生成一次性口令）</label>
+                        <input type="password" id="new-user-password" maxlength="128" autocomplete="new-password">
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" id="create-user-btn" type="submit">创建用户</button>
+                    </div>
+                </form>
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>用户名</th><th>角色</th><th>状态</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="users-table-body">
+                        <tr><td colspan="4">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="form-section" id="audit">
+                <h2>审计日志</h2>
+                <form id="audit-filter-form" autocomplete="off">
+                    <div class="form-group">
+                        <label for="audit-filter-actor">操作人</label>
+                        <input type="text" id="audit-filter-actor">
+                    </div>
+                    <div class="form-group">
+                        <label for="audit-filter-action">动作</label>
+                        <input type="text" id="audit-filter-action" placeholder="如 auth_login_success">
+                    </div>
+                    <div class="form-group">
+                        <label for="audit-filter-result">结果</label>
+                        <select id="audit-filter-result">
+                            <option value="">全部</option>
+                            <option value="success">success</option>
+                            <option value="failure">failure</option>
+                            <option value="denied">denied</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="audit-filter-start">开始时间（ISO8601）</label>
+                        <input type="text" id="audit-filter-start" placeholder="2026-01-01T00:00:00+00:00">
+                    </div>
+                    <div class="form-group">
+                        <label for="audit-filter-end">结束时间（ISO8601）</label>
+                        <input type="text" id="audit-filter-end" placeholder="2026-12-31T23:59:59+00:00">
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn" id="audit-query-btn" type="submit">查询</button>
+                        <button class="btn" id="audit-export-btn" type="button">导出 CSV</button>
+                    </div>
+                </form>
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>时间</th><th>操作人</th><th>角色</th><th>动作</th><th>目标</th><th>结果</th></tr>
+                    </thead>
+                    <tbody id="audit-table-body">
+                        <tr><td colspan="6">加载中...</td></tr>
+                    </tbody>
+                </table>
+                <div class="pagination" id="audit-pagination">
+                    <button class="btn btn-sm" id="audit-prev-btn" type="button">上一页</button>
+                    <span id="audit-page-info">第 1 页</span>
+                    <button class="btn btn-sm" id="audit-next-btn" type="button">下一页</button>
+                </div>
+            </section>
+            {% endif %}
+
             <section class="form-section" id="about">
                 <h2>关于</h2>
                 <dl class="about-list">
@@ -274,4 +412,5 @@ async function changePassword() {
     }
 }
 </script>
+<script src="/static/js/settings_admin.js?v={{ asset_version }}"></script>
 {% endblock %}

@@ -158,9 +158,7 @@ def load_scenario(path: Path) -> LoadedScenario:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="生成 F-DATA-03 仿真数据集（首版仅 normal 场景）"
-    )
+    parser = argparse.ArgumentParser(description="生成 F-DATA-03 仿真数据集（首版仅 normal 场景）")
     parser.add_argument(
         "--scenario",
         action="append",
@@ -179,8 +177,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="DIR",
         help=(
-            "质量位 sidecar 目录（由质量门写入，生成器仅创建目录）；"
-            "缺省为输出目录同级的 quality/"
+            "质量位 sidecar 目录（由质量门写入，生成器仅创建目录）；缺省为输出目录同级的 quality/"
         ),
     )
     parser.add_argument(
@@ -224,8 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         if len(paths) > 1:
             listed = ", ".join(str(item) for item in paths)
             raise ScenarioError(
-                f"首版仅支持单场景，实际解析到 {len(paths)} 个（{listed}）；"
-                "多场景布局待确认"
+                f"首版仅支持单场景，实际解析到 {len(paths)} 个（{listed}）；多场景布局待确认"
             )
 
         loaded = load_scenario(paths[0])
@@ -245,14 +241,10 @@ def main(argv: list[str] | None = None) -> int:
         result = writer.write(dataset, loaded.spec, out_dir)
         quality_dir.mkdir(parents=True, exist_ok=True)
 
-        print(
-            f"[OK] scenario={loaded.spec.id} points={result.total_rows} "
-            f"out={_display(out_dir)}"
-        )
+        print(f"[OK] scenario={loaded.spec.id} points={result.total_rows} out={_display(out_dir)}")
         for digest in result.files:
             print(
-                f"  {_display(out_dir / digest.path)}  "
-                f"sha256={digest.sha256}  rows={digest.rows}"
+                f"  {_display(out_dir / digest.path)}  sha256={digest.sha256}  rows={digest.rows}"
             )
         manifest_path = out_dir / "manifest.json"
         manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()

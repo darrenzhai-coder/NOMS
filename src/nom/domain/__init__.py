@@ -23,9 +23,16 @@ from nom.domain.config_schema import (
     QualityGateThresholds,
     validate_domain_config,
 )
+from nom.domain.dataset import (
+    DataPoint,
+    DatasetManifest,
+    GeneratedDataset,
+    RulLabel,
+)
 from nom.domain.entities import (
     Component,
     Equipment,
+    ObjectRef,
     Sensor,
     Site,
     System,
@@ -35,26 +42,12 @@ from nom.domain.fault import (
     FaultModeCatalog,
     Severity,
 )
-from nom.domain.scenario import (
-    DegradationFunction,
-    DegradationKind,
-    Metric,
-    ScenarioKind,
-    ScenarioSpec,
-    SensorSpec,
-)
-from nom.domain.rule import (
-    Rule,
-    RuleCondition,
-    RuleHit,
-    RuleSet,
-    RuleWhen,
-)
-from nom.domain.dataset import (
-    DataPoint,
-    DatasetManifest,
-    GeneratedDataset,
-    RulLabel,
+from nom.domain.fault_localization import (
+    EvidenceItem,
+    FaultCause,
+    FaultLocalizationResult,
+    FaultQuantification,
+    LocalizationQuery,
 )
 from nom.domain.golden import (
     AssertionKind,
@@ -63,20 +56,93 @@ from nom.domain.golden import (
     GoldenSuite,
     RegressionResult,
     SuiteReport,
-    evaluate_suite,
     compute_confidence_interval,
-    compute_recall_rate,
     compute_false_alarm_rate,
-    compute_rul_metrics,
     compute_interval_coverage,
+    compute_recall_rate,
+    compute_rul_metrics,
+    evaluate_suite,
+)
+from nom.domain.normalization import (
+    NormalizationConfig,
+    NormalizationError,
+    NormalizationMethod,
+    normalize,
+)
+from nom.domain.operations import (
+    InspectionContent,
+    InspectionRecord,
+    InspectionType,
+    Lifecycle,
+    LubricationContent,
+    LubricationRecord,
+    LubricationType,
+    MaintenanceContent,
+    MaintenanceRecord,
+    MaintenanceType,
+    OperationsRecord,
+    OperationsSource,
+    OperationsStatus,
+    SparePart,
+    SparePartContent,
+    SparePartStatus,
+)
+from nom.domain.rtm import (
+    EvidenceItem,
+    EvidencePackage,
+    RtmReport,
+    RtmStatus,
+    TraceabilityEntry,
+)
+from nom.domain.rul import (
+    RulEffectivenessResult,
+    RulEstimate,
+    RulMethod,
+    evaluate_rul_effectiveness,
+)
+from nom.domain.rule import (
+    Rule,
+    RuleCondition,
+    RuleHit,
+    RuleSet,
+    RuleWhen,
+)
+from nom.domain.rule_registry import (
+    RuleEntry,
+    RuleRegistry,
+    RuleType,
+    RuleTypeError,
 )
 from nom.domain.run_to_failure import (
     FailureCriterion,
-    RunToFailureSpec,
     RunToFailureResult,
+    RunToFailureSpec,
     TrajectoryPoint,
     generate_dataset_from_trajectories,
     generate_trajectory,
+)
+from nom.domain.scenario import (
+    DegradationFunction,
+    DegradationKind,
+    Metric,
+    ScenarioKind,
+    ScenarioSpec,
+    SensorSpec,
+)
+from nom.domain.spectral import (
+    EnvelopeConfig,
+    EnvelopeFeature,
+    FeatureError,
+    SpectralConfig,
+    SpectralFeature,
+    TimeDomainFeature,
+    envelope_analysis,
+    spectral_analysis,
+    time_domain_features,
+)
+from nom.domain.warning import (
+    WarningRecord,
+    WarningStatus,
 )
 
 __all__ = [
@@ -92,6 +158,17 @@ __all__ = [
     "FaultMode",
     "FaultModeCatalog",
     "Severity",
+    # 故障定位与原因推理（F-DIAG-01、F-DET-01）
+    "EvidenceItem",
+    "FaultCause",
+    "FaultLocalizationResult",
+    "FaultQuantification",
+    "LocalizationQuery",
+    # RTM 与验收证据包（F-SYS-12、GB/T 46129—2025 9.1.1）
+    "EvidencePackage",
+    "RtmReport",
+    "RtmStatus",
+    "TraceabilityEntry",
     # 仿真场景 & 退化函数
     "DegradationFunction",
     "DegradationKind",
@@ -99,12 +176,32 @@ __all__ = [
     "ScenarioKind",
     "ScenarioSpec",
     "SensorSpec",
+    # 归一化（F-FEAT-01）
+    "NormalizationMethod",
+    "NormalizationConfig",
+    "NormalizationError",
+    "normalize",
+    # 频域/包络/时域特征（F-FEAT-01）
+    "SpectralConfig",
+    "SpectralFeature",
+    "EnvelopeConfig",
+    "EnvelopeFeature",
+    "TimeDomainFeature",
+    "FeatureError",
+    "spectral_analysis",
+    "envelope_analysis",
+    "time_domain_features",
     # 规则
     "Rule",
     "RuleCondition",
     "RuleHit",
     "RuleSet",
     "RuleWhen",
+    # 规则注册表（F-SYS-01）
+    "RuleEntry",
+    "RuleRegistry",
+    "RuleTypeError",
+    "RuleType",
     # 数据集
     "DataPoint",
     "DatasetManifest",
@@ -143,4 +240,31 @@ __all__ = [
     "System",
     "SystemCode",
     "SystemKind",
+    # 存储值对象
+    "ObjectRef",
+    # 运维数据与生命周期（F-DATA-06）
+    "Lifecycle",
+    "MaintenanceRecord",
+    "MaintenanceType",
+    "MaintenanceContent",
+    "InspectionRecord",
+    "InspectionType",
+    "InspectionContent",
+    "SparePart",
+    "SparePartStatus",
+    "SparePartContent",
+    "LubricationRecord",
+    "LubricationType",
+    "LubricationContent",
+    "OperationsStatus",
+    "OperationsSource",
+    "OperationsRecord",
+    # 预警记录（F-WARN-02）
+    "WarningRecord",
+    "WarningStatus",
+    # RUL 剩余寿命预测（F-RUL-01）
+    "RulEstimate",
+    "RulMethod",
+    "RulEffectivenessResult",
+    "evaluate_rul_effectiveness",
 ]

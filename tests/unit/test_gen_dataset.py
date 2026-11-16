@@ -53,6 +53,7 @@ def _write_yaml(path: Path, *, scenario_id: str = "normal_pump") -> Path:
 # 解析层
 # ---------------------------------------------------------------------------
 
+
 def test_load_scenario_parses_fields(tmp_path: Path) -> None:
     loaded = load_scenario(_write_yaml(tmp_path / "normal_pump.yaml"))
     assert loaded.spec.id == "normal_pump"
@@ -62,9 +63,7 @@ def test_load_scenario_parses_fields(tmp_path: Path) -> None:
 
 
 def test_parse_epoch_start_accepts_z_suffix() -> None:
-    assert parse_epoch_start("2026-01-01T00:00:00Z").isoformat() == (
-        "2026-01-01T00:00:00+00:00"
-    )
+    assert parse_epoch_start("2026-01-01T00:00:00Z").isoformat() == ("2026-01-01T00:00:00+00:00")
 
 
 def test_parse_epoch_start_rejects_naive_time() -> None:
@@ -106,6 +105,7 @@ def test_load_scenario_rejects_missing_epoch_start(tmp_path: Path) -> None:
 # 质量位 sidecar 目录（M-06）
 # ---------------------------------------------------------------------------
 
+
 def test_quality_dir_defaults_to_sibling(tmp_path: Path) -> None:
     out_dir = tmp_path / "generated"
     assert _resolve_quality_dir(out_dir, None) == tmp_path / "quality"
@@ -120,6 +120,7 @@ def test_quality_dir_explicit_wins(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # 端到端 CLI
 # ---------------------------------------------------------------------------
+
 
 def test_main_generates_dataset_and_quality_dir(tmp_path: Path) -> None:
     scenario = _write_yaml(tmp_path / "normal_pump.yaml")

@@ -80,9 +80,10 @@ def test_backup_without_database_returns_failure(tmp_path: Path, monkeypatch) ->
     assert cli.main(["--backup"]) == cli.EXIT_FAILED
 
 
-def test_restore_is_not_implemented_in_m0(tmp_path: Path, monkeypatch) -> None:
+def test_restore_missing_backup_returns_failure(tmp_path: Path, monkeypatch) -> None:
+    """G07 已实现 restore：备份不存在时必须受控失败，而不是崩溃。"""
     monkeypatch.setattr(cli, "load_settings", lambda **_kwargs: _settings(tmp_path))
-    assert cli.main(["--restore", "backups/2026-01-01"]) == cli.EXIT_UNIMPLEMENTED
+    assert cli.main(["--restore", "backups/2026-01-01"]) == cli.EXIT_FAILED
 
 
 def test_config_error_returns_failure(monkeypatch) -> None:

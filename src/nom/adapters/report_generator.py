@@ -7,14 +7,12 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from nom.adapters.fusion import FusionResult
-from nom.adapters.health_scorer import HealthLevel, HealthScore
-from nom.adapters.rul_predictor import RulEstimate
+from nom.adapters.health_scorer import HealthScore
 from nom.adapters.warning_engine import WarningReport
 from nom.domain.config_schema import AnalysisParams
 from nom.ports.clock import Clock

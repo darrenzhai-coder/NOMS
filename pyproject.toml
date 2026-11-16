@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nom"
-version = "0.1.0"
+version = "0.2.0"
 description = "核电智能运维平台（NOM）：离线单机/单进程部署的智能运维与辅助决策系统"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-license = "LicenseRef-Proprietary"
+license = { text = "LicenseRef-Proprietary" }
 authors = [{ name = "NOM Team" }]
 
 # 依赖用途说明见 docs/dev-plan.md 与 docs/adr/。
@@ -112,6 +112,8 @@ markers = [
     "e2e: 端到端测试",
     "package_smoke: 打包产物冒烟",
     "platform: Platform 替身分支测试",
+    "g14: G14 全局监视墙验收",
+    "g19: G19 多终端视口验收",
 ]
 filterwarnings = ["error::DeprecationWarning:nom.*"]
 

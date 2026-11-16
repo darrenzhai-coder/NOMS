@@ -23,10 +23,10 @@ __all__ = [
 ]
 
 
-
 # ---------------------------------------------------------------------------
 # 数据点值对象
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class DataPoint:
@@ -54,14 +54,13 @@ class DataPoint:
         if self.degradation is not None and not (0.0 <= self.degradation <= 1.0):
             raise ValueError("degradation 必须在 [0, 1] 范围内")
         if self.quality not in QUALITY_VALUES:
-            raise ValueError(
-                f"非法 quality: {self.quality!r}，允许值：{sorted(QUALITY_VALUES)}"
-            )
+            raise ValueError(f"非法 quality: {self.quality!r}，允许值：{sorted(QUALITY_VALUES)}")
 
 
 # ---------------------------------------------------------------------------
 # RUL 标签值对象
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RulLabel:
@@ -137,6 +136,7 @@ class RulLabel:
 # 数据集清单值对象
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class DatasetManifest:
     """数据集清单（不可变，含固定种子与 sha256，C-TEST-05）。"""
@@ -151,9 +151,7 @@ class DatasetManifest:
     sha256: str
 
     def __post_init__(self) -> None:
-        if len(self.sha256) != 64 or not all(
-            c in "0123456789abcdef" for c in self.sha256
-        ):
+        if len(self.sha256) != 64 or not all(c in "0123456789abcdef" for c in self.sha256):
             raise ValueError("sha256 必须为 64 位十六进制")
         if self.total_points < 0:
             raise ValueError("total_points 必须 >= 0")
@@ -175,6 +173,7 @@ class DatasetManifest:
 # ---------------------------------------------------------------------------
 # 生成数据集值对象
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class GeneratedDataset:

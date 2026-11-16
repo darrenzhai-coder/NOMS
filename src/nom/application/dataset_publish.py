@@ -26,8 +26,7 @@ def validate_equipment_id(value: str) -> str:
     """校验设备 ID 可安全用作 ASCII 文件名。"""
     if not isinstance(value, str) or not _EQUIPMENT_ID_PATTERN.fullmatch(value):
         raise ValueError(
-            f"非法 equipment_id: {value!r}；"
-            "仅允许 ASCII 字母数字开头，后续可含 . _ -，长度 1~64"
+            f"非法 equipment_id: {value!r}；仅允许 ASCII 字母数字开头，后续可含 . _ -，长度 1~64"
         )
     return value
 

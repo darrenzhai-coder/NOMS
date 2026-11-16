@@ -22,6 +22,9 @@ ENV_NAMES = {
     "linux": "NOM_ARTIFACT_LINUX",
 }
 
+# 容器镜像标签
+CONTAINER_IMAGE = "nom:0.2.0"
+
 
 def _find_artifact(platform: str) -> Path | None:
     env_value = os.environ.get(ENV_NAMES[platform])

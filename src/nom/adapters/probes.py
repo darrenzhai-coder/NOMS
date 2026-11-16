@@ -28,6 +28,7 @@ __all__ = [
     "check_network_fs",
     "check_port",
     "check_writable",
+    "directory_usage_bytes",
     "find_free_port",
 ]
 
@@ -171,3 +172,17 @@ def check_case_sensitivity(platform: Platform, path: Path) -> ProbeResult:
     sensitive = platform.is_case_sensitive_fs(path)
     text = "大小写敏感" if sensitive else "大小写不敏感"
     return ProbeResult("case_sensitivity", True, f"{text}：{path}")
+
+
+def directory_usage_bytes(path: Path) -> int:
+    """统计目录实际占用（只读；无权限项跳过）。"""
+    if not path.exists():
+        return 0
+    total = 0
+    for item in path.rglob("*"):
+        try:
+            if item.is_file():
+                total += item.stat().st_size
+        except OSError:
+            continue
+    return total

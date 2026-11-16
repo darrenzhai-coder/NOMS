@@ -1,0 +1,65 @@
+#!/bin/sh
+# NOM 健康检查脚本（deploy/docker/healthcheck）
+#
+# 用途：
+#   1. 容器健康检查（HEALTHCHECK CMD）
+#   2. 本地健康检查（替代 --check，避免 T-02 自锁）
+#
+# 用法：
+#   # 容器内（HEALTHCHECK 自动调用）
+#   /healthcheck
+#
+#   # 本地测试
+#   NOM_PROBE_TOKEN=xxx /healthcheck --detailed
+#
+# 安全约束：
+#   - 使用 HTTP 探针，避免 T-02 容器健康检查自锁
+#   - 匿名访问只返回"是否可用 + 版本"
+#   - 持有 NOM_PROBE_TOKEN 时返回完整明细
+#
+# 约束追溯：
+#   - C-SEC-08：容器安全
+#   - T-02：避免 --check 自锁
+
+set -eu
+
+# 默认配置
+HOST="${NOM_HOST:-localhost}"
+PORT="${NOM_PORT:-8080}"
+PROBE_TOKEN="${NOM_PROBE_TOKEN:-}"
+TIMEOUT="${NOM_HEALTHCHECK_TIMEOUT:-10}"
+
+# 构建 URL
+URL="http://${HOST}:${PORT}/api/health"
+
+# 构建 curl 参数
+CURL_ARGS=("-f" "-s" "-m" "${TIMEOUT}")
+
+# 如果有探针令牌，添加请求头
+if [ -n "${PROBE_TOKEN}" ]; then
+    CURL_ARGS+=("-H" "X-Probe-Token: ${PROBE_TOKEN}")
+fi
+
+# 执行健康检查
+if command -v curl >/dev/null 2>&1; then
+    # 使用 curl
+    if curl "${CURL_ARGS[@]}" "${URL}" >/dev/null 2>&1; then
+        echo "OK: ${URL}"
+        exit 0
+    else
+        echo "FAIL: ${URL}"
+        exit 1
+    fi
+elif command -v wget >/dev/null 2>&1; then
+    # 备用：使用 wget
+    if wget --quiet --timeout="${TIMEOUT}" --tries=1 -O /dev/null "${URL}" 2>/dev/null; then
+        echo "OK: ${URL}"
+        exit 0
+    else
+        echo "FAIL: ${URL}"
+        exit 1
+    fi
+else
+    echo "ERROR: 未找到 curl 或 wget"
+    exit 1
+fi

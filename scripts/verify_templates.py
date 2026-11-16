@@ -86,9 +86,8 @@ def main() -> int:
     if failures == 0:
         print("ALL PASS — 全部 10 个模板渲染正常")
         return 0
-    else:
-        print(f"FAILED — {failures} 个模板异常")
-        return 1
+    print(f"FAILED — {failures} 个模板异常")
+    return 1
 
 
 if __name__ == "__main__":
