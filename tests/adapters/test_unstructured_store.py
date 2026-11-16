@@ -83,7 +83,7 @@ def test_store_rejects_empty_id(tmp_path: Path) -> None:
 
 
 def test_store_rejects_invalid_sha256_length(tmp_path: Path) -> None:
-    store = UnstructuredObjectStore(data_dir=tmp_path)
+    UnstructuredObjectStore(data_dir=tmp_path)
     with pytest.raises(ValueError, match="sha256 长度必须为 64"):
         # 直接构造非法对象验证校验逻辑
         UnstructuredObject(
@@ -97,7 +97,7 @@ def test_store_rejects_invalid_sha256_length(tmp_path: Path) -> None:
 
 
 def test_store_rejects_non_ascii_storage_path(tmp_path: Path) -> None:
-    store = UnstructuredObjectStore(data_dir=tmp_path)
+    UnstructuredObjectStore(data_dir=tmp_path)
     with pytest.raises(ValueError, match="storage_path 含非 ASCII 字符"):
         UnstructuredObject(
             id="x",

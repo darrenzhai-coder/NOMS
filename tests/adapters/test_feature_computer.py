@@ -297,7 +297,7 @@ class TestRecomputeFeatures:
 
     def test_version_upgraded(self) -> None:
         batch = _make_batch(_make_point(value=5.0))
-        sensor = _make_sensor("s1")
+        _make_sensor("s1")
         old = FeatureSet.empty("e1")
         new = recompute_features(old, batch, _CONFIG)
         assert new.feature_version == FEATURE_VERSION

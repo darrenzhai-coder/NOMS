@@ -240,14 +240,6 @@ def test_nav_pages_matches_pages_registry() -> None:
             nav_pages_routes.add(route)
 
     # 导航应包含所有需要导航的页面（排除登录、动态详情页）
-    expected_nav = {
-        "/dashboard",
-        "/equipment",
-        "/warnings",
-        "/analysis",
-        "/reports",
-        "/self-check",
-    }
 
     # 设置页入口在用户菜单中，不在左侧导航
     assert "/settings" not in nav_pages_routes, "设置页入口应在用户菜单中，不在左侧导航"

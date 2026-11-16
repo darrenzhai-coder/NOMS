@@ -50,6 +50,7 @@ from bench_report import (  # noqa: E402
     MetricResult,
     TestStatus,
     compute_percentiles,
+    measure_request,
     save_report,
 )
 
@@ -315,7 +316,6 @@ def run_benchmarks(
     )
 
     proc: subprocess.Popen[str] | None = None
-    all_ok = True
 
     try:
         # 0. 服务就绪

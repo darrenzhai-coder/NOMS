@@ -147,13 +147,13 @@ class TestComputeHealthScore:
     def test_degraded(self) -> None:
         # score = 100 - 6.25*(a + f + l + 1 - r)
         # 需要 21 <= 6.25*(...) <= 40 → 3.36 <= (...) <= 6.4
-        s = compute_health_score(0.5, 0.5, 0.5, 0.5, _WEIGHTS)
+        compute_health_score(0.5, 0.5, 0.5, 0.5, _WEIGHTS)
         # (...)=0.5+0.5+0.5+0.5=2.0, score=100-12.5=87.5 → HEALTHY
         # 用更极端参数
-        s2 = compute_health_score(0.6, 0.6, 0.6, 0.4, _WEIGHTS)
+        compute_health_score(0.6, 0.6, 0.6, 0.4, _WEIGHTS)
         # (...)=0.6+0.6+0.6+0.6=2.4, score=100-15=85 → HEALTHY
         # 需要更极端
-        s3 = compute_health_score(0.8, 0.8, 0.8, 0.2, _WEIGHTS)
+        compute_health_score(0.8, 0.8, 0.8, 0.2, _WEIGHTS)
         # (...)=0.8+0.8+0.8+0.8=3.2, score=100-20=80 → HEALTHY (边界)
         # 再极端
         s4 = compute_health_score(0.85, 0.85, 0.85, 0.15, _WEIGHTS)
@@ -164,10 +164,10 @@ class TestComputeHealthScore:
 
     def test_critical(self) -> None:
         # 需要 score 40-59 → 6.25*(...) = 41-60 → (...) = 6.56-9.6
-        s = compute_health_score(0.9, 0.9, 0.9, 0.1, _WEIGHTS)
+        compute_health_score(0.9, 0.9, 0.9, 0.1, _WEIGHTS)
         # (...)=0.9+0.9+0.9+0.9=3.6, score=100-22.5=77.5 → 还不够
         # 需要更极端
-        s2 = compute_health_score(0.95, 0.95, 0.95, 0.05, _WEIGHTS)
+        compute_health_score(0.95, 0.95, 0.95, 0.05, _WEIGHTS)
         # (...)=0.95+0.95+0.95+0.95=3.8, score=100-23.75=76.25 → 还不够
         # 问题：每个参数最大 1，所以 (...) 最大 = 4
         # score 最小 = 100 - 6.25*4 = 75

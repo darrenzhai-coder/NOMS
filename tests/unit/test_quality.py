@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,7 +18,6 @@ from nom.adapters.cleaning_rules_loader import (
     CleaningRulesConfigError,
     load_cleaning_rules,
 )
-from nom.adapters.object_store import ObjectStore
 from nom.adapters.quality_gate import (
     QualityGrade,
     QualityRepository,
@@ -35,10 +33,7 @@ from nom.domain.cleaning_rules import (
     QualityGateRule,
 )
 from nom.domain.config_schema import QualityGateThresholds
-from nom.domain.data_classification import DataCategory, StorageField, StorageRule
 from nom.domain.entities import Sensor
-from nom.domain.quality import QUALITY_VALUES
-from nom.domain.quality import QualityGrade as DomainQualityGrade
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataPoint, TelemetryBatch
 from nom.ports.idgen import IdGen
@@ -444,6 +439,3 @@ class TestQualityService:
         service = self._make_service(db_path)
         thresholds = service.thresholds()
         assert thresholds.jump_rate_limit == 0.25
-
-
-

@@ -370,7 +370,7 @@ class TestCapacityService:
         assert len(doc["layers"]) == 4
 
         # 验证层级结构
-        layer_values = [l["layer"] for l in doc["layers"]]
+        layer_values = [item["layer"] for item in doc["layers"]]
         assert layer_values == ["asset", "component", "subsystem", "system"]
 
         # 验证父层级关系

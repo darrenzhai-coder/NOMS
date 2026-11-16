@@ -137,7 +137,7 @@ class TestReplayDataSource:
 
 class TestLiveFileDataSource:
     def _make_csv(self, path: Path, rows: list[dict[str, str]]) -> None:
-        with open(path, "w", encoding="utf-8", newline="") as f:
+        with path.open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=["sensor_id", "metric", "observed_at", "value"])
             writer.writeheader()
             writer.writerows(rows)

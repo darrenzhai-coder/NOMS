@@ -351,6 +351,3 @@ rules:
         )
         with pytest.raises(RulesConfigError, match="重复"):
             load_rules(rules_dir)
-
-
-

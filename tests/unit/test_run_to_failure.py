@@ -164,7 +164,7 @@ class TestGenerateTrajectory:
         r1 = generate_trajectory(spec)
         r2 = generate_trajectory(spec)
         assert len(r1.points) == len(r2.points)
-        for a, b in zip(r1.points, r2.points):
+        for a, b in zip(r1.points, r2.points, strict=False):
             assert a.degradation == b.degradation
 
     def test_never_fail_no_failure(self) -> None:

@@ -75,7 +75,6 @@ def _init_sensor_mapping() -> None:
     """初始化传感器映射缓存。"""
     from pathlib import Path
 
-
     config_path = Path("config/sensor_mapping.yaml")
     if config_path.exists():
         load_sensor_mapping(config_path)
@@ -402,6 +401,3 @@ class TestDiagnosisRepository:
         repo = DiagnosisRepository(db_path, _FixedClock(_NOW))
         # 不应抛异常
         repo.save(self._make_result())
-
-
-

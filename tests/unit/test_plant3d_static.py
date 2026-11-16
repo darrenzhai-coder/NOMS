@@ -94,10 +94,12 @@ def test_plant3d_modules_no_esm(module: str) -> None:
     lines = content.splitlines()
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("import ") or stripped.startswith("export "):
-            # 允许字符串字面量中的 import/export
-            if not stripped.startswith("//") and not stripped.startswith("*"):
-                assert False, f"{module}:{i} 含 ESM 语法: {stripped[:60]}"
+        if (
+            (stripped.startswith("import ") or stripped.startswith("export "))
+            and not stripped.startswith("//")
+            and not stripped.startswith("*")
+        ):
+            raise AssertionError(f"{module}:{i} 含 ESM 语法: {stripped[:60]}")
 
 
 # ---------------------------------------------------------------------------

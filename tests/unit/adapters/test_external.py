@@ -25,12 +25,9 @@ from nom.adapters.external import (
     ExternalSourceConfig,
     ExternalSourceError,
 )
-from nom.adapters.external.dcs import DcsAdapter
 from nom.adapters.external.file_drop import FileDropAdapter
 from nom.adapters.external.rest import ThirdPartyAdapter
 from nom.adapters.idgen_uuid import UuidIdGen
-from nom.application.config import ExternalSourcesConfig
-from nom.application.external_service import ExternalService, ExternalServiceError
 from nom.ports.data_source import DataSourceKind
 
 pytestmark = pytest.mark.unit
@@ -521,6 +518,3 @@ class TestThirdPartyAdapter:
         cfg = _make_config(src_type="third_party", endpoint="http://test/")
         adapter = ThirdPartyAdapter(cfg, clock, idgen)
         assert adapter.kind == "third_party"
-
-
-

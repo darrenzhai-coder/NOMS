@@ -12,7 +12,7 @@ import statistics
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +64,7 @@ DEFAULT_USERNAME = "admin"
 DEFAULT_PASSWORD = "Nom@2026admin"
 
 
-class TestStatus(str, Enum):
+class TestStatus(StrEnum):
     """测试状态。"""
 
     PASS = "pass"
