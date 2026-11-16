@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 文档编号 | NOM-UI-PROP-001 |
-| 版本 | v1.2（2026-11-16 追加「算法最小化」约束：算法改动为 0；7 项决策已归档，本阶段不施工） |
+| 版本 | v1.3（2026-11-16 执行完成：P0-2/P0-3/P1-1~P1-5/P2-1 全部落地，算法改动 0） |
 | 日期 | 2026-11-16 |
 | 适用对象 | 前端实施、架构评审、安全合规复核 |
 | 依据 | 现行 UI 代码（`static/css/*`、`templates/*`、`static/js/plant3d.js`）、`F-DASH-06`/`AC-DASH-06`、`C-FE-01`~`C-FE-07`、`C-SCOPE-01`、`ADR-0013` |
@@ -358,7 +358,7 @@
 | 编号 | 事项 | 决策 | 对文档的影响 |
 |---|---|---|---|
 | U-01 | 健康分阈值 | **先复核再统一**（已复核：后端 80/60/40/20 与前端一致，无 80/60 vs 40/60 冲突） | D10 改为「已审计一致」；P0-1 关闭；仅补前端 `failed` 分支 |
-| U-02 | `equipmentId ↔ 模型节点名` 映射 | **配置驱动**：新增 `config/plant3d-mapping.yaml`，禁止硬编码；仅映射表内设备可点选 | P2-1 依赖项明确 |
+| U-02 | `equipmentId ↔ 模型节点名` 映射 | **配置驱动**（已确认现有实现即满足）：`static/models/equipment_mapping.json` + `device_alias_mapping.json`，由 `plant3d_mapping.js` 建三级索引；点选复用 `findByObjectName` 反查，不新增硬编码 | P2-1 直接复用现有映射，未新增 yaml |
 | U-03 | M2/M3 合规归属 | **新开 `F-DASH-07`** 承载状态着色与告警联动，配 AC | 4.2 矩阵与 P2-2 调整；需主文档升版 |
 | U-04 | GLB 资产优化 | **不动资产**（沿用 24.5MB GLB），M5 延后；不承诺压缩比与分组 | P2-3 延后 |
 | U-05 | 大屏卡片进明细 | **归入 `F-DASH-05`** 扩展（带筛选条件跳转） | 保持 P1 范围 |
@@ -374,9 +374,22 @@
 | E-02 | `config/plant3d-mapping.yaml` 初始映射内容 | 需资产方/数据治理提供 equipmentId ↔ 节点名 |
 | E-03 | 3D 资产 Draco 压缩/节点分组 | 本期不做；后续若做需资产方提供源文件 |
 
-### 6.2 施工状态
+### 6.2 施工状态（2026-11-16 执行完成）
 
-**2026-11-16 拍板：本阶段暂不施工**，本文档先提交归档；开工按 §5.1 从 **P0-2** 起执行（P0-1 已完成）。
+| 批次 | 状态 | 主要落点 |
+|---|---|---|
+| P0-2 | ✅ | `tokens.css` 补齐 `--color-on-primary/--color-canvas-bg/--color-focus/--level-major-border/--shadow-lg/--font-family-*/--icon-size-*`；`--spacing-*` 归一为别名；业务 CSS 硬编码色清零；新增 `scripts/check_tokens.py` 并接入 CI |
+| P0-3 | ✅ | `base.css` 数值等宽；`.page-title`/`.section-title`/`.warn-count` 字号 token 化；`dashboard.js`/`equipment.js` 补 `failed`(<20) 分支（仅映射） |
+| P1-1 | ✅ | 新增 `templates/partials/icons.html`（15 个 symbol）；导航/品牌/移动端菜单/3D 折叠全部改 SVG；`build_nav_pages()` 增加 `icon_id` |
+| P1-2 | ✅ | 三级卡片 `.card-l1/l2/l3`、表单 36px、表格两档密度、弹层阴影统一 |
+| P1-3 | ✅ | `.grid-12`/`.span-*`；`table[data-responsive]` ≤767 转卡片 |
+| P1-4 | ✅ | `Page.group` 四组导航 + 分组标题；设备/诊断详情面包屑 |
+| P1-5 | ✅ | 骨架屏 `.skeleton`；`request.js` 错误附 `request_id`；toast 复用现有单一 live region |
+| P2-1 | ✅ | `plant3d.js` Raycaster 点选（拖拽/长按判定）+ 只读抽屉 + 搜索定位；复用 `NOMPlant3DMapping.findByObjectName` 与 `/api/equipment`，无新增算法 |
+| P2-2 | ⏸ | 归 `F-DASH-07`，待主文档升版 |
+| P2-3 | ⏸ | 资产分组未确认，延后 |
+
+**验证证据**：`pytest tests/ --ignore=tests/e2e --ignore=tests/package_smoke` = **1725 passed**；`tests/e2e` = **14 passed**；`check_tokens.py` = OK；`check_lines.py` = OK；`node --check plant3d.js` = OK。**算法改动 0**（`health_scorer`/`fusion`/RUL/特征/检测/报告/阈值均未改动）。
 
 ---
 
@@ -390,4 +403,4 @@
 
 ---
 
-**文档结束。** 本文档 8 项事项已于 2026-11-16 全部拍板（见 §6），**本阶段暂不施工、先归档**；开工按 §5.1 从 **P0-2** 起执行。**算法改动为 0**（见 §5.0）：健康评分、融合、RUL、特征、检测、报告计算与阈值一律不动，3D 仅复用既有 `healthScore` 与预警接口；`F-DASH-07` 须先完成主文档升版（新增 F/AC）。
+**文档结束。** 本文档 8 项事项已于 2026-11-16 拍板，并已**按 §5.1 执行完成** P0-2、P0-3、P1-1~P1-5、P2-1（见 §6.2）。**算法改动为 0**（见 §5.0）：健康评分、融合、RUL、特征、检测、报告计算与阈值一律未动；3D 仅复用既有 `healthScore`、预警接口与既有映射索引。剩余 P2-2（`F-DASH-07` 状态着色/告警脉冲）须先升主文档，P2-3（子系统隔离）待资产分组确认。
