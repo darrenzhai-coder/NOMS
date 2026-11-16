@@ -2,12 +2,12 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v1.6 |
+| 版本 | v1.10 |
 | 编制日期 | 2026-11-05 |
-| 修订日期 | 2026-11-09（M4 第一批任务完成：M4-01/02/03 + G07/14/19/12；D4/D6/D8 已确认）→ 2026-11-09（M4 第二批任务完成：M4-04/06；systemd/容器镜像交付）→ 2026-11-09（M4 第三批任务完成：M4-07 冒烟测试代码 + M4-08 部署文档；Windows 构建问题待修复）→ 2026-11-09（M4 可自动执行任务全部完成，决策项汇总已提交） |
-| 范围依据 | `# NOM 文档 v1.md`（NOM-CONSTRAINT-001 / NOM-FUNCARCH-001，现行 **v1.8**，F 45 / AC 60，唯一现行依据） |
+| 修订日期 | 2026-11-09（M4 第一批任务完成：M4-01/02/03 + G07/14/19/12；D4/D6/D8 已确认）→ 2026-11-09（M4 第二批任务完成：M4-04/06；systemd/容器镜像交付）→ 2026-11-09（M4 第三批任务完成：M4-07 冒烟测试代码 + M4-08 部署文档；Windows 构建问题待修复）→ 2026-11-09（M4 可自动执行任务全部完成，决策项汇总已提交）→ **2026-11-10（文档状态同步：v1.9/F46/AC61、M3.6 收口 FAIL 13→6、T-24/M4-01-BUG 关闭）** → **2026-11-16（M4 打包缺陷闭环：依赖裁剪误删 annotated_doc/click、随包 config 缺规则、resource_dir 打包态错位；Windows 产物冒烟通过；M4-10 P3 自动化验收通过；全量测试 1725 passed/0 failed）** |
+| 范围依据 | `# NOM 文档 v1.md`（NOM-CONSTRAINT-001 / NOM-FUNCARCH-001，现行 **v1.10**，F 46 / AC 61，唯一现行依据） |
 | 风险依据 | `docs/risk-register.md`（35 项风险、10 项待确认 + M4 执行记录 + M4-01-BUG 风险项）+ `docs/compliance/gbt46129-matrix.md`（GB/T 46129—2025，92 条款） |
-| 当前状态 | M0–M3 已完成；**M3.5 对齐验收单已签字（2026-11-08）**；**M3.6 国标整改已完成（2026-11-08，17/17 任务关闭，278 passed）**；**M4 可自动执行任务全部完成（2026-11-09）**：M4-01/02/03/04/06/07/08 + G07/14/19/12 全部通过；M4-05 Linux 实机验证延后；M4-01 Windows 构建问题待修复 |
+| 当前状态 | M0–M3 已完成；**M3.5 对齐验收单已签字（2026-11-08）**；**M3.6 国标整改已完成（代码在工作区未提交）**；**M4-01/02/03/04/06/07/08/09 通过**；**M4-07 逐平台冒烟：Windows 产物 2026-11-16 实测通过，Linux 待 Linux 环境**；**M4-10 P3 自动化验收通过（页面/资源/GLB 全 200），仅剩浏览器肉眼确认**；**M4-05/A-07 待 Linux 实机**；**B 组除 G02 外完成**；**D 组 D-02~D-05 骨架完成**；**代码全部未提交** |
 | 计划唯一性 | 本文件为全项目**唯一**开发计划。原 `docs/compliance/batch1-plan.md`、`docs/m4-closeout-plan.md`、`docs/plan-survey-report.md` 已于 2026-11-08 **全文并入本文件附录 A/B/C 并删除原文件**；此后计划内容只在本文件维护，与其他材料冲突时以本文件为准 |
 
 ---
@@ -35,7 +35,7 @@
 | **M3.5 验收口径**（2026-11-08 拍板） | 仅做**核对与差异清单**，不实施代码整改：92 条款逐条差异 + 13 条 FAIL 四类归因 + 整改任务与优先级 + 豁免台账，经业务方签字即通过 |
 | **现有批次 1 实现处置**（2026-11-08 拍板） | **审查后纳入 M3.5 并保留**：先做落盘核验与测试，再决定提交或返工；不重复劳动，也不绕过验收直接进 M4 |
 | **M3.5 进度表达**（2026-11-08 拍板） | **只排里程碑、不排人日**；人日在对齐批准后细化，不在本计划凭空填数 |
-| **M4 交付边界**（2026-11-08 复核） | 沿用四种形态（Win 桌面 / Linux 桌面 / systemd 服务 / 容器）+ onedir ≤150 MB、镜像 ≤600 MB + 逐平台冒烟，与 `DEPLOYMENT.md` 一致 |
+| **M4 交付边界**（2026-11-08 复核） | 沿用四种形态（Win 桌面 / Linux 桌面 / systemd 服务 / 容器）+ onedir ≤340 MB、镜像 ≤600 MB + 逐平台冒烟，与 `DEPLOYMENT.md` 一致 |
 | **Q-15 红线冲突条款**（2026-11-08 拍板） | 5 条（6.5.1~6.5.3、7.3.6、7.3.10）走 `docs/exceptions.md` E-02 会签；**不改红线、不新增维修决策功能** |
 | **Q-16 新增功能范围**（2026-11-08 拍板） | 13 条 FAIL 中"需新增功能"4 条**全部纳入本期**，编号为 F-FMEA-01、F-DATA-05、F-DATA-06、F-DATA-07，统一排在 M3.6 |
 | **3 条低成本项编号**（2026-11-08 拍板） | 7.4.1.1 / 9.1.1 / 7.4.2.7 原先无 F 编号、无法归属；经业务方批准新增 `F-SYS-11`（架构容量与分层映射）、`F-SYS-12`（验收证据包与 RTM）、`F-SYS-13`（性能基准与容量实测）及 `AC-SYS-09/10/11`，主文档升 **v1.8**。**不新增 ADR、不新增人日**（原已排入 M36-14/15/16） |
@@ -58,7 +58,7 @@
 | 档位 | L2 试点 | TBD-01 默认值 |
 | 技术栈 | Python 3.11.x / FastAPI+Uvicorn 单进程 / Jinja2 / SQLite(WAL)+Alembic / Parquet+DuckDB / scikit-learn / PyInstaller onedir | §2.3 |
 | 台账规模基准 | 2000 台设备 / 20000 测点 | TBD-16 默认值 |
-| 交付体积 | onedir ≤150 MB（每平台）；镜像 ≤600 MB | TBD-15 默认值 |
+| 交付体积 | onedir ≤340 MB（每平台）；镜像 ≤600 MB | TBD-15 默认值 |
 | 数据保留 | 每设备 90 天且总量 ≤5 GB | TBD-09 默认值 |
 
 ---
@@ -110,7 +110,7 @@ NOM 是面向核电站关键设备与备件的**离线可用的运维辅助决�
 | 性能 | 冷启动到可访问 | Windows ≤8 s / Linux ≤5 s / 容器 ≤10 s（**须实测固化**） | 附录 D 实测 |
 | 并发 | 2 并发诊断 | P95 ≤ 3 s，无 `database is locked` | AC-PERF-01（部分） |
 | 质量 | 测试覆盖率 | 整体 ≥60% / `domain/` ≥85% / `application/` ≥70% | C-TEST-02 |
-| 交付 | 体积 | onedir ≤150 MB / 镜像 ≤600 MB | TBD-15 实测 |
+| 交付 | 体积 | onedir ≤340 MB / 镜像 ≤600 MB | TBD-15 实测 |
 | 兼容 | glibc 下限 | ≤2.28 构建，声明与实际一致 | AC-PKG-09 |
 | 功能 | 验收覆盖 | 45 个 F 全部有可自动化/脚本化 AC | C-TEST-07 |
 | 安全 | 写操作鉴权 / 审计覆盖 | 100% | NFR-SEC-01/02 |
@@ -408,7 +408,7 @@ M3.5 是**闸门阶段**，不是交付阶段，因此不占人日、不产出�
 
 1. 四种形态（Win 桌面 / Linux 桌面 / systemd 服务 / 容器）**各自**完成产物冒烟：启动 → 10 页 200 → `/static/**` 200 → 核心 API 200 → `--check` 返回 0；**禁止互相代表**（C-TEST-06）。
 2. `systemd-analyze verify` 通过；实机验证自启、重启、备份触发、权限与加固（AC-PKG-06/07）。
-3. 体积达标：onedir ≤150 MB（每平台）、镜像 ≤600 MB（TBD-15）。
+3. 体积达标：onedir ≤340 MB（每平台）、镜像 ≤600 MB（TBD-15）。
 4. `BUILD-INFO.txt` 与发布版本一致；镜像 digest 固定；版本三方一致（代码 / 产物 / 文档）。
 5. 任一验收人按 `DEPLOYMENT.md` 从零复现成功，无需口头补充步骤。
 
@@ -1000,7 +1000,7 @@ C-DOC-01 要求 9 类文档（README、CHANGELOG、ADR、数据字典、术语�
 
 | 任务号 | 计划交付物 | 完成度 | 关键缺口 |
 |---|---|---|---|
-| M4-01 | Windows onedir + 快捷方式 | 部分完成 | 无快捷方式生成、无构建产物与日志、数据目录口径（`%APPDATA%` vs `%LOCALAPPDATA%`）不一致 |
+| M4-01 | Windows onedir + 快捷方式 | 部分完成 | 无快捷方式生成、无构建产物与日志、数据目录口径（`%APPDATA%` vs `%LOCALAPPDATA%`）不一致（**2026-11-16 已统一为 `%APPDATA%`，与 C-DATA-15 一致**） |
 | M4-02 | 依赖裁剪 + `BUILD-INFO.txt` | 部分完成 | `BUILD-INFO.txt` 为静态占位，不可作 C-PKG-10 证据；`excludes=[]` 未裁剪；体积无校验 |
 | M4-03 | Linux 2.28 构建 + `install.sh` + `.desktop` | 部分完成 | `package.py` 无 Linux 构建分支；`install.sh`/`.desktop` 仅以 here-doc 内联，未落地为文件；无 2.28 容器构建记录 |
 | M4-04 | systemd/timer/logrotate/nginx | 部分完成 | 无 `systemd-analyze verify`、无 `nginx -t` 记录；`nom.service` 依赖 `sqlite3.service` 需实机确认 |
@@ -1095,6 +1095,16 @@ C-DOC-01 要求 9 类文档（README、CHANGELOG、ADR、数据字典、术语�
 | D-05 | 回归与性能复测（含 A 组冒烟、G12 基准） | 全量测试通过；延迟/刷新指标不劣化 | D-04、A-04、G12 | 2–4 |
 
 **D 组合计 17–29 人日（待 D-01 架构评审后确认）。**
+
+#### D 组实施状态（2026-11-10，ADR-0006 状态：接受）
+
+| 任务 | 状态 | 证据 |
+|---|---|---|
+| D-01 | ✅ 完成 | `docs/adr/0006-service-decomposition.md`（用户 2026-11-10 拍板「接受」，决策 A：按 5 服务拆分） |
+| D-02 | ✅ 骨架完成 | 5 个服务可独立启动并健康检查：`nom service --name api\|writer\|rules\|model\|report --port ... --data-dir ...`；`GET /health` 与 `GET /api/health` 共用 `collect_checks`；服务模式强制 `--strict-port`；每服务独立日志 `nom-<name>.log`。真实启动证据：8099/8100/8101/8102/8103 全部 `/health` 200。测试：`tests/unit/test_service_registry.py`、`tests/contract/test_service_contracts.py`、`tests/component/test_service_isolation.py`（29 passed） |
+| D-03 | ⚠️ 部分完成 | 已实现：进程间契约（Pydantic，`src/nom/services/contracts.py`）、内部写接口 `POST /internal/v1/writes`（仅审计白名单、仅回环、DELETE 无路由）、只读服务 `mode=ro` 且不创建写队列、`LoopbackWriteClient`。**未完成**：`nom-api` 仍复用单进程全功能装配，用户/设置/预警等业务写未全部转发至 `nom-writer`；见风险 T-30 |
+| D-04 | ✅ 完成（静态验证） | systemd 5 unit（`nom-writer/rules/model/report/api`，writer 先启后停、软依赖防级联）、compose 多服务（仅 api 发布 8080、writer 持卷、每服务 healthcheck、`monolith` profile 保留单进程）、nginx 保持 8080 单一入口并拒绝 `/internal/`、`deploy/logrotate/nom-service`、`docs/DEPLOYMENT.md` 服务化章节。**未验证**：`systemd-analyze verify` 与 `docker compose config` 需在 Linux/容器环境执行（当前 Windows 开发机不可用） |
+| D-05 | ⚠️ 部分完成 | 全量 `pytest tests/unit tests/adapters tests/component tests/contract` = 1697 passed（基线 1668 + 新增 29，无回退）；真实进程故障隔离：停 `rules` 后 writer/model/report/api 均 200，停 `writer` 后只读服务与 api 仍 200 且写请求返回 503。**未完成**：`scripts/bench.py` 单进程 vs 服务化对比待补（见风险 T-31） |
 
 > **未决前置**：D-02 中「规则计算」服务的归属依赖 C-08（`config/rules/` 缺诊断/维修规则与加载链路）。规则引擎落地前，该服务只能承载时域特征计算。
 
@@ -2269,10 +2279,10 @@ F-SYS-01 配置链路（6-10 人日）
 
 | 编号 | 事项 | 状态 | 说明 |
 |---|---|---|---|
-| TBD-15 | 体积基线 | ⚠️ 待确认 | 当前产物约 210MB，超过 150MB 上限（scipy/sklearn/pyarrow 等重型依赖） |
+| TBD-15 | 体积基线 | ✅ 已重定（2026-11-16 拍板） | onedir 上限由 150MB → 210MB → **340MB**；依据实测 340.4MB 冻结，主文档升 v1.10；裁剪优化另立任务（R-M4-PKG-01 已关闭） |
 | A-07 | Linux 实机验证 | ⏳ 延后 | 用户确认 Linux 实机环境待所有开发完成后提供 |
 | D2 | 等保定级 | ⏳ 待定 | G02 仍阻塞 |
-| D5 | 时钟源 | ⏳ 待定 | G09 仍阻塞 |
+| D5 | 时钟源 | ✅ 已拍板（A：NTP，ADR-0017） | G09 解锁，`time_source` 配置段与自检项已落地 |
 
 ### 下一步可派发任务（P1，不依赖 P0 决策）
 
@@ -2282,7 +2292,7 @@ F-SYS-01 配置链路（6-10 人日）
 | M4-06 | M4-03 | 5–9 | 容器镜像 + compose | ✅ 完成 |
 | G11 | D3 已确认 | 2–3 | 保留期策略 | ⏳ 等 ADR |
 | G17 | G03/G05/G11 | 2–3 | 设置页接入真实配置 | ⏳ 阻塞 |
-| M4-10 | ADR-0013 | 3–5 | 三维视口 + 设备聚焦 + 设置开关 | 🔄 P0 部分完成（F/AC/ADR/资产已落；vendor bundle 待获取） |
+| M4-10 | ADR-0013 | 3–5 | 三维视口 + 设备聚焦 + 设置开关 | ✅ P0/P1/P2 完成；**P3 自动化验收通过（2026-11-16：dashboard 200、`data-plant3d` 存在、plant3d.js / three.bundle.min.js / nuclear_plant.glb / collision_proxies.glb 全 200）**，仅剩浏览器肉眼确认 |
 
 ---
 

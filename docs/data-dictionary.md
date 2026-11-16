@@ -76,6 +76,11 @@
 | data_quality | structured | SQLite `data_quality` | 0003_operations_tables | `created_at/updated_at` 已补；主键为自增 INTEGER（D-06） |
 | report | structured | SQLite `report` | 0003_operations_tables | `created_at/updated_at` 已补；主键 TEXT 符合约定 |
 | telemetry | time_series | 生成侧 Parquet `{scenario_id}.parquet`（F-DATA-03）；运行侧 Parquet `{equipment_id}.parquet` | 生成侧有 `schema.json`（1.0.0）；运行侧无 schema 版本 | 生成侧含 `quality` 七列（ADR-0007 §5）；运行侧读取侧已支持可选 `quality` 列（缺列回填 `unknown`）；发布步骤按 ADR-0007 §6 把生成产物投递为 `{equipment_id}.parquet` |
+| equipment | structured | SQLite `equipment` | 0007_equipment_table | `id/system_id/code/name/created_at/updated_at` 与 `lifecycle_json`（F-DATA-06）；缺 `version`（D-10） |
+| objects | unstructured | SQLite `objects` | 0004_objects_table | `id/sha256/mime_type/storage_path/size_bytes/created_at` 齐备（F-DATA-04） |
+| diagnostic_results | structured | SQLite `diagnostic_results` | 适配器内建表（`adapters/diagnostic_sqlite.py`，非 Alembic） | 诊断结果缓存；无 `updated_at`（D-11） |
+| audit_log | structured | SQLite `audit_log` | **未实现**（G05 迁移待补，当前仅被 `db/backup.py` 引用） | 备份/恢复合并的对象；`id/action/entity_type/entity_id/user_id/details/created_at` 由备份模块假定 |
+| perf_test | structured | SQLite `perf_test` | 运行时 `CREATE TABLE IF NOT EXISTS`（性能测量临时表，`application/perf_service.py`） | 仅 `id/value/ts`，非业务实体，用于 DB 写入吞吐测量 |
 | knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
 
 ## 5. 现状差异与风险
@@ -91,6 +96,8 @@
 | D-07 | ~~`QualityGrade` 位于 `adapters/quality_gate.py` 且为三值 `good/degraded/bad`~~ **已修复（2026-11-07）**：迁至 `domain/quality.py`，统一五值；读取侧将旧 `degraded` 映射为 `suspect` | 枚举二义已消除 | ADR-0007 ★9、C-DATA-02 |
 | D-08 | ~~生成产物按 `{scenario_id}.parquet`，运行/回放按 `{equipment_id}.parquet`，无法直接消费~~ **已明确（2026-11-07）**：新增发布步骤 `scripts/publish_dataset.py`，按 ADR-0007 §6 投递为 `<data_dir>/ts/<equipment_id>.parquet`；默认拒绝覆盖，`--force` 才覆盖；首版仅单设备 | 生成数据集可被回放消费；多设备拆分待后续 | ADR-0007 §6、F-DATA-03 |
 | D-09 | ~~数据分类仅存在于文档表格，无可执行的规则注册~~ **已修复（2026-11-07）**：新增 `config/data-classification.yaml`、`GET /api/data-catalog` 与只读校验脚本，三类必备字段可核验 | 6.1.4.2 的分类与存储规则具备机器可读证据；非结构化仍无落盘（D-05） | C-13、F-DATA-04、ADR-0008 |
+| D-10 | ~~迁移链无 `equipment` 建表，0006 却执行 `ADD COLUMN`~~ **已修复（0007_equipment_table，2026-11-10）**：建表与 `lifecycle_json` 扩展归位到 0007，并兼容既有手工建表 | 空库升级到 head 不再报 `no such table: equipment`；`equipment` 仍缺 `version`（并发编辑乐观锁，待确认） | C-DATA-08、F-DATA-06、G22 |
+| D-11 | `diagnostic_results` 由适配器内建表，非 Alembic 迁移；无 `updated_at` | 新库可自愈，但 schema 变更不可追溯；时间戳不满足 §3.2 | C-DATA-08、G10 |
 
 > D-01 为阻断级缺口，建议单列任务（迁移补齐）后再关闭 G10 的"字段齐备"部分；
 > 本字典不因此降低目标字段要求。

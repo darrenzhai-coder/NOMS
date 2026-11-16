@@ -1,0 +1,488 @@
+{
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionedEnvelope": {
+        "additionalProperties": false,
+        "description": "带契约版本的响应信封（F-DATA-02、ADR-0016 §2）。",
+        "properties": {
+          "api_version": {
+            "default": "v1",
+            "description": "API 主版本",
+            "title": "Api Version",
+            "type": "string"
+          },
+          "code": {
+            "default": 200,
+            "description": "业务码，取值见架构文档 6.2 错误码表",
+            "title": "Code",
+            "type": "integer"
+          },
+          "data": {
+            "description": "业务数据；失败时为 null 或校验详情",
+            "title": "Data"
+          },
+          "message": {
+            "default": "ok",
+            "description": "面向用户的简要说明",
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "default": "",
+            "description": "请求追踪标识，与服务端日志一致",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": "1.0",
+            "description": "响应载荷结构版本",
+            "title": "Schema Version",
+            "type": "string"
+          }
+        },
+        "title": "VersionedEnvelope",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "只读实时/准实时数据查询契约（GET/HEAD only）。",
+    "title": "NOM 只读数据服务",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/data/equipment": {
+      "get": {
+        "operationId": "list_equipment_api_v1_data_equipment_get",
+        "parameters": [
+          {
+            "description": "系统过滤",
+            "in": "query",
+            "name": "system_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "系统过滤",
+              "title": "System Id"
+            }
+          },
+          {
+            "description": "设备编码过滤",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "设备编码过滤",
+              "title": "Code"
+            }
+          },
+          {
+            "description": "设备名称过滤",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "设备名称过滤",
+              "title": "Name"
+            }
+          },
+          {
+            "description": "页码，从 1 开始",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，上限 200",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数，上限 200",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionedEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "设备列表（只读）",
+        "tags": [
+          "只读数据"
+        ]
+      }
+    },
+    "/api/v1/data/equipment/{equipment_id}": {
+      "get": {
+        "operationId": "get_equipment_api_v1_data_equipment__equipment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "equipment_id",
+            "required": true,
+            "schema": {
+              "title": "Equipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionedEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "设备详情（只读）",
+        "tags": [
+          "只读数据"
+        ]
+      }
+    },
+    "/api/v1/data/quality": {
+      "get": {
+        "operationId": "query_quality_api_v1_data_quality_get",
+        "parameters": [
+          {
+            "description": "设备标识",
+            "in": "query",
+            "name": "equipment_id",
+            "required": true,
+            "schema": {
+              "description": "设备标识",
+              "title": "Equipment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "测点过滤",
+            "in": "query",
+            "name": "sensor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "测点过滤",
+              "title": "Sensor Id"
+            }
+          },
+          {
+            "description": "起始时间（含，UTC ISO 8601）",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "起始时间（含，UTC ISO 8601）",
+              "format": "date-time",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "description": "结束时间（不含，UTC ISO 8601）",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "结束时间（不含，UTC ISO 8601）",
+              "format": "date-time",
+              "title": "End",
+              "type": "string"
+            }
+          },
+          {
+            "description": "页码，从 1 开始",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，上限 200",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "每页条数，上限 200",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionedEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "质量位查询（只读）",
+        "tags": [
+          "只读数据"
+        ]
+      }
+    },
+    "/api/v1/data/timeseries": {
+      "get": {
+        "operationId": "query_time_series_api_v1_data_timeseries_get",
+        "parameters": [
+          {
+            "description": "设备标识",
+            "in": "query",
+            "name": "equipment_id",
+            "required": true,
+            "schema": {
+              "description": "设备标识",
+              "title": "Equipment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "测点过滤，可重复",
+            "in": "query",
+            "name": "sensor_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "测点过滤，可重复",
+              "items": {
+                "type": "string"
+              },
+              "title": "Sensor Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "起始时间（含，UTC ISO 8601）",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "起始时间（含，UTC ISO 8601）",
+              "format": "date-time",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "description": "结束时间（不含，UTC ISO 8601）",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "结束时间（不含，UTC ISO 8601）",
+              "format": "date-time",
+              "title": "End",
+              "type": "string"
+            }
+          },
+          {
+            "description": "页码，从 1 开始",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "页码，从 1 开始",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，上限 200",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "每页条数，上限 200",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionedEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "时序查询（只读）",
+        "tags": [
+          "只读数据"
+        ]
+      }
+    }
+  }
+}

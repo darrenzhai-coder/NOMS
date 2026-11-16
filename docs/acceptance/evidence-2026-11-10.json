@@ -1,0 +1,221 @@
+{
+  "generated_at": "2026-11-10T11:21:08.180819+00:00",
+  "date": "2026-11-10",
+  "standard": "GB/T 46129—2025",
+  "scope": "9.1.1~9.2.4",
+  "declaration": "本证据包只记录可复现的检查事实；pending 项尚未完成验证，不得据此宣称符合 GB/T 46129—2025。豁免 ≠ 符合。",
+  "summary": {
+    "total": 9,
+    "pass": 1,
+    "pending": 8,
+    "fail": 0
+  },
+  "clauses": [
+    {
+      "article": "9.1.1",
+      "owner": "F-SYS-12",
+      "status": "pass",
+      "files": [
+        {
+          "path": "src/nom/application/rtm_service.py",
+          "exists": true
+        },
+        {
+          "path": "src/nom/api/routes/rtm.py",
+          "exists": true
+        },
+        {
+          "path": "tests/unit/test_rtm.py",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python -c from nom.application.rtm_service import RtmService; print('rtm-import-ok')",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "rtm-import-ok"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "article": "9.1.2",
+      "owner": "F-SYS-07 + 非软件（承担方：安全测评方）",
+      "status": "pending",
+      "files": [
+        {
+          "path": "src/nom/domain/auth.py",
+          "exists": true
+        },
+        {
+          "path": "docs/compliance/gbt46129-matrix.md",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python -c from nom.domain.auth import derive_session_secret; print('auth-import-ok')",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "auth-import-ok"
+        }
+      ],
+      "notes": [
+        "pending 原因：无安全验收记录与权限矩阵（矩阵 9.1.2 现状：不满足），须安全测评方会签"
+      ]
+    },
+    {
+      "article": "9.1.3",
+      "owner": "非软件（承担方：供货方）+ G12",
+      "status": "pending",
+      "files": [
+        {
+          "path": "scripts/bench.py",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python scripts/bench.py --help",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "  [--json-report JSON_REPORT] [--no-auto-start]\n\nNOM 性能基准测试\n\noptions:\n  -h, --help            show this help message and exit\n  --artifact ARTIFACT   产物目录（自动启动时需要）\n  --base-url BASE_URL   服务基地址\n  --platform PLATFORM   平台标识\n  --data-dir DATA_DIR   数据目录\n  --username USERNAME   测试账号\n  --password PASSWORD   测试口令\n  --timeout TIMEOUT     等待就绪秒数\n  --concurrency CONCURRENCY\n                        并发用户数\n  --json-report JSON_REPORT\n                        JSON 报告输出路径\n  --no-auto-start       服务未就绪时不自动启动产物"
+        }
+      ],
+      "notes": [
+        "pending 原因：D8 未决，无性能实测基准"
+      ]
+    },
+    {
+      "article": "9.1.4",
+      "owner": "F-SYS-05 + G13/G21",
+      "status": "pending",
+      "files": [
+        {
+          "path": "scripts/check_schema.py",
+          "exists": true
+        },
+        {
+          "path": "docs/data-dictionary.md",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python scripts/check_schema.py --help",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "usage: check_schema.py [-h] [--dictionary DICTIONARY] [--code-root CODE_ROOT]\n                       [--json]\n\n数据字典完整性校验\n\noptions:\n  -h, --help            show this help message and exit\n  --dictionary DICTIONARY\n  --code-root CODE_ROOT\n                        额外核对代码引用表\n  --json"
+        }
+      ],
+      "notes": [
+        "pending 原因：无精度抽样与标准偏差记录（M-15）"
+      ]
+    },
+    {
+      "article": "9.1.5",
+      "owner": "非软件（承担方：验收方）",
+      "status": "pending",
+      "files": [
+        {
+          "path": "docs/exceptions.md",
+          "exists": true
+        }
+      ],
+      "commands": [],
+      "notes": [
+        "pending 原因：豁免(E-03)，豁免 ≠ 符合；可用性按运行周期评价，交付后执行"
+      ]
+    },
+    {
+      "article": "9.2.1",
+      "owner": "非软件（承担方：需求方/设计方）",
+      "status": "pending",
+      "files": [
+        {
+          "path": "# NOM 文档 v1.md",
+          "exists": true
+        }
+      ],
+      "commands": [],
+      "notes": [
+        "pending 原因：无验证试验设计文档（矩阵 9.2.1 现状：部分）"
+      ]
+    },
+    {
+      "article": "9.2.2",
+      "owner": "非软件（承担方：设计方）+ ADR",
+      "status": "pending",
+      "files": [
+        {
+          "path": "docs/adr",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python -c import pathlib; print(len(list(pathlib.Path('docs/adr').glob('*.md'))))",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "16"
+        }
+      ],
+      "notes": [
+        "pending 原因：性能指标未量化（D8）"
+      ]
+    },
+    {
+      "article": "9.2.3",
+      "owner": "F-SYS-04 + G21",
+      "status": "pending",
+      "files": [
+        {
+          "path": "tests",
+          "exists": true
+        },
+        {
+          "path": "datasets/scenarios",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "python -m pytest tests/unit/test_rtm.py --collect-only -q --no-header",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": "te_all\ntests/unit/test_rtm.py::TestRtmServiceToDict::test_serialize\ntests/unit/test_rtm.py::TestEdgeCases::test_spec_without_function_table\ntests/unit/test_rtm.py::TestEdgeCases::test_spec_without_ac_section\ntests/unit/test_rtm.py::TestEdgeCases::test_test_file_with_multiple_f_ids\ntests/unit/test_rtm.py::TestEdgeCases::test_nonexistent_tests_dir\ntests/unit/test_rtm.py::TestEdgeCases::test_reports_dir_created\ntests/unit/test_rtm.py::TestIntegration::test_full_workflow\n\n23 tests collected in 0.37s"
+        }
+      ],
+      "notes": [
+        "pending 原因：无真实故障数据注入（M-16）"
+      ]
+    },
+    {
+      "article": "9.2.4",
+      "owner": "非软件（承担方：测试方）+ G21",
+      "status": "pending",
+      "files": [
+        {
+          "path": "deploy/linux/verify_all.sh",
+          "exists": true
+        },
+        {
+          "path": "tests/e2e",
+          "exists": true
+        }
+      ],
+      "commands": [
+        {
+          "command": "bash -n deploy/linux/verify_all.sh",
+          "status": "pass",
+          "returncode": 0,
+          "output_tail": ""
+        }
+      ],
+      "notes": [
+        "pending 原因：无系统级测试报告；Linux 实机项需 A-07 实测"
+      ]
+    }
+  ]
+}

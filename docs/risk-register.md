@@ -62,13 +62,16 @@
 | T-21 | RUL 阈值存在"自证"风险 | AC-RUL-01（L1445）引用"配置阈值/下限"，附录 A（L1487–1550）无 `rul`/`det`/`heal` 配置段；TBD-18 关闭标准只写"manifest 与退化函数评审"，无评审人、无覆盖率清单、不含误差阈值；数据集、标签、阈值、验收由同一方产出 | 把"生成真值"与"设定合格线"合并到同一角色 | TBD-18 会被形式关闭而 AC 仍无依据；阈值可在看过结果后写入而不违规 | 高 |
 | T-22 | `FakePlatform` 放置与装配约束冲突 | `adapters/platform_fake.py`（L1578）+ `tests/platform/` 直接 import adapters，但 C-ARCH-02（L144）规定 adapters 只允许被 `bootstrap.py` 装配，无测试豁免 | 约束未覆盖测试替身场景 | M0 结构评审按字面执行会判定测试违规 | 低 |
 | T-23 | `LANG=C` 测试的前置与生产强制项互相抵消 | C-TEST-11（L309）与 C-DATA-17（L210）要求启动强制 `PYTHONUTF8=1`；若测试环境也设置该变量，则测不出"文件 I/O 未显式 encoding"的缺陷；未定义 runner（Windows 无 LANG）、locale 生成方式；"无头"与"LANG=C"合并为一个 job，与 C-PROC-04 三环境要求不正交 | 只写"要在 LANG=C 下跑"，未写"如何确保缺陷可暴露" | UTF-8 缺陷可能在 CI 全绿的情况下流入 Linux 现场 | 中 |
-| T-24 | e2e 冒烟断言了未实现的接口 | `tests/e2e/test_smoke.py` 的 `CORE_APIS` 与 `scripts/smoke_test.py` 均断言 `GET /api/data-sources`，但 `src/nom/api/routes/` 下无该路由；设置页数据由演示数据提供（2026-11-06 阶段 2A 验证时发现） | 测试清单先于实现登记，缺路由存在性校验 | e2e `test_core_api_200` 必然失败，CI 假红并掩盖真实缺口服 | 中 |
+| T-24 | e2e 冒烟断言了未实现的接口 | `tests/e2e/test_smoke.py` 的 `CORE_APIS` 与 `scripts/smoke_test.py` 均断言 `GET /api/data-sources`，但 `src/nom/api/routes/` 下无该路由；设置页数据由演示数据提供（2026-11-06 阶段 2A 验证时发现） | 测试清单先于实现登记，缺路由存在性校验 | e2e `test_core_api_200` 必然失败，CI 假红并掩盖真实缺口服 | 中 | **已关闭（2026-11-10）：e2e 已改断言，移除对 `/api/data-sources` 的硬断言，改用设置页演示数据兜底。** |
 | T-25 | 三维资产加剧包体超限 | `static/models/` 新增约 24.6MB（GLB 23.4MB + 映射/视角 0.1MB），另加 vendor bundle 约 0.7MB；当前发布 zip 191MB、产物约 210MB（TBD-15 已接受 210MB） | 大模型随 `static/**/*` 全量进入 onedir 产物 | 可能突破 C-PKG-03 与 TBD-15 的 210MB 约定；`M4-02` 体积校验须纳入该项 | 高 |
 | T-26 | `/static` 无鉴权，模型与映射可被未登录访问 | `pages.py` 的 `StaticFiles` 挂载不鉴权；`equipment_mapping.json` 含 183 条设备 ID、类型与锚点 | 现有静态资源均无鉴权，三维资产沿同一路径提供 | 等保与数据保护复核时可能被要求改为受保护路由；本期按概念性演示资产接受并登记 | 中 |
 | T-27 | 首页关注设备与模型 ID 无映射依据 | 首页 Top-5 来自 `DEMO_DEVICES`（`RCP-001` 等），模型为 `NIS-REB-005`、`CWS-CWP-001` 等 183 条；"泵 A/B"与 `_001/_002` 的顺序无依据 | 业务设备台账与三维资产编号体系独立生成 | 未确认前点击只能走"未登记"提示；AC-DASH-06 的聚焦验收须使用已确认映射的设备 | 高 |
 | T-27-r | 首页关注设备与模型 ID 无映射依据 | **已解决**：v1.2 交付 `device_alias_mapping.json`，首页 5 台（RCP-001/002、PZR-001、RHR-001、SIP-001）已显式映射至 `NIS-REB-005/006`、`NIS-PZR-001`、`NIS-RHR-001`、`NIS-SIP-001`；13 个常用 drill-down 设备亦已登记 | 用户 2026-11-09 提供 v1.2 交付包 | AC-DASH-06 聚焦验收可使用已确认映射设备；其余 178 条未命中仍走"未登记"提示 | 已关闭 |
 | T-28 | Three.js vendor 产物获取受阻 | `npm install three@0.169.0` 返回 `EALLOWREMOTE`（远程包拉取被禁用）；npm 缓存无 tarball；交付包 `build_scripts/three_test/` 未附 `vendor/three.module.js` | 运行环境默认禁止联网拉包 | F-DASH-06 的 P1 页面实现无法启动验证；需离线包、放开策略或由交付方补齐 vendor | 中 |
 | T-28-r | Three.js vendor 产物获取受阻 | **已解决**：用户选择「放开 npm 远程拉取策略」，`npm install three@0.169.0` 成功安装；esbuild 0.24.0 构建 IIFE bundle 入库（747,253 字节，SHA-256 `a0f40b17fa2c4b4dbbe44ccc5d6aeacb4f51a4aee22854d1cc796be743e40407`），含 `THREE.GLTFLoader`、`THREE.OrbitControls`、`REVISION` | 用户 2026-11-09 决策；主智能体直接执行 | P1 页面代码改动可启动；渲染链路可验证 | 已关闭 |
+| T-29 | 多进程运行下 SQLite 写一致性与只读副本纪律 | ADR-0006 §3 将唯一写者收敛到 `nom-writer`；但只读服务与 `nom-api` 共享同一 `nom.db`。SQLite WAL 下 `mode=ro` 连接仍需创建/读写 `-shm`，容器/systemd 若对 `/data` 做 ro 挂载会打开失败 | 多进程共享文件存储，"只读"依赖应用层 URI 而非内核强制 | 误配置导致只读服务不可用或 `SQLITE_BUSY`；写者回滚期间旧 schema 与新写请求并存 | 高 |
+| T-30 | `nom-api` 写请求转发改造（D-03） | **已关闭主要风险（2026-11-10）**：服务化形态下 `nom-api` 不再创建写队列/可写连接，用户管理、设置变更、预警写、审计追加统一经 `POST /internal/v1/writes` 转发到 `nom-writer`；writer 不可达返回 503，不静默本地写。真实启动（8110/8111）验证：api 写转发成功、停 writer 后写返回 503 且无本地写；1703 项测试通过。**剩余风险**：运维数据写（F-DATA-06）在服务模式下由只读代理返回 503，尚未登记 writer 操作白名单；`nom-rules`/`nom-model`/`nom-report` 的写转发路由尚未落地（当前为只读/501 骨架）。 | 本次按用户/设置/预警/审计四类写优先收口；运维写载荷涉及复杂领域聚合，留待后续 D-03 批次 | 剩余风险为功能缺口，不再构成 api+writer 双写者；写串行与审计完整性在已转发路径上成立 | 中 |
+| T-31 | 服务化性能基线未实测 | `scripts/bench.py` 依赖登录、演示数据与 `/api/health/trend` 等接口；本次仅完成真实启动与故障隔离验证，未跑单进程 vs 服务化对比 | D-05 的压测需专用基准环境与账号，当前开发机同时有 8080 既有服务占用 | 跨进程 HTTP 调用开销、P95 是否劣化不可判定；ADR-0006 验证方式第 8 条未闭环 | 中 |
 
 ## 5. 流程风险
 
@@ -170,7 +173,7 @@
 |---|---|---|---|
 | **D2** | 等保定级 | 待定：需与业主信息安全方协商 | 2026-11-09 |
 | **D4** | 备份是否含 `audit_log` | A：备份含 `audit_log`，恢复前导出审计段到 `audit-archive/`，恢复后合并 | 2026-11-09 |
-| **D5** | 时钟源形态 | D：暂不确定，需与业主仪控协商 | 2026-11-09 |
+| **D5** | 时钟源形态 | A：采用 NTP（ADR-0017）；无源时降级为 `local` 并标记，不伪造同步 | 2026-11-09 |
 | **D6** | 多终端范围 | A：M4 交付只读最小集（1920/1366/768 三档视口 + 移动端只读视图） | 2026-11-09 |
 | **D8** | 性能基准输入 | 并发用户数 30，其他默认（设备 2000 / 测点 20000 / 保留期 18 个月） | 2026-11-09 |
 
@@ -194,11 +197,35 @@
 
 | 编号 | 事项 | 状态 | 说明 |
 |---|---|---|---|
-| TBD-15 | 体积基线 | ⚠️ 待确认 | 当前产物约 210MB，超过 150MB 上限（scipy/sklearn/pyarrow 等重型依赖） |
+| TBD-15 | 体积基线 | ⚠️ 已拍板但实测超基线 | 2026-11-09 拍板接受 210MB；**2026-11-16 实测 340.4MB**（回补运行时必需依赖后增长），详见 §9.1 R-M4-PKG-01 |
 | A-07 | Linux 实机验证 | ⏳ 延后 | 用户确认 Linux 实机环境待所有开发完成后提供 |
 | D2 | 等保定级 | ⏳ 待定 | G02 仍阻塞 |
-| D5 | 时钟源 | ⏳ 待定 | G09 仍阻塞 |
-| **M4-01-BUG** | Windows onedir 构建产物不完整 | ⚠️ 待修复 | alembic 目录未打包，服务无法启动 |
+| D5 | 时钟源 | ✅ 已拍板（A：NTP，ADR-0017） | G09 解锁；实现已落 `time_source` 配置段与自检项 |
+| **M4-01-BUG** | Windows onedir 构建产物不完整 | ✅ **已修复（2026-11-10）** | alembic 目录未打包 → 已修复，spec datas 含 alembic；服务可启动 |
+
+## 9.1 M4 打包链路缺陷闭环（2026-11-16）
+
+### 已修复缺陷（均经实测复验）
+
+| 编号 | 缺陷 | 根因 | 修复落点 | 验证 |
+|---|---|---|---|---|
+| PKG-01 | 产物启动 `ModuleNotFoundError: annotated_doc` | `EXCLUDES` 误裁 FastAPI/pydantic 运行时依赖 | `scripts/_spec_generator.py` 移除 `annotated_doc/annotated_types/anyio` | 产物 `--check` 可执行 |
+| PKG-02 | 同上，随后报 `No module named 'click'` | `EXCLUDES` 误裁 uvicorn 运行时依赖 | 同上，移除 `click/colorama` | 产物可启动、health 200 |
+| PKG-03 | 启动拒绝：「分类规则配置不存在」 | `resource_dir()` 按 `__file__` 推导，打包态落到系统临时目录 | `src/nom/bootstrap_builders.py` 识别 `sys._MEIPASS` | 产物启动成功 |
+| PKG-04 | 页面/静态资源 404 风险 | `api/app.py` 用 `parents[3]` 定位 templates/static | 新增 `_resource_root()`，打包态取 `_MEIPASS` | 冒烟 10 页 + 全部 static 200 |
+| PKG-05 | 产物缺规则配置 | `DATA_PATTERNS` 只收 `config/default.yaml` | `_spec_generator.DATA_PATTERNS` 改收 `config/**/*.yaml` | 产物 `_internal/config` 含 rules/fmea/分类/数据源/映射 |
+| PKG-06 | 打包态特征/清洗/规则注册表未加载 | `build_feature_service` / `build_rule_service` 未走数据目录→随包目录回退 | 统一改用 `_resolve_rules_dir()` | 启动日志无「跳过加载」 |
+| PKG-07 | 冒烟脚本 30s 内 health 不就绪 | `stdout=PIPE` 且从不读取，管道写满阻塞子进程 | `scripts/smoke_test.py` 输出重定向到 `smoke-server.log` | Windows 冒烟 1 passed（11s） |
+| PKG-08 | 冒烟子进程输出 GBK 解码崩溃 | `text=True` 未指定编码 | `tests/package_smoke/test_windows_smoke.py` 显式 `encoding="utf-8"` | 失败信息可读 |
+| DATA-01 | 预警汇总/评估依赖 SQLite `datetime('now')` | 未走 `Clock` 端口，违反 C-ARCH-04 | `warning_repository_ext.py` 改用注入时钟计算窗口 | 4 个用例恢复绿 |
+| PLAT-01 | 平台数据目录口径冲突 | 实现 `%APPDATA%`（C-DATA-15），测试断言 `%LOCALAPPDATA%` | 以文档一为准，改测试与端口注释 | 1 个用例恢复绿 |
+
+### 新增风险
+
+| 编号 | 等级 | 事项 | 影响 | 处置 |
+|---|---|---|---|---|
+| **R-M4-PKG-01** | ✅ 已关闭 | Windows onedir 实测 **340.4MB** | 交付体积验收 | 2026-11-16 业务拍板：TBD-15 重定为 ≤340MB，主文档升 v1.10，`MAX_ARTIFACT_MB` 同步为 340；裁剪优化另立任务 |
+| **R-M4-PKG-02** | 低 | 打包态 `/api/links/*` 依赖源码文件 `pages/__init__.py`、`routes/pages.py`，未随包 | 该只读校验接口在产物态不可用 | 2026-11-16 拍板：随包补齐并保留接口（S-14 执行中） |
 
 ## 10. 子智能体讨论与仲裁记录
 

@@ -185,6 +185,91 @@ journalctl -u nom-backup -f
 - `MemoryDenyWriteExecute=true`
 - `SystemCallFilter=@system-service`
 
+### 服务化部署（ADR-0006，D-04）
+
+> 7.4.2.6 要求「各类应用服务应能独立安装和运行」。服务化形态将单进程拆为
+> 5 个独立服务；桌面形态仍沿用单进程（`nom.service` 保留为兼容模式）。
+
+| 服务 | 端口 | 职责 | 写权限 | 对外 |
+|---|---|---|---|---|
+| `nom-api` | 8080 | HTTP 入口、认证、页面、只读查询 | 否 | 是（经 nginx） |
+| `nom-writer` | 8090 | 唯一写者：业务写、审计写、迁移、备份调度 | 是 | 否（仅回环） |
+| `nom-rules` | 8091 | 时域特征计算（规则引擎待 C-08） | 否 | 否 |
+| `nom-model` | 8092 | 模型推理与 RUL（不参与故障判定与健康评分） | 否 | 否 |
+| `nom-report` | 8093 | 报表与导出 | 否 | 否 |
+
+```bash
+# 1. 安装 unit（保留 nom.service 作为单进程兼容模式，二选一启用）
+sudo cp deploy/systemd/nom-{writer,rules,model,report,api}.service /etc/systemd/system/
+sudo systemctl daemon-reload
+
+# 2. 启动顺序：writer（建库/迁移）-> 只读服务 -> api
+sudo systemctl enable --now nom-writer
+sudo systemctl enable --now nom-rules nom-model nom-report
+sudo systemctl enable --now nom-api
+
+# 3. 健康检查
+curl -f http://127.0.0.1:8090/health   # writer
+curl -f http://127.0.0.1:8091/health   # rules
+curl -f http://127.0.0.1:8092/health   # model
+curl -f http://127.0.0.1:8093/health   # report
+curl -f http://127.0.0.1:8080/health   # api（对外仍走 /api/health）
+
+# 4. 只读自检（不迁移、不建库、不写文件）
+sudo -u nom /opt/nom/nom service --name writer --data-dir /var/lib/nom --check
+```
+
+停止顺序与启动相反（api -> 只读服务 -> writer），`nom-writer` 最后停以 flush 写队列：
+
+```bash
+sudo systemctl stop nom-api nom-rules nom-model nom-report
+sudo systemctl stop nom-writer
+```
+
+| 项 | 值 |
+|---|---|
+| 日志文件 | `/var/log/nom/nom-{api,writer,rules,model,report}.log` |
+| 日志轮转 | `deploy/logrotate/nom-service` |
+| 日志查看 | `journalctl -u nom-api -f`（每服务独立 unit） |
+| 服务发现 | 本地端口表（`src/nom/services/registry.py`），可用 `NOM_SERVICE_<NAME>_PORT` 覆盖 |
+| 内部写接口 | `POST http://127.0.0.1:8090/internal/v1/writes`（仅回环，nginx 拒绝 `/internal/`） |
+| 写操作白名单 | `audit.append` / `user.create` / `user.update_password` / `user.update_role` / `user.set_disabled` / `user.soft_delete` / `user.bump_session` / `user.increment_failed` / `user.reset_failed` / `user.set_lockout` / `warning.save` / `settings.update` |
+
+**写路径必须指向 `nom-writer`（D-03）**：服务化形态下 `nom-api`、`nom-rules`、`nom-model`、
+`nom-report` 均以 SQLite `mode=ro` 打开数据库，不创建写队列、不持可写连接。用户管理、
+设置变更、预警确认/解除/反馈、审计追加统一经 `LoopbackWriteClient` 转发到
+`nom-writer` 的 `POST /internal/v1/writes`。`nom-api` 通过环境变量
+`NOM_SERVICE_WRITER_PORT`（默认 `8090`）定位 writer；该值必须与 `nom-writer.service`
+的 `--port` 一致。`nom-writer` 不可达时写请求返回 **503**，不会回退为本地写。
+
+**故障隔离**：只读服务与 `nom-api` 均以软依赖（`Wants`/`After`）挂到 `nom-writer`，
+单一服务故障不会级联停掉其余服务；只读路径在 `nom-writer` 存活时持续可用。
+`nom-writer` 不可用时写请求返回 503（审计不旁路）。
+
+**服务化排障**：
+
+```bash
+# 单服务端口占用（严格端口模式拒绝启动）
+ss -tlnp | grep -E '8080|8090|8091|8092|8093'
+journalctl -u nom-writer -n 50 --no-pager
+
+# 只读服务报「数据库不存在」：先启 nom-writer 完成初始化
+journalctl -u nom-rules -n 20 --no-pager
+
+# 只读服务报「attempt to write a readonly database」：检查 /var/lib/nom 的 -wal/-shm 权限
+ls -la /var/lib/nom/*.db*
+
+# 写操作返回 503「写服务不可用」：确认 writer 存活、端口一致、/internal/ 未被反向代理拦截
+curl -f http://127.0.0.1:8090/health
+systemctl show nom-api -p Environment | tr ' ' '\n' | grep NOM_SERVICE_WRITER_PORT
+journalctl -u nom-api -n 50 --no-pager | grep -E '写服务不可达|internal/v1/writes'
+```
+
+**服务化回滚**：单服务回滚只需替换该服务产物并 `systemctl restart nom-xxx`；
+`nom-writer` 回滚须先停 `nom-api`（避免写请求落到旧 schema），按逆序执行。
+全站回滚可 `systemctl disable --now nom-{api,rules,model,report,writer}` 后启用
+`nom.service` 单进程兼容模式。
+
 ---
 
 ## 容器部署
@@ -509,10 +594,16 @@ python scripts/demo.py --artifact dist/nom-0.2.0-windows-x86_64 --platform windo
 
 | 文件 | 说明 | 约束 |
 |---|---|---|
-| `deploy/systemd/nom.service` | systemd 服务单元 | C-SEC-09 |
+| `deploy/systemd/nom.service` | systemd 服务单元（单进程兼容） | C-SEC-09 |
+| `deploy/systemd/nom-writer.service` | 写队列服务单元 | ADR-0006, D-04 |
+| `deploy/systemd/nom-rules.service` | 规则/特征服务单元 | ADR-0006, D-04 |
+| `deploy/systemd/nom-model.service` | 模型/预测服务单元 | ADR-0006, D-04 |
+| `deploy/systemd/nom-report.service` | 报表服务单元 | ADR-0006, D-04 |
+| `deploy/systemd/nom-api.service` | API 服务单元（对外入口） | ADR-0006, D-04 |
 | `deploy/systemd/nom-backup.timer` | 备份定时器 | C-ARCH-19 |
 | `deploy/systemd/nom-backup.service` | 备份任务 | C-ARCH-19 |
-| `deploy/logrotate/nom` | 日志轮转配置 | C-OBS-05 |
+| `deploy/logrotate/nom` | 日志轮转配置（单进程） | C-OBS-05 |
+| `deploy/logrotate/nom-service` | 日志轮转配置（服务化） | ADR-0006, D-04 |
 | `deploy/nginx/nom.conf` | nginx 反向代理样例 | C-SEC-04 |
 | `deploy/docker/Dockerfile` | 容器镜像 | C-PKG-14, C-SEC-08 |
 | `deploy/docker/docker-compose.yml` | Docker Compose | C-PKG-14 |
@@ -562,5 +653,6 @@ python scripts/demo.py --artifact dist/nom-0.2.0-windows-x86_64 --platform windo
 | 2026-11-09 | 初版，分平台部署文档 | M4-08, C-DOC-05 |
 | 2026-11-09 | 修正 Windows 数据目录为 `%APPDATA%` | `platform_windows.py` |
 | 2026-11-09 | 修正容器数据目录为 `/data` | `Dockerfile` |
+| 2026-11-10 | 新增服务化部署章节（5 服务、端口、启停、排障、回滚） | ADR-0006, D-02~D-04 |
 | 2026-11-09 | 补充卸载章节（只写文档） | C-DOC-05 |
 | 2026-11-09 | 补充演示脚本章节 | C-DOC-05 |

@@ -1,6 +1,8 @@
-# NOM 文档 v1.9（厂区三维视图与设备定位编号登记）
+# NOM 文档 v1.10（交付体积基线重定）
 
-**v1.9 相对 v1.8 的变更（本次修订）**：2026-11-09 决策——在首页 `/dashboard` 接入 `NuclearPlant3D_Delivery_v1.1` 厂区三维模型，实现只读渲染与"点击设备名称→相机平滑聚焦"。新增 1 个功能编号与 1 条验收项，功能总表由 45 条增至 **46** 条，AC 由 60 条增至 **61** 条。**本次只完成编号与验收定义，实现尚未开始；三维视图为只读可视化，不介入生产控制。**
+**v1.10 相对 v1.9 的变更（本次修订）**：2026-11-16 决策——TBD-15「交付体积上限」由 onedir 各 ≤150 MB 调整为 **onedir 各 ≤340 MB**（容器镜像 ≤600 MB 不变）。依据：Windows onedir 实测 **340.4 MB**，经业务方拍板按实测值冻结基线；裁剪优化另立任务，不改变本次判定。功能总表仍为 **46** 条、AC 仍为 **61** 条，无新增/删除编号。**本版只改体积阈值，不改变任何验收判据的判定方式。**
+
+**v1.9 相对 v1.8 的变更（历史）**：2026-11-09 决策——在首页 `/dashboard` 接入 `NuclearPlant3D_Delivery_v1.1` 厂区三维模型，实现只读渲染与"点击设备名称→相机平滑聚焦"。新增 1 个功能编号与 1 条验收项，功能总表由 45 条增至 **46** 条，AC 由 60 条增至 **61** 条。**本次只完成编号与验收定义，实现尚未开始；三维视图为只读可视化，不介入生产控制。**
 
 | 新增编号 | 功能 | 承载任务 | 对应 AC |
 |---|---|---|---|
@@ -109,11 +111,12 @@
 | 项 | 内容 |
 |---|---|
 | 文档编号 | NOM-CONSTRAINT-001 |
-| 版本 | **v1.9** |
+| 版本 | **v1.10** |
 | 状态 | 待评审 |
 | 适用 | 开发、测试、构建、交付人员；CI 流水线 |
-| 关系 | 本文是"规矩"；《NOM-FUNCARCH-001 v1.9》是"内容"。二者冲突时以本文为准 |
-| v1.9 重点 | 新增 F-DASH-06（厂区三维视图与设备定位）及 AC-DASH-06：首页 `/dashboard` 只读渲染 `NuclearPlant3D_Delivery_v1.1` 厂区模型，点击设备名称时相机平滑聚焦；不叠加实时状态色、不生成运行操作指令；须先出 ADR-0013 |
+| 关系 | 本文是"规矩"；《NOM-FUNCARCH-001 v1.10》是"内容"。二者冲突时以本文为准 |
+| v1.10 重点 | TBD-15「交付体积上限」由 onedir 各 ≤150 MB 重定为 **≤340 MB**（2026-11-16 业务拍板，依据 Windows onedir 实测 340.4 MB）；功能/AC 计数不变（46/61） |
+| v1.9 重点（历史） | 新增 F-DASH-06（厂区三维视图与设备定位）及 AC-DASH-06：首页 `/dashboard` 只读渲染 `NuclearPlant3D_Delivery_v1.1` 厂区模型，点击设备名称时相机平滑聚焦；不叠加实时状态色、不生成运行操作指令；须先出 ADR-0013 |
 | v1.8 重点（历史） | 新增 F-SYS-11（架构容量适配与 OSA-CBM 四层映射）、F-SYS-12（验收证据包与 RTM）、F-SYS-13（性能基准与容量实测）及 AC-SYS-09/10/11，承载 7.4.1.1、9.1.1、7.4.2.7 三条"可低成本"FAIL；只登记编号与验收定义，实现统一在 M3.6，不得宣称已实现 |
 | v1.6 重点（历史） | 界面导航调整：设置移入用户菜单，设置页新增二级分组导航与「关于」信息栏；不新增 F 编号与 AC |
 | v1.5 重点（历史） | 新增 F-DATA-04（数据分类与存储规则注册）及 AC-DATA-06，落实 GB/T 46129—2025 6.1.4.2 的分类与存储规则可机读、可核验；非结构化落盘仍不在范围 |
@@ -143,7 +146,7 @@
 | TBD-12 | 多语言 | 前端 i18n | 仅中文 |
 | **TBD-13** | **Linux 交付形态**：tar.gz / deb / Docker / 组合 | 构建链、部署文档 | **tar.gz(onedir) + systemd 为必须；Docker 镜像强烈建议** |
 | **TBD-14** | **Python 版本区间**（`requires-python`） | 依赖锁定、打包解释器、CI 镜像 | **3.11.x**（3.10–3.12 区间内只取 3.11，避免多版本矩阵） |
-| **TBD-15** | **交付体积上限** | 打包裁剪、LLM/字体等可选组件决策 | **Windows/Linux onedir 各 ≤ 150 MB；容器镜像 ≤ 600 MB** |
+| **TBD-15** | **交付体积上限** | 打包裁剪、LLM/字体等可选组件决策 | **Windows/Linux onedir 各 ≤ 340 MB；容器镜像 ≤ 600 MB**（2026-11-16 由 150 MB 重定，依据 Windows onedir 实测 340.4 MB） |
 | **TBD-16** | **台账规模基准**（NFR-PERF-01 与索引设计的依据） | 性能验收、索引、分页 | **2000 台设备 / 20000 测点** |
 | **TBD-17** | **容器基础镜像 digest** | 供应链锁定（C-DEP-09） | 发布前由 `docker inspect` 获取并填入，禁止浮动 tag（见附录 D） |
 | **TBD-18** | **RUL 数据前提**：仿真是否生成"运行至失效"的全寿命轨迹 | F-RUL-01 是否可验收 | **生成至失效的完整轨迹**；若不具备，F-RUL-01 降级为"退化速率/剩余裕度估计"且不得宣称 RUL 精度 |
@@ -529,11 +532,12 @@ flowchart LR
 | 项 | 内容 |
 |---|---|
 | 文档编号 | NOM-FUNCARCH-001 |
-| 版本 | **v1.9** |
+| 版本 | **v1.10** |
 | 状态 | 待评审 |
-| 配套 | NOM-CONSTRAINT-001 v1.9 |
+| 配套 | NOM-CONSTRAINT-001 v1.10 |
 | 约束关系 | 本文描述结构与功能；实现必须同时满足约束文档，冲突以约束文档为准 |
-| v1.9 重点 | 新增 F-DASH-06 与 AC-DASH-06，功能总表由 45 条增至 46 条；首页 `/dashboard` 只读渲染厂区三维模型并支持点击设备名称平滑聚焦；三维视图不叠加实时状态色、不生成运行操作指令；只登记编号与验收定义，实现须先出 ADR-0013 |
+| v1.10 重点 | TBD-15 交付体积上限重定为 onedir 各 **≤340 MB**（2026-11-16 业务拍板）；功能总表仍 46 条、AC 仍 61 条 |
+| v1.9 重点（历史） | 新增 F-DASH-06 与 AC-DASH-06，功能总表由 45 条增至 46 条；首页 `/dashboard` 只读渲染厂区三维模型并支持点击设备名称平滑聚焦；三维视图不叠加实时状态色、不生成运行操作指令；只登记编号与验收定义，实现须先出 ADR-0013 |
 | v1.8 重点（历史） | 新增 F-SYS-11、F-SYS-12、F-SYS-13 与 AC-SYS-09/10/11，功能总表由 42 条增至 45 条；承接 7.4.1.1、9.1.1、7.4.2.7 三条可低成本条款；均只登记编号与验收定义，实现统一在 M3.6 |
 | v1.7 重点（历史） | 新增 F-FMEA-01、F-DATA-05/06/07 与 4 条 AC，功能总表由 38 条增至 42 条；均只登记编号与验收定义，实现统一在 M3.6 |
 | v1.6 重点（历史） | 界面导航调整：设置移入用户菜单，设置页新增二级分组导航与「关于」信息栏；功能总表与 AC 总数不变 |
@@ -693,17 +697,18 @@ flowchart TB
 ```python
 class Platform(Protocol):
     """平台差异的唯一入口：Windows 与 Linux 各实现一份。"""
-    def os_tag(self) -> str: ...                      # "windows" | "linux"
-    def arch(self) -> str: ...                        # "x86_64" | "arm64"
-    def glibc_version(self) -> str | None: ...        # Linux 返回 "2.28"；Windows/容器内从镜像推断
-    def is_container(self) -> bool: ...               # /.dockerenv、cgroup
-    def is_readonly_root(self) -> bool: ...           # 只读根检测（容器加固场景）
-    def locale_is_utf8(self) -> bool: ...             # 当前 locale 是否 UTF-8 可用
-    def data_dir(self) -> Path: ...                   # XDG / %APPDATA% / /var/lib
+
+    def os_tag(self) -> str: ...  # "windows" | "linux"
+    def arch(self) -> str: ...  # "x86_64" | "arm64"
+    def glibc_version(self) -> str | None: ...  # Linux 返回 "2.28"；Windows/容器内从镜像推断
+    def is_container(self) -> bool: ...  # /.dockerenv、cgroup
+    def is_readonly_root(self) -> bool: ...  # 只读根检测（容器加固场景）
+    def locale_is_utf8(self) -> bool: ...  # 当前 locale 是否 UTF-8 可用
+    def data_dir(self) -> Path: ...  # XDG / %APPDATA% / /var/lib
     def config_dir(self) -> Path: ...
     def log_dir(self) -> Path: ...
     def temp_dir(self) -> Path: ...
-    def can_open_browser(self) -> bool: ...           # 检测 $DISPLAY/$WAYLAND_DISPLAY/容器/SSH
+    def can_open_browser(self) -> bool: ...  # 检测 $DISPLAY/$WAYLAND_DISPLAY/容器/SSH
     def open_browser(self, url: str) -> None: ...
     def is_case_sensitive_fs(self) -> bool: ...
     def is_network_fs(self, path: Path) -> bool: ...  # /proc/mounts、UNC、网络驱动器
@@ -1626,7 +1631,7 @@ volumes:
 | NFR-USE-01 | 易用性 | 新用户完成"看一台设备健康并导出报告" | ≤ 3 分钟（无培训） |
 | NFR-USE-02 | 易用性 | 四态覆盖 | 100% 数据区域 |
 | NFR-OBS-01 | 可观测性 | 请求可追踪 | 100% 带 request_id |
-| **NFR-PKG-01** | 分发 | 交付体积 | ≤ TBD-15（Windows/Linux onedir 各 ≤ 150 MB；容器镜像 ≤ 600 MB） |
+| **NFR-PKG-01** | 分发 | 交付体积 | ≤ TBD-15（Windows/Linux onedir 各 ≤ 340 MB；容器镜像 ≤ 600 MB） |
 | **NFR-PKG-02** | 兼容性 | glibc 下限声明 | **必须**写入 `BUILD-INFO.txt` 与 README，且与实际构建环境一致。构建基座 glibc **必须 ≤ 2.28**；Ubuntu 20.04（2.31）不得作为构建环境 |
 | **NFR-PKG-03** | 兼容性 | 平台覆盖 | Windows x64 + Linux x86_64（glibc ≥ TBD-08 声明值）；aarch64 明确不做 |
 | **NFR-DEP-01** | 依赖 | 系统库清单 | 必须声明（如 `libgomp1`、`libstdc++6`），并在部署文档给出安装命令 |
@@ -1742,7 +1747,7 @@ volumes:
 | **AC-DATA-08** | F-DATA-06 | 工况/维修报告/运行日志三类模型可增删改查并与设备/诊断/预警关联；字段与 `config/data-classification.yaml` 一致，改配置不改 `domain/` 代码；写入经单写者队列且产生审计记录；队列满返回 429/503；删除为软删除且历史可查；跨层无裸 dict | 是 |
 | **AC-DATA-09** | F-DATA-07 | 故障段数据全量保留且点数可核；平稳段压缩后记录原始/压缩点数与压缩算法，解压后数值逐点一致（无损）；同一批次重放不产生重复记录；队列满返回 429/503 且读取不受影响；产物含 manifest（时间区间/点数/算法/sha256）；压缩参数来自配置非硬编码 | 是 |
 
-> **覆盖闭合声明（v1.9）**：上表共 **61 条 AC 记录、61 个唯一编号**（其中 48 条记录对应 `F-xxx`，13 条为全局/约束类），已覆盖功能总表全部 **46 个 `F-xxx`**，满足 C-TEST-07。P2 功能（F-DIAG-03、F-REP-02、F-KB-01/02、F-DASH-05）的 AC 同样必须执行，不得以优先级为由豁免；若确需延期，走第 17 章豁免流程登记。
+> **覆盖闭合声明（v1.10）**：上表共 **61 条 AC 记录、61 个唯一编号**（其中 48 条记录对应 `F-xxx`，13 条为全局/约束类），已覆盖功能总表全部 **46 个 `F-xxx`**，满足 C-TEST-07。P2 功能（F-DIAG-03、F-REP-02、F-KB-01/02、F-DASH-05）的 AC 同样必须执行，不得以优先级为由豁免；若确需延期，走第 17 章豁免流程登记。
 
 ---
 
@@ -1926,10 +1931,10 @@ nom/
 | 容器基础镜像 digest | `python:3.11-slim` 具体 digest（TBD-17） | `docker pull` 后 `docker inspect` |
 | 认证默认参数 | 会话超时、锁定阈值、CSRF 策略是否满足现场运维习惯 | 与安全负责人确认（TBD-11 同批） |
 | RUL 数据前提 | `run_to_failure_*` 场景是否覆盖目标故障模式（TBD-18） | 数据集 manifest 与退化函数评审 |
-| 交付体积上限 | 实测是否 ≤ TBD-15 默认值（onedir 150 MB / 镜像 600 MB） | 打包后实测 |
+| 交付体积上限 | 实测是否 ≤ TBD-15 当前值（onedir 340 MB / 镜像 600 MB） | 打包后实测 |
 | 系统库依赖清单 | `libgomp1`、`libstdc++6` 等是否必需 | `ldd` 扫描产物 |
 | Linux 实机 systemd 行为 | `ProtectSystem=strict` 组合下的写权限边界 | 实机验证 |
 
 ---
 
-**文档结束。** 本文档为 v1.9 完整版，可直接替换 v1.8 / v1.7 / v1.6 / v1.5 / v1.4 / v1.3 / v1.2 / v1.1 / v1.0 纳入仓库；本次修订清单见文首"v1.9 相对 v1.8 的变更"。所有平台相关结论均标注了验证方式（第 15 章 D），未将未实测数值写成既定事实。如需，我可以继续产出：①`ports/platform.py` + 两份实现 + `FakePlatform` 的可运行骨架；②`scripts/package.py` 平台分支 + CI matrix YAML；③`deploy/` 全套文件（systemd / logrotate / nginx / Dockerfile / compose）的可直接使用版本。
+**文档结束。** 本文档为 v1.10 完整版，可直接替换 v1.9 / v1.8 / v1.7 / v1.6 / v1.5 / v1.4 / v1.3 / v1.2 / v1.1 / v1.0 纳入仓库；本次修订清单见文首"v1.10 相对 v1.9 的变更"。所有平台相关结论均标注了验证方式（第 15 章 D），未将未实测数值写成既定事实。如需，我可以继续产出：①`ports/platform.py` + 两份实现 + `FakePlatform` 的可运行骨架；②`scripts/package.py` 平台分支 + CI matrix YAML；③`deploy/` 全套文件（systemd / logrotate / nginx / Dockerfile / compose）的可直接使用版本。
