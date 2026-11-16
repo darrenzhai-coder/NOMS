@@ -60,4 +60,5 @@ NuclearPlant3D_Delivery_v*/
 *.bak-*
 .tmp-*
 reports/
-bench-data/nom-review-data/
+bench-data/
+nom-review-data*/
