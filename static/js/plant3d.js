@@ -461,6 +461,197 @@
         });
     }
 
+    // === 模型点选与设备抽屉（P2-1 / M1，只读） ===
+    var _picker = {
+        raycaster: null,
+        pointer: null,
+        selectionHelper: null,
+        downAt: null,
+        domBound: false
+    };
+
+    function escapeHtml(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function ensurePicker() {
+        if (_picker.raycaster) return;
+        var THREE = getTHREE();
+        _picker.raycaster = new THREE.Raycaster();
+        _picker.pointer = new THREE.Vector2();
+    }
+
+    function clearSelection() {
+        if (_picker.selectionHelper && _resources.scene) {
+            _resources.scene.remove(_picker.selectionHelper);
+            if (typeof _picker.selectionHelper.dispose === 'function') {
+                _picker.selectionHelper.dispose();
+            }
+        }
+        _picker.selectionHelper = null;
+    }
+
+    function highlightObject(object) {
+        var THREE = getTHREE();
+        clearSelection();
+        if (!object || !_resources.scene) return;
+        try {
+            _picker.selectionHelper = new THREE.BoxHelper(object, 0x1a56db);
+            _picker.selectionHelper.material.depthTest = false;
+            _resources.scene.add(_picker.selectionHelper);
+        } catch (e) {
+            // 高亮失败不影响只读浏览
+        }
+    }
+
+    function closeDrawer() {
+        var drawer = _container && _container.querySelector('[data-plant3d-drawer]');
+        if (!drawer) return;
+        drawer.hidden = true;
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+
+    function openDrawer(entry) {
+        var drawer = _container.querySelector('[data-plant3d-drawer]');
+        if (!drawer) return;
+        var body = drawer.querySelector('[data-plant3d-drawer-body]');
+        if (!body) return;
+
+        var displayName = entry.displayName || entry.deviceCode || entry.equipmentId;
+        drawer.hidden = false;
+        drawer.setAttribute('aria-hidden', 'false');
+        body.innerHTML = '<p class="plant3d-drawer-loading">加载设备信息...</p>';
+
+        var url = '/api/equipment/' + encodeURIComponent(entry.equipmentId);
+        fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(function(res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function(payload) {
+                var data = payload && payload.data ? payload.data : null;
+                if (!data) throw new Error('无数据');
+                var score = typeof data.healthScore === 'number' ? data.healthScore.toFixed(0) : '—';
+                var alerts = typeof data.warningCount === 'number' ? String(data.warningCount) : '—';
+                body.innerHTML = [
+                    '<h3 class="plant3d-drawer-title">' + escapeHtml(displayName) + '</h3>',
+                    '<dl class="plant3d-drawer-meta">',
+                    '<dt>设备编号</dt><dd>' + escapeHtml(entry.equipmentId) + '</dd>',
+                    '<dt>健康分</dt><dd>' + score + '</dd>',
+                    '<dt>活跃预警</dt><dd>' + alerts + '</dd>',
+                    '</dl>',
+                    '<a class="btn btn-primary btn-block" href="/equipment/' + encodeURIComponent(entry.equipmentId) + '">查看设备 360</a>',
+                    '<p class="plant3d-drawer-note">三维视图为只读定位辅助，不提供操作指令。</p>'
+                ].join('');
+            })
+            .catch(function(err) {
+                body.innerHTML = '<p class="plant3d-drawer-error">设备信息加载失败：'
+                    + escapeHtml(err.message || String(err)) + '</p>';
+            });
+    }
+
+    function resolveAndSelect(objectName, object) {
+        NOMPlant3DMapping.findByObjectName(objectName).then(function(entry) {
+            if (!entry) {
+                setStatus('该位置未登记设备', 'status');
+                return;
+            }
+            highlightObject(object);
+            openDrawer(entry);
+            setStatus('已选中 ' + (entry.displayName || entry.deviceCode), 'status');
+        }).catch(function() {
+            setStatus('设备映射解析失败', 'alert');
+        });
+    }
+
+    function handlePick(event) {
+        if (!_resources.scene || !_resources.camera || !_viewport) return;
+        ensurePicker();
+        var rect = _viewport.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        _picker.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        _picker.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        _picker.raycaster.setFromCamera(_picker.pointer, _resources.camera);
+
+        var meshes = [];
+        _resources.scene.traverse(function(obj) {
+            if (obj.isMesh && obj.visible) meshes.push(obj);
+        });
+        var hits = _picker.raycaster.intersectObjects(meshes, false);
+        if (!hits.length) {
+            clearSelection();
+            closeDrawer();
+            return;
+        }
+
+        var node = hits[0].object;
+        var guard = 0;
+        while (node && node !== _resources.scene && guard < 12) {
+            var name = node.name
+                || (node.userData && (node.userData.equipment_id || node.userData.equipmentId))
+                || '';
+            if (name) {
+                resolveAndSelect(name, node);
+                return;
+            }
+            node = node.parent;
+            guard += 1;
+        }
+        setStatus('该位置未登记设备', 'status');
+    }
+
+    function setupModelPicker() {
+        if (!_viewport || _picker.domBound) return;
+        _picker.domBound = true;
+
+        _viewport.addEventListener('pointerdown', function(e) {
+            _picker.downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
+        });
+
+        _viewport.addEventListener('pointerup', function(e) {
+            var down = _picker.downAt;
+            _picker.downAt = null;
+            if (!down) return;
+            // 拖拽视角或长按不视为点选
+            if (Math.abs(e.clientX - down.x) > 5 || Math.abs(e.clientY - down.y) > 5) return;
+            if (Date.now() - down.t > 300) return;
+            handlePick(e);
+        });
+
+        var closeBtn = _container.querySelector('[data-plant3d-drawer-close]');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function() {
+                clearSelection();
+                closeDrawer();
+            });
+        }
+
+        _viewport.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                clearSelection();
+                closeDrawer();
+            }
+        });
+    }
+
+    // === 设备搜索定位（P2-1 / M4，复用 focusEquipment） ===
+    function setupSearch() {
+        var input = _container.querySelector('[data-plant3d-search]');
+        if (!input) return;
+        input.addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter') return;
+            var query = (input.value || '').trim();
+            if (!query) return;
+            focusEquipment(query);
+        });
+    }
+
     // === 主加载流程 ===
     function load() {
         if (_state.loading || _state.loaded) return Promise.resolve();
@@ -563,6 +754,8 @@
             _resources.focusAnimation = null;
         }
 
+        clearSelection();
+        closeDrawer();
         stopRenderLoop();
         stopResizeObserver();
 
@@ -637,8 +830,10 @@
             });
         }
 
-        // 5. 事件委托
+        // 5. 事件委托与三维交互（P2-1：模型点选 + 搜索定位）
         setupEquipmentClickHandler();
+        setupModelPicker();
+        setupSearch();
 
         // 6. 暴露全局
         window.__nomPlant3D = {

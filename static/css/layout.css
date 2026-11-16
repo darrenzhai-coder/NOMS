@@ -63,7 +63,7 @@
 
 /* 标题 */
 .page-title {
-    font-size: 1.75rem;
+    font-size: var(--font-size-3xl);
     font-weight: 600;
     margin-bottom: var(--spacing-lg);
     color: var(--color-text);
@@ -103,7 +103,7 @@
 }
 
 .section-title {
-    font-size: 1.125rem;
+    font-size: var(--font-size-lg);
     font-weight: 600;
     margin-bottom: var(--spacing-md);
     color: var(--color-text);
@@ -197,8 +197,15 @@
 }
 
 .brand-logo {
-    font-size: 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
     flex-shrink: 0;
+    color: var(--color-primary);
+}
+
+.mobile-menu-icon {
+    width: var(--icon-size-md);
+    height: var(--icon-size-md);
 }
 
 .brand-name {
@@ -241,9 +248,8 @@
 }
 
 .sidebar-nav .nav-icon {
-    font-size: 1.125rem;
-    width: 1.5rem;
-    text-align: center;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
     flex-shrink: 0;
 }
 
@@ -845,4 +851,124 @@
     .wallboard-connection[data-state="disconnected"] .connection-dot {
         animation: none;
     }
+}
+/* ===== P1-3 响应式栅格（12 列工具类） ===== */
+.grid-12 {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-lg);
+}
+
+.span-1 { grid-column: span 1; }
+.span-2 { grid-column: span 2; }
+.span-3 { grid-column: span 3; }
+.span-4 { grid-column: span 4; }
+.span-5 { grid-column: span 5; }
+.span-6 { grid-column: span 6; }
+.span-7 { grid-column: span 7; }
+.span-8 { grid-column: span 8; }
+.span-9 { grid-column: span 9; }
+.span-10 { grid-column: span 10; }
+.span-11 { grid-column: span 11; }
+.span-12 { grid-column: span 12; }
+
+/* 窄屏统一单列，避免手工断点映射出错 */
+@media (max-width: 1024px) {
+    .grid-12 {
+        grid-template-columns: 1fr;
+    }
+
+    .grid-12 > * {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ===== P1-3 小屏表格转卡片（opt-in：table[data-responsive]） ===== */
+@media (max-width: 767px) {
+    .table-container {
+        overflow-x: visible;
+    }
+
+    table[data-responsive] {
+        display: block;
+        border-collapse: separate;
+    }
+
+    table[data-responsive] thead {
+        display: none;
+    }
+
+    table[data-responsive] tbody,
+    table[data-responsive] tr,
+    table[data-responsive] td {
+        display: block;
+        width: 100%;
+    }
+
+    table[data-responsive] tr {
+        margin-bottom: var(--space-sm);
+        padding: var(--space-sm);
+        background-color: var(--color-bg-card);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+    }
+
+    table[data-responsive] td {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-md);
+        padding: var(--space-xs) 0;
+        border: 0;
+        text-align: left;
+    }
+
+    table[data-responsive] td::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        font-weight: 600;
+        color: var(--color-text-light);
+    }
+}
+/* ===== P1-4 导航分组标题与面包屑 ===== */
+.nav-group-title {
+    margin-top: var(--space-md);
+    margin-bottom: var(--space-2xs);
+    padding: 0 var(--space-md);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-text-light);
+}
+
+.nav-group-title:first-child {
+    margin-top: 0;
+}
+
+.breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-sm);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-light);
+}
+
+.breadcrumb a {
+    color: var(--color-text-light);
+    text-decoration: none;
+}
+
+.breadcrumb a:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.breadcrumb .breadcrumb-sep {
+    color: var(--color-border);
+}
+
+.breadcrumb [aria-current="page"] {
+    color: var(--color-text);
+    font-weight: 500;
 }

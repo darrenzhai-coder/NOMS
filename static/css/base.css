@@ -13,7 +13,7 @@ html {
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+    font-family: var(--font-family-sans);
     line-height: 1.5;
     color: var(--color-text);
     background-color: var(--color-bg);
@@ -44,4 +44,14 @@ body {
         animation-duration: 0.8s !important;
         animation-iteration-count: infinite !important;
     }
+}
+/* ===== 数值等宽（P0-3）：表格与指标数字对齐 ===== */
+table th,
+table td,
+.metric-value,
+.eq-score,
+.health-score,
+.score-value,
+.warn-count {
+    font-variant-numeric: tabular-nums;
 }

@@ -119,7 +119,8 @@
 
                 // 检查业务状态码
                 if (result.code !== 200) {
-                    throw new ApiError(result.code, result.message || '请求失败', result.detail);
+                    const rid = result.request_id ? `（请求ID ${result.request_id}）` : '';
+                    throw new ApiError(result.code, `${result.message || '请求失败'}${rid}`, result.detail);
                 }
 
                 return result.data;

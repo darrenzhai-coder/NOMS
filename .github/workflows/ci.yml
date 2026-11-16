@@ -72,6 +72,8 @@ jobs:
           python-version: "3.11"
       - name: 在大小写敏感文件系统上执行（C-FE-01）
         run: python scripts/check_static.py
+      - name: 业务 CSS 无硬编码色值（P0-2 token 收口）
+        run: python scripts/check_tokens.py
 
   dependency-audit:
     name: 依赖漏洞审计（C-DEP-05）

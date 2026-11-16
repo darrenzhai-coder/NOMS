@@ -81,12 +81,12 @@
     --space-xl: 1.5rem;
     --space-2xl: 2rem;
 
-    /* 间距（原值，兼容保留） */
-    --spacing-xs: 0.25rem;
-    --spacing-sm: 0.5rem;
-    --spacing-md: 1rem;
-    --spacing-lg: 1.5rem;
-    --spacing-xl: 2rem;
+    /* 间距（旧名归一为别名；保留一个版本后删除） */
+    --spacing-xs: var(--space-xs);
+    --spacing-sm: var(--space-sm);
+    --spacing-md: var(--space-lg);
+    --spacing-lg: var(--space-xl);
+    --spacing-xl: var(--space-2xl);
     
     /* 圆角 */
     --radius-sm: 0.25rem;
@@ -94,9 +94,10 @@
     --radius-lg: 0.75rem;
     --radius-pill: 9999px;
     
-    /* 阴影（--shadow-lg 现有代码无对应值，缺依据未定义） */
+    /* 阴影（P0-2 补齐 --shadow-lg） */
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
     --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
 
     /* 层级：对应现有 z-index 50/65/70/100/1000；移动端顶栏 60 暂未纳入 */
     --z-nav: 50;
@@ -104,6 +105,22 @@
     --z-drawer: 70;
     --z-dialog: 100;
     --z-toast: 1000;
+
+    /* 补充：表面、焦点与画布（P0-2 token 收口） */
+    --color-on-primary: #ffffff;
+    --color-canvas-bg: #dfe6ec;
+    --color-focus: var(--color-primary);
+    --level-major-border: #ea580c;
+
+    /* 字体与图标 */
+    --font-family-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --font-family-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    --icon-size-sm: 1rem;
+    --icon-size-md: 1.5rem;
+
+    /* 断点仅注释登记：媒体查询仍用字面量（CSS 变量在 @media 条件中不可用） */
+    /* sm=640px / md=768px / lg=1024px / xl=1200px / 2xl=1600px */
 
     /* 动效 */
     --duration-fast: 0.15s;

@@ -22,6 +22,7 @@
     </script>
 </head>
 <body>
+    {% include "partials/icons.html" %}
     <div class="app-layout{% if current_route == '/login' %} is-login{% endif %}">
         <!-- 左侧导航栏（登录页隐藏） -->
         {% if current_route != '/login' %}
@@ -36,7 +37,7 @@
             <!-- 移动端顶栏：>768px 隐藏，≤768px 提供抽屉入口 -->
             <header class="mobile-topbar">
                 <button class="mobile-menu-btn" id="mobile-menu-btn" type="button"
-                        aria-label="打开导航菜单" aria-controls="app-sidebar" aria-expanded="false">☰</button>
+                        aria-label="打开导航菜单" aria-controls="app-sidebar" aria-expanded="false"><svg class="mobile-menu-icon" aria-hidden="true" focusable="false"><use href="#icon-menu"></use></svg></button>
                 <span class="mobile-brand">核电智能运维平台</span>
             </header>
             <div class="mobile-overlay" id="mobile-overlay" hidden></div>

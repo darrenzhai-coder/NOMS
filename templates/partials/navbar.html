@@ -1,15 +1,20 @@
 <div class="sidebar-header">
     <a href="/dashboard" class="sidebar-brand">
-        <span class="brand-logo">⚛️</span>
+        <svg class="brand-logo" aria-hidden="true" focusable="false"><use href="#icon-brand"></use></svg>
         <span class="brand-name">核电智能运维平台</span>
     </a>
 </div>
 
 <nav class="sidebar-nav">
+    {% set ns = namespace(current_group=None) %}
     {% for page in pages %}
         {% if not page.requires_auth or current_user.is_authenticated %}
+        {% if page.group != ns.current_group %}
+        {% set ns.current_group = page.group %}
+        <div class="nav-group-title">{{ page.group }}</div>
+        {% endif %}
         <a href="{{ page.route }}" class="nav-link {% if current_route == page.route %}active{% endif %}">
-            <span class="nav-icon">{{ page.icon }}</span>
+            <svg class="nav-icon" aria-hidden="true" focusable="false"><use href="#icon-{{ page.icon_id | default('dot') }}"></use></svg>
             <span class="nav-text">{{ page.name }}</span>
         </a>
         {% endif %}

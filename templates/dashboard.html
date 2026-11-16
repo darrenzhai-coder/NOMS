@@ -26,7 +26,11 @@
 
     <!-- 四态容器（加载/错误态覆盖，loaded 后隐藏） -->
     <div id="dashboard-state" class="state-container state-compact" data-state="loading">
-        <div class="state-loading">加载中...</div>
+        <div class="state-loading">
+            <span class="skeleton skeleton-line" aria-hidden="true"></span>
+            <span class="skeleton skeleton-line" aria-hidden="true"></span>
+            <span>加载中...</span>
+        </div>
         <div class="state-empty">暂无数据</div>
         <div class="state-error">加载失败</div>
         <div class="state-forbidden">无权限访问</div>
@@ -68,8 +72,12 @@
         <div class="plant3d-header">
             <h2 class="section-title">厂区三维态势</h2>
             <div class="plant3d-actions">
+                <label class="plant3d-search">
+                    <span class="visually-hidden">搜索设备并定位</span>
+                    <input type="search" data-plant3d-search placeholder="输入设备编号后回车定位" autocomplete="off" aria-label="搜索设备并定位">
+                </label>
                 <button class="plant3d-btn-collapse" data-plant3d-action="toggle" aria-label="折叠三维视图" aria-expanded="false">
-                    <span class="plant3d-collapse-icon">▾</span>
+                    <svg class="plant3d-collapse-icon" aria-hidden="true" focusable="false"><use href="#icon-chevron-down"></use></svg>
                     <span>折叠</span>
                 </button>
             </div>
@@ -82,6 +90,12 @@
                 </div>
                 <span class="plant3d-progress"><span style="width: 0%"></span></span>
             </div>
+            <aside class="plant3d-drawer" data-plant3d-drawer hidden aria-hidden="true" aria-label="设备摘要">
+                <button type="button" class="plant3d-drawer-close" data-plant3d-drawer-close aria-label="关闭设备摘要">
+                    <svg aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg>
+                </button>
+                <div class="plant3d-drawer-body" data-plant3d-drawer-body></div>
+            </aside>
         </div>
     </section>
 </div>

@@ -353,7 +353,8 @@
             if (score >= 80) return 'healthy';
             if (score >= 60) return 'degraded';
             if (score >= 40) return 'at-risk';
-            return 'critical';
+            if (score >= 20) return 'critical';
+            return 'failed';
         }
 
         /**
