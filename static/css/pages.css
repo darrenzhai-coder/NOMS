@@ -166,6 +166,25 @@
     }
 }
 
+/*
+ * 节能测算 + 碳减排测算：≥1200px 并排双列，单卡占半屏，避免纵向堆叠与超宽卡片。
+ */
+.analysis-savings {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-md);
+}
+
+.analysis-savings .section {
+    margin-bottom: 0;
+}
+
+@media (min-width: 1200px) {
+    .analysis-savings {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
 /* 报告预览正文：后端返回的 HTML 片段，保证行距与段落节奏可读 */
 .report-preview {
     line-height: 1.75;
@@ -909,4 +928,451 @@
 
 .dashboard-3d[data-collapsed] .plant3d-status {
     display: none;
+}
+/* ===== 大屏三维态势（F-DASH-07） ===== */
+
+/* 根容器：全屏铺满 */
+.wallboard-3d {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    background-color: var(--color-bg);
+    font-size: var(--wb-font-base);
+}
+
+/* 顶栏：品牌 / 时间 / 连接 / 预设 / 巡览 */
+.wb-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1rem;
+    background-color: var(--wb-panel-bg);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--wb-panel-border);
+    z-index: var(--z-wallboard-bar);
+}
+
+.wb-bar-left,
+.wb-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.wb-logo {
+    font-size: 1.5rem;
+}
+
+.wb-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--color-text);
+}
+
+.wb-time,
+.wb-date {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.875rem;
+    color: var(--color-text-light);
+}
+
+/* 预设选择器 */
+.wb-preset-selector {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wb-preset-selector select {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+}
+
+/* 按钮基础 */
+.wb-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-bg-card);
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.wb-btn:hover {
+    background-color: var(--color-bg);
+}
+
+.wb-btn-sm {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+}
+
+.wb-btn-primary {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: white;
+}
+
+.wb-btn-primary:hover {
+    background-color: var(--color-primary-hover);
+}
+
+.wb-btn-toggle[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: white;
+}
+
+/* 主内容区：左栏 + 画布 + 右栏 */
+.wb-main {
+    display: grid;
+    grid-template-columns: 22vw 1fr 22vw;
+    flex: 1;
+    min-height: 0;
+    gap: 0;
+}
+
+/* 浮窗面板 */
+.wb-panel {
+    padding: 1rem;
+    overflow-y: auto;
+    background-color: var(--wb-panel-bg);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--wb-panel-border);
+    z-index: var(--z-wallboard-panel);
+}
+
+.wb-panel-left {
+    border-right: none;
+    border-radius: 0;
+}
+
+.wb-panel-right {
+    border-left: none;
+    border-radius: 0;
+}
+
+/* KPI 条（大屏紧凑型） */
+.kpi-bar-wallboard {
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.kpi-bar-wallboard .kpi-value {
+    font-size: 1.5rem;
+}
+
+.kpi-bar-wallboard .kpi-label {
+    font-size: 0.75rem;
+}
+
+/* 面板区块 */
+.wb-block {
+    margin-bottom: 1rem;
+}
+
+.wb-block-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem 0;
+    color: var(--color-text);
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+/* 画布容器 */
+.wb-canvas-container {
+    position: relative;
+    display: block;
+    background-color: var(--color-canvas-bg);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 三维视图容器：绝对定位铺满画布区，避免 flex 居中下 height:100% 塌陷 */
+.wb-plant3d {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.wb-plant3d .plant3d-viewport {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+}
+
+.wb-plant3d .plant3d-status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(245, 245, 245, 0.95);
+    z-index: 10;
+}
+
+/* 状态着色图例 */
+.wb-legend {
+    position: absolute;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 1rem;
+    padding: 0.5rem 1rem;
+    background-color: var(--wb-panel-bg);
+    backdrop-filter: blur(10px);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--wb-panel-border);
+    z-index: var(--z-wallboard-panel);
+}
+
+.wb-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--color-text);
+}
+
+.wb-legend-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.wb-swatch-healthy { background-color: var(--wb-status-healthy); }
+.wb-swatch-degraded { background-color: var(--wb-status-degraded); }
+.wb-swatch-risk { background-color: var(--wb-status-risk); }
+.wb-swatch-fault { background-color: var(--wb-status-fault); }
+.wb-swatch-unknown { background-color: var(--wb-status-unknown); }
+
+/* 状态着色开关 */
+#wb-coloring-toggle {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: var(--z-wallboard-panel);
+}
+
+/* 关注设备列表（大屏） */
+.equipment-list-wallboard {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+/* 选中设备详情 */
+.wb-selected-equipment {
+    margin-top: 1rem;
+}
+
+.wb-device-detail {
+    padding: 0.5rem;
+}
+
+.wb-device-meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0 0 0.75rem 0;
+    font-size: 0.875rem;
+}
+
+.wb-device-meta dt {
+    color: var(--color-text-light);
+}
+
+.wb-device-meta dd {
+    margin: 0;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 底栏：双图并排 */
+.wb-bar-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1rem;
+    background-color: var(--wb-panel-bg);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--wb-panel-border);
+    z-index: var(--z-wallboard-bar);
+}
+
+.wb-chart-block {
+    display: flex;
+    flex-direction: column;
+}
+
+.wb-chart-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem 0;
+    color: var(--color-text);
+}
+
+/* 图表容器（大屏） */
+.chart-md {
+    height: 200px;
+    padding: 0.5rem;
+}
+
+.chart-sm {
+    height: 160px;
+    padding: 0.5rem;
+}
+
+/* 页脚 */
+.wb-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-bg-card);
+    border-top: 1px solid var(--color-border);
+    font-size: 0.75rem;
+    color: var(--color-text-light);
+}
+
+.wb-footer-mode {
+    font-weight: 600;
+    color: var(--color-success);
+}
+
+/* 分辨率警告 */
+.wb-resolution-warning {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+    font-size: 0.875rem;
+}
+
+/* ===== 大屏三维响应式适配 ===== */
+
+/* 2K（2560×1440）：基准 17px，左右栏 21vw */
+@media (min-width: 2000px) {
+    .wb-main {
+        grid-template-columns: 21vw 1fr 21vw;
+    }
+    .wb-bar-bottom {
+        grid-template-columns: 1fr 1fr;
+    }
+    .chart-md {
+        height: 240px;
+    }
+}
+
+/* 4K（3840×2160）：基准 18px，左右栏 20vw，底栏 16vh */
+@media (min-width: 3200px) {
+    .wallboard-3d {
+        font-size: 18px;
+    }
+    .wb-main {
+        grid-template-columns: 20vw 1fr 20vw;
+    }
+    .wb-bar-bottom {
+        grid-template-columns: 1fr 1fr;
+        padding: 1.5rem;
+    }
+    .chart-md {
+        height: 280px;
+    }
+}
+
+/* 紧凑模式（≤1600px）：KPI 单行 5 项，右栏设备卡折叠 */
+@media (max-width: 1600px) {
+    .wb-main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+    }
+    .wb-panel-left,
+    .wb-panel-right {
+        display: none;
+    }
+    .wb-canvas-container {
+        min-height: 60vh;
+    }
+    .kpi-bar-wallboard {
+        grid-template-columns: repeat(5, 1fr);
+    }
+}
+
+/* 纯浮窗视图（≤1280px）：不加载 3D，显示纯浮窗 */
+@media (max-width: 1280px) {
+    .wb-plant3d {
+        display: none;
+    }
+    .wb-legend,
+    #wb-coloring-toggle {
+        display: none;
+    }
+    .wb-panel-left,
+    .wb-panel-right {
+        display: block;
+    }
+    .wb-main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+    }
+    .wb-canvas-container {
+        min-height: 200px;
+        background-color: var(--color-bg-card);
+    }
+    .wb-canvas-container::before {
+        content: '当前分辨率低于 1280，三维视图不可用，请切换至 1920×1080 或更高分辨率';
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        color: var(--color-text-light);
+        text-align: center;
+    }
+}
+
+/* 移动端（≤768px）：隐藏所有浮窗，仅显示 KPI */
+@media (max-width: 768px) {
+    .wb-bar-top {
+        padding: 0.5rem;
+    }
+    .wb-title {
+        font-size: 1rem;
+    }
+    .wb-preset-selector,
+    .wb-tour-label,
+    .wb-date {
+        display: none;
+    }
+    .kpi-bar-wallboard {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .wb-bar-bottom {
+        grid-template-columns: 1fr;
+    }
+    .wb-panel {
+        display: none;
+    }
 }

@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 文档编号 | NOM-UI-PROP-001 |
-| 版本 | v1.3（2026-11-16 执行完成：P0-2/P0-3/P1-1~P1-5/P2-1 全部落地，算法改动 0） |
+| 版本 | v2.0（2026-11-16：新增大屏三维集成方案 `docs/wallboard-3d-integration-plan.md`，**取代原 P2-2/P2-3 与 §4.2 的局部 3D 思路**；P0-2~P2-1 保持已执行） |
 | 日期 | 2026-11-16 |
 | 适用对象 | 前端实施、架构评审、安全合规复核 |
 | 依据 | 现行 UI 代码（`static/css/*`、`templates/*`、`static/js/plant3d.js`）、`F-DASH-06`/`AC-DASH-06`、`C-FE-01`~`C-FE-07`、`C-SCOPE-01`、`ADR-0013` |
@@ -390,6 +390,10 @@
 | P2-3 | ⏸ | 资产分组未确认，延后 |
 
 **验证证据**：`pytest tests/ --ignore=tests/e2e --ignore=tests/package_smoke` = **1725 passed**；`tests/e2e` = **14 passed**；`check_tokens.py` = OK；`check_lines.py` = OK；`node --check plant3d.js` = OK。**算法改动 0**（`health_scorer`/`fusion`/RUL/特征/检测/报告/阈值均未改动）。
+
+### 6.3 大屏方向调整（2026-11-16）
+
+用户反馈「实际 UI 改动效果不理想」，要求把三维从首页局部面板升级为**大屏 `/wallboard` 的主体承载层**。原 P2-2（首页 3D 状态着色/脉冲）与 P2-3（子系统隔离）**被 `docs/wallboard-3d-integration-plan.md`（NOM-UI-PLAN-002）取代**：改为大屏单屏 + 中透明度浮窗 + 设备级状态着色（`F-DASH-07`）+ 点选联动 + 14 个相机预设。首页 `/dashboard` 的三维面板保留现状、不再扩展。
 
 ---
 

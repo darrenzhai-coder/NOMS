@@ -278,6 +278,11 @@ tr:hover {
     box-shadow: var(--shadow-sm);
 }
 
+/* 测算卡含长说明文字，左对齐更易读，避免居中导致行首参差 */
+.savings-card {
+    text-align: left;
+}
+
 .stat-card .stat-value,
 .savings-card .savings-value,
 .catalog-item .catalog-value {

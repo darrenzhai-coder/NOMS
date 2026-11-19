@@ -34,7 +34,10 @@
         loaded: false,
         failed: false,
         progress: 0,
-        cancelled: false
+        cancelled: false,
+        mode: 'normal', // 'normal' | 'wallboard'
+        dirty: true, // 脏渲染标记：wallboard 模式下仅交互/动画时绘制
+        visible: true // 页面可见性
     };
 
     var _resources = {
@@ -70,6 +73,7 @@
     var _statusEl = null;
     var _progressEl = null;
     var _loadBtn = null;
+    var _mode = 'normal'; // 'normal' | 'wallboard'
 
     // === 工具 ===
     function $(selector) {
@@ -186,14 +190,20 @@
         }
 
         try {
+            // 4K 压力：dpr 上限 1.25（wallboard 模式）/ 2（normal 模式）
+            var dprLimit = _mode === 'wallboard' ? 1.25 : 2;
             var renderer = new THREE.WebGLRenderer({ 
                 antialias: true, 
                 alpha: true,
                 failIfMajorPerformanceCaveat: true // 性能不足时拒绝
             });
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, dprLimit));
             renderer.outputColorSpace = THREE.SRGBColorSpace;
             renderer.setSize(_viewport.clientWidth, _viewport.clientHeight);
+            // wallboard 模式关闭阴影与 FXAA 以提升性能
+            if (_mode === 'wallboard') {
+                renderer.shadowMap.enabled = false;
+            }
             _viewport.appendChild(renderer.domElement);
             return renderer;
         } catch (e) {
@@ -235,6 +245,8 @@
         controls.enableDamping = true;
         controls.dampingFactor = 0.08;
         controls.target.set(0, 0, 0);
+        // 相机变化（拖动/缩放/阻尼/预设过渡）时标记脏渲染，保证 wallboard 模式能实时重绘
+        controls.addEventListener('change', markDirty);
         controls.update();
         return controls;
     }
@@ -276,15 +288,101 @@
                                 }
                             });
 
-                            resolve({ model: model, collisionNodes: collisionNodes });
-                        }, function(err) {
-                            reject(new Error('模型解析失败：' + (err.message || err)));
-                        });
-                    } catch (e) {
-                        reject(new Error('模型解析异常：' + e.message));
-                    }
-                }, 50); // 让 UI 更新状态
+            resolve({ model: model, collisionNodes: collisionNodes });
+        }, function(err) {
+            reject(new Error('模型解析失败：' + (err.message || err)));
+        });
+    } catch (e) {
+        reject(new Error('模型解析异常：' + e.message));
+    }
+}, 50); // 让 UI 更新状态
             });
+        });
+    }
+
+    // === 状态着色（F-DASH-07）：healthScore → emissive ===
+    // 三通道约束：颜色 + 图例 + 文字 必须同时存在
+    // 颜色仅映射到材质 emissive（不改变 opacity）
+    var _coloringEnabled = true;
+    var _equipmentHealthData = {};
+
+    // 健康分 → 颜色映射
+    function getStatusColor(healthScore) {
+        var THREE = getTHREE();
+        if (healthScore == null || isNaN(healthScore)) {
+            return new THREE.Color(0x6b7280); // unknown 灰
+        }
+        if (healthScore >= 80) {
+            return new THREE.Color(0x059669); // healthy 绿
+        } else if (healthScore >= 60) {
+            return new THREE.Color(0xd97706); // degraded 黄
+        } else if (healthScore >= 20) {
+            return new THREE.Color(0xdc2626); // risk 红
+        } else {
+            return new THREE.Color(0x991b1b); // fault 深红
+        }
+    }
+
+    // 设置状态着色开关
+    function setStatusColoring(enabled) {
+        _coloringEnabled = enabled;
+        applyStatusColors();
+    }
+
+    // 更新设备健康数据
+    function updateEquipmentHealth(equipmentId, healthData) {
+        if (healthData && typeof healthData.healthScore === 'number') {
+            _equipmentHealthData[equipmentId] = healthData;
+            applyStatusColors();
+        }
+    }
+
+    // 批量更新设备健康数据
+    function updateAllEquipmentHealth(dataMap) {
+        _equipmentHealthData = {};
+        for (var id in dataMap) {
+            if (dataMap[id] && typeof dataMap[id].healthScore === 'number') {
+                _equipmentHealthData[id] = dataMap[id];
+            }
+        }
+        applyStatusColors();
+    }
+
+    // 应用状态着色到模型（F-DASH-07）：modelObjectName → equipmentId → healthScore → emissive
+    function applyStatusColors() {
+        if (!_resources.scene || !_resources.model) return;
+
+        // 关闭时清除所有 emissive
+        if (!_coloringEnabled) {
+            _resources.model.traverse(function(child) {
+                if (!child.isMesh || !child.material) return;
+                var mats = Array.isArray(child.material) ? child.material : [child.material];
+                mats.forEach(function(m) { if (m) m.emissive.setHex(0x000000); });
+            });
+            if (_mode === 'wallboard') _state.dirty = true;
+            return;
+        }
+
+        // 无映射模块时跳过，避免 ReferenceError
+        if (!window.NOMPlant3DMapping) return;
+
+        // equipment_mapping.json 为权威映射：节点名（modelObjectName）→ equipmentId → 健康分
+        window.NOMPlant3DMapping.loadIndex().then(function(idx) {
+            _resources.model.traverse(function(child) {
+                if (!child.isMesh || !child.name || !child.material) return;
+                var entry = idx.byObjectName[child.name];
+                if (!entry) return;
+                var health = _equipmentHealthData[entry.equipmentId];
+                if (!health) return;
+                var color = getStatusColor(health.healthScore);
+                var mats = Array.isArray(child.material) ? child.material : [child.material];
+                mats.forEach(function(m) {
+                    if (!m) return;
+                    m.emissive.copy(color);
+                    m.emissiveIntensity = 0.3;
+                });
+            });
+            if (_mode === 'wallboard') _state.dirty = true;
         });
     }
 
@@ -347,10 +445,17 @@
         function loop() {
             if (_state.cancelled) return;
             _resources.animationId = requestAnimationFrame(loop);
+
+            // 先更新控制器：拖动/阻尼/缩放会改变相机并触发 change → markDirty
             if (_resources.controls) _resources.controls.update();
+
+            // wallboard 模式：仅在有变化（脏标记）时绘制，静止后停止渲染
+            if (_mode === 'wallboard' && !_state.dirty) return;
+
             if (_resources.renderer && _resources.scene && _resources.camera) {
                 _resources.renderer.render(_resources.scene, _resources.camera);
             }
+            if (_mode === 'wallboard') _state.dirty = false;
         }
         loop();
     }
@@ -360,6 +465,113 @@
             cancelAnimationFrame(_resources.animationId);
             _resources.animationId = null;
         }
+    }
+
+    // === 标记脏渲染（wallboard 模式） ===
+    function markDirty() {
+        _state.dirty = true;
+    }
+
+    // === 设置相机预设（wallboard 模式） ===
+    function setPreset(presetName) {
+        if (!_resources.scene || !_resources.camera || !_resources.controls) {
+            console.warn('NOMPlant3D: 三维视图未就绪，无法设置预设');
+            return false;
+        }
+
+        // 从 views.json 加载预设（通过 fetch）
+        return fetch('/static/models/views.json', { cache: 'force-cache' })
+            .then(function(res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function(payload) {
+                // views.json 结构为 { schemaVersion, model, views: [...] }
+                var list = (payload && payload.views) || payload || [];
+                var preset = list.find(function(v) {
+                    return v.name === presetName || v.id === presetName;
+                });
+                if (!preset) {
+                    console.warn('NOMPlant3D: 预设未找到: ' + presetName);
+                    return false;
+                }
+
+                var THREE = getTHREE();
+                var pos = preset.positionGlb;
+                var target = preset.targetGlb;
+                var fov = preset.fovDegrees || 45;
+
+                // 平滑过渡到预设位置
+                var startPos = _resources.camera.position.clone();
+                var startTarget = _resources.controls.target.clone();
+                var endPos = new THREE.Vector3(pos[0], pos[1], pos[2]);
+                var endTarget = new THREE.Vector3(target[0], target[1], target[2]);
+
+                var startTime = null;
+                var duration = 800; // 800ms 平滑过渡
+
+                function animatePreset(timestamp) {
+                    if (!startTime) startTime = timestamp;
+                    var elapsed = timestamp - startTime;
+                    var t = Math.min(elapsed / duration, 1);
+                    // ease-out cubic
+                    t = 1 - Math.pow(1 - t, 3);
+
+                    _resources.camera.position.lerpVectors(startPos, endPos, t);
+                    _resources.controls.target.lerpVectors(startTarget, endTarget, t);
+                    _resources.controls.update();
+
+                    // wallboard 模式：标记脏渲染
+                    if (_mode === 'wallboard') {
+                        _state.dirty = true;
+                    }
+
+                    if (t < 1) {
+                        requestAnimationFrame(animatePreset);
+                    }
+                }
+
+                requestAnimationFrame(animatePreset);
+                return true;
+            })
+            .catch(function(err) {
+                console.warn('NOMPlant3D: 预设加载失败:', err);
+                return false;
+            });
+    }
+
+    // === 点选指定坐标（wallboard 模式） ===
+    function pickAt(clientX, clientY) {
+        if (!_resources.scene || !_resources.camera || !_viewport) {
+            console.warn('NOMPlant3D: 三维视图未就绪');
+            return null;
+        }
+        ensurePicker();
+        var rect = _viewport.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+
+        _picker.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        _picker.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        _picker.raycaster.setFromCamera(_picker.pointer, _resources.camera);
+
+        var meshes = [];
+        _resources.scene.traverse(function(obj) {
+            if (obj.isMesh && obj.visible) meshes.push(obj);
+        });
+        var hits = _picker.raycaster.intersectObjects(meshes, false);
+        if (!hits.length) return null;
+
+        var node = hits[0].object;
+        var guard = 0;
+        while (node && node !== _resources.scene && guard < 12) {
+            var name = node.name
+                || (node.userData && (node.userData.equipment_id || node.userData.equipmentId))
+                || '';
+            if (name) return name;
+            node = node.parent;
+            guard++;
+        }
+        return null;
     }
 
     // === 窗口自适应 ===
@@ -374,6 +586,8 @@
                         _resources.camera.aspect = w / h;
                         _resources.camera.updateProjectionMatrix();
                         _resources.renderer.setSize(w, h);
+                        // wallboard 模式：resize 后标记脏渲染
+                        if (_mode === 'wallboard') _state.dirty = true;
                     }
                 }
             }
@@ -398,6 +612,21 @@
             _resources.camera.aspect = w / h;
             _resources.camera.updateProjectionMatrix();
         }
+    }
+
+    // === 页面可见性暂停（wallboard 模式） ===
+    function setupVisibilityPause() {
+        document.addEventListener('visibilitychange', function() {
+            _state.visible = !document.hidden;
+            if (_mode === 'wallboard') {
+                if (_state.visible) {
+                    _state.dirty = true;
+                    startRenderLoop();
+                } else {
+                    stopRenderLoop();
+                }
+            }
+        });
     }
 
     // === 事件委托：设备名称点击 ===
@@ -454,6 +683,8 @@
                         setStatus(result.message, result.status === 'hit' ? 'status' : 'alert');
                     }
                 );
+                // wallboard 模式：聚焦动画期间标记脏渲染
+                if (_mode === 'wallboard') _state.dirty = true;
             });
         }).catch(function(err) {
             console.error('映射解析失败:', err);
@@ -809,16 +1040,23 @@
         _progressEl = _container.querySelector('.plant3d-progress');
         _loadBtn = _container.querySelector('.plant3d-load-btn');
 
-        // 3. 自动加载判定
-        var autoload = localStorage.getItem('nom.plant3d.autoload');
-        if (autoload === '0') {
-            _container.setAttribute('data-autoload', 'false');
-            if (_loadBtn) _loadBtn.style.display = '';
-            setStatus('点击加载按钮查看三维模型', 'status');
-        } else {
+        // 3. 检测模式：wallboard 模式（data-mode="wallboard"）
+        _mode = _container.getAttribute('data-mode') || 'normal';
+        if (_mode === 'wallboard') {
+            // wallboard 模式：全屏铺满、自动加载、无折叠
             _container.setAttribute('data-autoload', 'true');
             if (_loadBtn) _loadBtn.style.display = 'none';
-            load();
+        } else {
+            // normal 模式：原有自动加载逻辑
+            var autoload = localStorage.getItem('nom.plant3d.autoload');
+            if (autoload === '0') {
+                _container.setAttribute('data-autoload', 'false');
+                if (_loadBtn) _loadBtn.style.display = '';
+                setStatus('点击加载按钮查看三维模型', 'status');
+            } else {
+                _container.setAttribute('data-autoload', 'true');
+                if (_loadBtn) _loadBtn.style.display = 'none';
+            }
         }
 
         // 4. 绑定加载按钮
@@ -835,15 +1073,27 @@
         setupModelPicker();
         setupSearch();
 
-        // 6. 暴露全局
+        // 6. 页面可见性暂停（wallboard 模式）
+        setupVisibilityPause();
+
+        // 7. 暴露全局
         window.__nomPlant3D = {
             load: load,
             destroy: destroy,
             focusEquipment: focusEquipment,
-            isLoaded: function() { return _state.loaded; }
+            isLoaded: function() { return _state.loaded; },
+            setPreset: setPreset,
+            pickAt: pickAt,
+            markDirty: markDirty,
+            getMode: function() { return _mode; },
+            // F-DASH-07 状态着色
+            setStatusColoring: setStatusColoring,
+            updateEquipmentHealth: updateEquipmentHealth,
+            updateAllEquipmentHealth: updateAllEquipmentHealth,
+            coloringEnabled: _coloringEnabled
         };
 
-        // 7. 注册清理钩子（SPA 切页）
+        // 8. 注册清理钩子（SPA 切页）
         if (window.__nomPlant3DCleanup) {
             window.__nomPlant3DCleanup();
         }
@@ -852,6 +1102,11 @@
             window.__nomPlant3D = null;
             window.__nomPlant3DCleanup = null;
         };
+
+        // 9. 自动加载（normal 模式按本地设置；wallboard 模式恒为 true）
+        if (_container.getAttribute('data-autoload') === 'true') {
+            load();
+        }
     }
 
     // DOM ready 后初始化

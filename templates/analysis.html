@@ -39,17 +39,18 @@
         </section>
     </div>
     
-    <!-- 节能测算 -->
-    <section class="section">
-        <h2 class="section-title">节能测算</h2>
-        <div id="energy-savings" class="savings-grid"></div>
-    </section>
-    
-    <!-- 碳减排测算 -->
-    <section class="section">
-        <h2 class="section-title">碳减排测算</h2>
-        <div id="carbon-reduction" class="savings-grid"></div>
-    </section>
+    <!-- 节能测算 + 碳减排测算：≥1200px 并排，避免两张超宽卡片纵向堆叠 -->
+    <div class="analysis-savings">
+        <section class="section">
+            <h2 class="section-title">节能测算</h2>
+            <div id="energy-savings" class="savings-grid"></div>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">碳减排测算</h2>
+            <div id="carbon-reduction" class="savings-grid"></div>
+        </section>
+    </div>
 </div>
 {% endblock %}
 
@@ -129,16 +130,14 @@ function renderAnalysis(data) {
     // 能耗 / 碳减排：后端未接入能耗数据源，按“数据不足”展示，不编造数值
     document.getElementById('energy-savings').innerHTML = `
         <div class="savings-card">
-            <h3>数据不足</h3>
-            <p class="savings-value">暂未接入电量/热耗数据源</p>
-            <p class="text-muted">待确认：节能测算口径与数据来源（需业务方提供）。</p>
+            <p class="savings-value">数据不足</p>
+            <p class="text-muted">暂未接入电量/热耗数据源（待业务方提供节能测算口径）。</p>
         </div>
     `;
     document.getElementById('carbon-reduction').innerHTML = `
         <div class="savings-card">
-            <h3>数据不足</h3>
-            <p class="savings-value">暂未接入燃料/排放因子数据</p>
-            <p class="text-muted">待确认：碳减排核算方法与排放因子版本。</p>
+            <p class="savings-value">数据不足</p>
+            <p class="text-muted">暂未接入燃料/排放因子数据（待业务方提供核算方法与排放因子版本）。</p>
         </div>
     `;
 }

@@ -127,4 +127,28 @@
     --duration-base: 0.2s;
     --duration-slow: 0.3s;
     --ease-standard: ease-out;
+
+    /* ===== 大屏三维（F-DASH-07）专用 token ===== */
+    /* 层级 */
+    --z-wallboard-canvas: 0;
+    --z-wallboard-panel: 10;
+    --z-wallboard-bar: 20;
+    --z-wallboard-popup: 30;
+
+    /* 浮窗背景（浅色/深色） */
+    --wb-panel-bg: rgba(255, 255, 255, 0.82);
+    --wb-panel-bg-dark: rgba(17, 24, 39, 0.72);
+    --wb-panel-border: rgba(255, 255, 255, 0.55);
+    --wb-panel-border-dark: rgba(255, 255, 255, 0.10);
+
+    /* 状态着色（F-DASH-07 三通道） */
+    --wb-status-healthy: #059669;
+    --wb-status-degraded: #d97706;
+    --wb-status-risk: #dc2626;
+    --wb-status-fault: #991b1b;
+    --wb-status-unknown: #6b7280;
+
+    /* 字体基准（1920×1080 下为 16px） */
+    --wb-font-base: clamp(14px, 0.833vw, 18px);
+}
 }
