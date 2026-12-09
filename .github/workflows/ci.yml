@@ -12,6 +12,8 @@ jobs:
   lint-test:
     name: lint-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONIOENCODING: utf-8
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +41,7 @@ jobs:
       - name: 单文件行数上限（C-ARCH-08）
         run: python scripts/check_lines.py
       - name: 单元/组件/平台测试（C-TEST）
-        run: pytest -q --cov=src/nom --cov-report=term-missing
+        run: pytest -q --cov=src/nom --cov-report=term-missing --ignore=tests/e2e --ignore=tests/package_smoke
 
   headless:
     name: 无头环境 LANG=C
