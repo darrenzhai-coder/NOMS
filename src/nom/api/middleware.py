@@ -60,6 +60,12 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         )
         # 同时写入 request.state：异常处理器在上下文变量被重置后仍可取到。
         request.state.request_id = request_id
+        if request.url.path.startswith("/api/"):
+            _LOGGER.info(
+                "REQ_DEBUG path=%s cookie=%r",
+                request.url.path,
+                request.headers.get("cookie", ""),
+            )
         token = request_id_var.set(request_id)
         started = time.perf_counter()
         status = 500

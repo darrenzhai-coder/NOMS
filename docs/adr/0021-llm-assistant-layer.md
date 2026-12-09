@@ -96,4 +96,4 @@
 
 | 日期 | 变更 | 依据 |
 |---|---|---|
-| 2026-11-16 | 初版；Q-06 拍板后建立，状态提议，待联网豁免会签 | Q-06、F-KB-02、C-SCOPE-01、GB/T 46129 6.1.4.2 |
+| 2026-11-16 | 初版；Q-06 拍板后建立，状态提议，待联网豁免会签 | Q-06、F-KB-02、C-SCOPE-01、GB/T 46129 6.1.4.2 || 2026-11-19 | 实施记录：落地 `ports/llm.py`、`adapters/llm_deepseek.py`、`adapters/llm_config.py`、`application/assistant_context.py`、`application/assistant_service.py`、`/api/assistant/*`、全页 AI 侧栏；`default.yaml` 默认 `enabled=false`；E-06 待会签，状态仍为「提议」 | Q-06、F-KB-02、ADR-0021 §1–§6 |

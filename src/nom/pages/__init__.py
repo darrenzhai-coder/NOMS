@@ -1,6 +1,6 @@
 """页面层：Jinja2 模板与静态产物（不含 Python 业务逻辑）。
 
-本模块定义 10 个页面的注册表（与附录 B.1 一致）。
+本模块定义页面注册表 ``PAGES``（与附录 B.1 一致），并派生左侧导航。
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class Page:
     group: str = "监控"
 
 
-# 11 个页面注册表（与附录 B.1 一致，含大屏全局监视页）
+# 12 个页面注册表（与附录 B.1 一致，含大屏全局监视页、知识库检索页）
 # group 仅用于左侧导航分组渲染（P1-4）：监控 / 分析 / 处置 / 配置
 PAGES: tuple[Page, ...] = (
     Page(route="/login", name="登录", icon="login", requires_auth=False, template="login.html"),
@@ -40,6 +40,7 @@ PAGES: tuple[Page, ...] = (
     Page(route="/wallboard", name="大屏监视", icon="wallboard", requires_auth=True, template="wallboard.html", group="监控"),
     Page(route="/diagnosis/{diagnosis_id}", name="诊断详情", icon="diagnosis", requires_auth=True, template="diagnosis_detail.html", group="分析"),
     Page(route="/analysis", name="分析与节能", icon="analysis", requires_auth=True, template="analysis.html", group="分析"),
+    Page(route="/knowledge", name="知识库", icon="knowledge", requires_auth=True, template="knowledge.html", group="分析"),
     Page(route="/reports", name="报告", icon="report", requires_auth=True, template="reports.html", group="处置"),
     Page(route="/settings", name="设置", icon="settings", requires_auth=True, template="settings.html", group="配置"),
     Page(route="/self-check", name="自检", icon="check", requires_auth=True, template="self_check.html", group="配置"),
@@ -54,6 +55,7 @@ NAV_ICONS: dict[str, str] = {
     "warning": "⚠️",
     "diagnosis": "🩺",
     "analysis": "📈",
+    "knowledge": "📚",
     "report": "📄",
     "settings": "🔒",
     "check": "✅",

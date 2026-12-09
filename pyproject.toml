@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nom"
-version = "0.2.0"
-description = "核电智能运维平台（NOM）：离线单机/单进程部署的智能运维与辅助决策系统"
+version = "26.2.1"
+description = "核电智能运维平台（NOMS）：离线单机/单进程部署的智能运维与辅助决策系统"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { text = "LicenseRef-Proprietary" }

@@ -44,8 +44,13 @@ bootstrap-token
 *.secret
 .env
 .env.*
-# 独立项目（鸿蒙端）的文档副本，不属于本仓库交付物
-harmonyos/
+# 独立项目（鸿蒙端）：工程文件入库；docs 副本与构建产物不入库
+harmonyos/docs/
+harmonyos/**/build/
+harmonyos/**/.hvigor/
+harmonyos/**/oh_modules/
+harmonyos/**/.cxx/
+harmonyos/local.properties
 # 工具产物与本地备忘（不入库）
 .arts/
 .merkle-snapshot.json
@@ -62,3 +67,25 @@ NuclearPlant3D_Delivery_v*/
 reports/
 bench-data/
 nom-review-data*/
+# 知识库索引构建产物（可由 scripts/kb_ingest.py 重建）
+datasets/kb/index/
+# 外部知识库交付包（只读输入，已迁入 datasets/kb）
+NOM_KB_Seven_Batch_Cumulative_Delivery/
+# 演示截图与临时实验产物（不入库）
+/*.jpeg
+/*.hap
+/hm_l*.json
+/l[0-9].json
+/layout1.json
+/screenshots/
+
+# 生成数据集与知识库原文（可由脚本/交付包重建，不入库）
+datasets/generated/
+datasets/kb/source/
+
+# 鸿蒙 HAP 解包产物
+harmonyos/_hap_extract/
+harmonyos/_hap_extract.zip
+
+# 本地安全扫描配置
+/.security/

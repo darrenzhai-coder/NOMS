@@ -1,8 +1,25 @@
 <div class="sidebar-header">
     <a href="/dashboard" class="sidebar-brand">
-        <svg class="brand-logo" aria-hidden="true" focusable="false"><use href="#icon-brand"></use></svg>
-        <span class="brand-name">核电智能运维平台</span>
+        <img class="brand-logo" src="/static/img/logo.png" alt="" aria-hidden="true">
+        <svg class="brand-wordmark" viewBox="0 0 260 80" role="img" aria-label="NOMS" focusable="false">
+            <defs>
+                <linearGradient id="brand-wordmark-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#1e6bff"/>
+                    <stop offset="1" stop-color="#00c2a8"/>
+                </linearGradient>
+            </defs>
+            <g fill="none" stroke="url(#brand-wordmark-grad)" stroke-width="9"
+               stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 62 L16 18 L54 62 L54 18"/>
+                <ellipse cx="96" cy="40" rx="22" ry="24"/>
+                <path d="M136 62 L136 18 L160 50 L184 18 L184 62"/>
+                <path d="M232 26 C232 14 204 14 204 30 C204 42 236 42 236 54 C236 70 206 70 202 58"/>
+            </g>
+        </svg>
     </a>
+    <button class="ai-trigger" id="ai-trigger" type="button"
+            aria-controls="ai-panel" aria-expanded="false"
+            aria-label="打开 AI 运维助手" title="AI 运维助手">AI</button>
 </div>
 
 <nav class="sidebar-nav">

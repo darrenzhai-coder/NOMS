@@ -29,6 +29,7 @@ from nom.application.causal_service import CausalService
 from nom.application.config import Settings
 from nom.application.readonly_data_service import ReadonlyDataService
 from nom.bootstrap_builders import (
+    build_assistant_service,
     build_cleaning_rules,
     build_data_catalog_probe,
     build_dataset_generation,
@@ -37,6 +38,7 @@ from nom.bootstrap_builders import (
     build_external_service,
     build_feature_service,
     build_fmea_service,
+    build_kb_service,
     build_perf_service,
     build_quality_service,
     build_rtm_service,
@@ -328,6 +330,9 @@ def serve(
         audit_reader = local_writes.audit_reader
         settings_service = local_writes.settings_service
 
+    kb_service = build_kb_service(settings, service_mode=service_mode)
+    # AI 运维助手（F-KB-02、ADR-0021）：默认离线，模板降级。
+    assistant_service = build_assistant_service(settings, clock=clock, audit=audit_service)
     # 只读实时/准实时数据服务（F-DATA-02、ADR-0016）
     readonly_service = ReadonlyDataService(
         SqliteReadonlyDataRepository(settings.data.db_path, settings.data.ts_dir)
@@ -360,6 +365,8 @@ def serve(
         readonly_service=readonly_service,
         warning_service=warning_service,
         warning_repo_ext=warning_repo_ext,
+        kb_service=kb_service,
+        assistant_service=assistant_service,
         process_started=process_started,
         service_name=service_name,
         service_mode=service_mode,

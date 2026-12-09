@@ -72,7 +72,7 @@ def get_version() -> str:
 
         return _v("nom")
     except Exception:  # noqa: BLE001
-        return "0.2.0"
+        return "26.2.1"
 
 
 def get_commit_sha() -> str:

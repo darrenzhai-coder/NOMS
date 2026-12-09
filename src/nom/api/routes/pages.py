@@ -1,6 +1,6 @@
 """页面路由（Jinja2 服务端渲染）。
 
-将 10 个页面模板注册为 FastAPI 路由，
+将页面模板注册为 FastAPI 路由，
 所有页面由 Jinja2 模板渲染，静态资源由 StaticFiles 提供。
 
 ``current_user`` 由签名会话 Cookie 解析（与认证路由共用同一套
@@ -128,6 +128,7 @@ def create_pages_router(
         static_dir / "css" / "components.css",
         static_dir / "css" / "pages.css",
         static_dir / "js" / "app.js",
+        static_dir / "js" / "knowledge.js",
         static_dir / "js" / "components.js",
         static_dir / "js" / "runtime.js",
         static_dir / "js" / "request.js",
@@ -203,7 +204,7 @@ def create_pages_router(
     router.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     # ------------------------------------------------------------------
-    # 10 个页面路由
+    # 12 个页面路由
     # Starlette >=0.29 API: TemplateResponse(request, name, context)
     # ------------------------------------------------------------------
 
@@ -255,6 +256,11 @@ def create_pages_router(
         """分析与节能。"""
         return templates.TemplateResponse(request, "analysis.html", _ctx(request))
 
+    @router.get("/knowledge", response_class=HTMLResponse, name="knowledge")
+    async def knowledge_page(request: Request) -> Any:
+        """知识库检索（只读引用，不作为操作指令）。"""
+        return templates.TemplateResponse(request, "knowledge.html", _ctx(request))
+
     @router.get("/reports", response_class=HTMLResponse, name="reports")
     async def reports_page(request: Request) -> Any:
         """报告。"""
@@ -275,5 +281,5 @@ def create_pages_router(
         """大屏全局监视（只读、轮播、断线提示）。"""
         return templates.TemplateResponse(request, "wallboard.html", _ctx(request))
 
-    _LOGGER.debug("页面路由已注册：11 个页面")
+    _LOGGER.debug("页面路由已注册：12 个页面")
     return router, templates

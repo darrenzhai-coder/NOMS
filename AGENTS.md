@@ -3,7 +3,7 @@
 ## 仓库现状（先看这条）
 
 - **当前状态**：M0–M3 完成；**M3.5 对齐验收单已签字（2026-11-08 develper）**；**M3.6 国标整改已完成（17/17 任务关闭）**；**M4 闸门已开**；**M4-10 三维接入完成**；**M4-11 大屏三维态势与浮窗集成实施中（S0 文档完成）**。主文档已升 **v1.11**（F 47 条 / AC 62 条；TBD-15 体积 onedir ≤340MB；新增 F-DASH-07）。**全部代码改动仍停留在工作区，未提交。**
-- **版本**：`pyproject.toml` = 0.2.0，`src/nom/__init__.py` 回退为 0.2.0（源码未安装时）。
+- **版本**：`pyproject.toml` = 26.2.1，`src/nom/__init__.py` 回退为 26.2.1（源码未安装时，界面显示 v26.2.1）。
 - **最新提交**：`5bac058`（2026-11-16）fix(F-DASH-06) 加载完成后隐藏状态遮罩。
 - **服务状态**：无常驻服务；核验用 `nom --check`（源码态 0）与 `python scripts/smoke_test.py`（产物态）。登录凭据 `admin` / `Nom@2026admin`。
 - **测试基线（2026-11-16 实测）**：`pytest tests/ --ignore=tests/e2e --ignore=tests/package_smoke` = **1725 passed / 0 failed**；`tests/unit` = 1236 passed。`tests/package_smoke/test_windows_smoke.py` 1 passed（需先 `scripts/package.py --platform windows`）。

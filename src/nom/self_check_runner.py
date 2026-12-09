@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -113,6 +114,7 @@ def collect_checks(
 
     items.append(_assets_item(strict_assets))
     items.append(_models_item(strict_models))
+    items.append(_llm_item(settings))
     if include_port:
         probe = check_port(settings.app.listen_host, settings.app.listen_port)
         items.append(CheckItem(name=probe.name, ok=probe.ok, detail=probe.detail))
@@ -147,3 +149,21 @@ def _models_item(strict: bool) -> CheckItem:
         return CheckItem("models", True, f"模型目录存在：{models_dir}")
     detail = "模型注册表尚未接入（M2 交付），当前无模型可加载"
     return CheckItem("models", ok=not strict, detail=detail)
+
+def _llm_item(settings: Settings) -> CheckItem:
+    """LLM 表述层状态（F-KB-02、ADR-0021）：缺密钥只提示，不阻塞启动。"""
+    cfg = settings.llm
+    if not cfg.enabled:
+        return CheckItem("llm", True, "LLM 未启用（离线模板模式）")
+    api_key = os.environ.get(cfg.api_key_env) or cfg.api_key
+    if not api_key:
+        return CheckItem(
+            "llm",
+            True,
+            f"未配置密钥（{cfg.api_key_env} 或 local.yaml），已降级为模板",
+        )
+    return CheckItem(
+        "llm",
+        True,
+        f"已启用：{cfg.endpoint}｜model={cfg.model}｜mode={cfg.decision_mode}",
+    )

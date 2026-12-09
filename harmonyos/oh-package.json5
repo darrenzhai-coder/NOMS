@@ -1,0 +1,8 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "nom-harmony",
+  "version": "1.0.0",
+  "description": "NOM HarmonyOS client skeleton (API 22)",
+  "dependencies": {},
+  "devDependencies": {}
+}

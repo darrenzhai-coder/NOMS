@@ -82,6 +82,9 @@
 | audit_log | structured | SQLite `audit_log` | **未实现**（G05 迁移待补，当前仅被 `db/backup.py` 引用） | 备份/恢复合并的对象；`id/action/entity_type/entity_id/user_id/details/created_at` 由备份模块假定 |
 | perf_test | structured | SQLite `perf_test` | 运行时 `CREATE TABLE IF NOT EXISTS`（性能测量临时表，`application/perf_service.py`） | 仅 `id/value/ts`，非业务实体，用于 DB 写入吞吐测量 |
 | knowledge_doc | unstructured | 未实现 | 未实现 | P2，未落盘 |
+| kb_docs | unstructured | SQLite FTS5 索引库 `datasets/kb/index/kb.sqlite`（非 Alembic；`adapters/kb_index_builder.py` 重建） | 清单级文档元数据（doc_id/title/doc_type/status/classification/view_roles/ingest_mode）；来源 `datasets/kb/manifest.csv` |
+| kb_chunks | unstructured | 同上（`datasets/kb/index/kb.sqlite`） | 文档切片（chunk_id/doc_id/title/section/text/classification/view_roles/status/ingest_mode）；来源各文档 `chunks.jsonl` |
+| kb_fts | unstructured | SQLite FTS5 虚拟表（`datasets/kb/index/kb.sqlite`） | `chunk_id/title/section/text`，`unicode61` 分词；检索时汉字空格化后 MATCH，Python 层再作子串过滤 |
 
 ## 5. 现状差异与风险
 

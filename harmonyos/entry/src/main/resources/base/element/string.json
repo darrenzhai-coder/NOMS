@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "NOM HarmonyOS entry module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "NOM HarmonyOS entry ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "NOM 鸿蒙端"
+    },
+    {
+      "name": "camera_reason",
+      "value": "扫码录入设备编码"
+    },
+    {
+      "name": "microphone_reason",
+      "value": "语音查询设备状态与预警"
+    }
+  ]
+}

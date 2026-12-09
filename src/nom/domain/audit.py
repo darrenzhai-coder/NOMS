@@ -66,6 +66,8 @@ class AuditAction(StrEnum):
     BACKUP_CREATE = "backup_create"
     RESTORE_EXECUTE = "restore_execute"
     RETENTION_CLEANUP = "retention_cleanup"
+    LLM_QUERY = "llm_query"
+    LLM_FALLBACK = "llm_fallback"
 
 
 class AuditResult(StrEnum):

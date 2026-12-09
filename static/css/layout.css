@@ -197,10 +197,21 @@
 }
 
 .brand-logo {
-    width: 1.5rem;
+    width: auto;
     height: 1.5rem;
+    max-width: 2.5rem;
     flex-shrink: 0;
+    object-fit: contain;
     color: var(--color-primary);
+}
+
+/* NOMS 品牌字标：矢量绘制，不依赖系统字体；渐变描边 */
+.brand-wordmark {
+    width: auto;
+    height: 1.6rem;
+    max-width: 5.5rem;
+    flex-shrink: 0;
+    overflow: visible;
 }
 
 .mobile-menu-icon {

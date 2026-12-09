@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "form_module_desc",
+      "value": "NOM 桌面卡片"
+    },
+    {
+      "name": "form_ability_label",
+      "value": "NOM 卡片"
+    },
+    {
+      "name": "form_ability_desc",
+      "value": "NOM 桌面卡片服务"
+    },
+    {
+      "name": "attention_title",
+      "value": "今日关注设备"
+    },
+    {
+      "name": "warning_title",
+      "value": "预警统计"
+    },
+    {
+      "name": "health_title",
+      "value": "健康分布"
+    }
+  ]
+}

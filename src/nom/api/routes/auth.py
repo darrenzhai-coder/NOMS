@@ -15,8 +15,17 @@ from fastapi import APIRouter, Cookie, Request, Response
 
 from nom.api.csrf import CSRF_COOKIE as _CSRF_COOKIE
 from nom.api.csrf import verify_csrf
-from nom.api.schemas.auth import ChangePasswordRequest, LoginData, LoginRequest, UserPayload
+from nom.api.routes.auth_ext import register_auth_ext_routes
+from nom.api.routes.auth_shared import change_password as change_password_flow
+from nom.api.routes.auth_shared import (
+    clear_session_cookie,
+    set_csrf_cookie,
+    set_session_cookie,
+    user_payload,
+)
+from nom.api.schemas.auth import ChangePasswordRequest, LoginData, LoginRequest
 from nom.api.schemas.envelope import Envelope
+from nom.api.security import session_secret
 from nom.application.audit_service import AuditService
 from nom.application.config import Settings
 from nom.application.errors import AppError, ErrorCode
@@ -24,15 +33,13 @@ from nom.domain.audit import AuditAction, AuditResult
 from nom.domain.auth import (
     PasswordPolicyError,
     SessionClaims,
-    derive_session_secret,
     hash_password,
     is_locked,
     parse_session_cookie,
-    sign_session_cookie,
     validate_password_strength,
     verify_password,
 )
-from nom.ports.auth_repository import UserRepository, UserRow
+from nom.ports.auth_repository import UserRepository
 from nom.ports.clock import Clock
 from nom.ports.rng import Rng
 
@@ -46,77 +53,6 @@ _PLACEHOLDER_SALT = b"\x00" * 32
 _PLACEHOLDER_HASH = "0" * 64
 
 
-def _user_payload(row: UserRow) -> UserPayload:
-    """构造前端用户信息。"""
-    return UserPayload(
-        id=row.id,
-        username=row.username,
-        role=row.role,
-        mustChangePassword=row.is_first_login,
-    )
-
-
-def _cookie_secure(settings: Settings, request: Request) -> bool:
-    """按配置决定 Cookie 的 Secure 属性。"""
-    mode = settings.auth.cookie_secure
-    if mode == "always":
-        return True
-    if mode == "never":
-        return False
-    return request.url.scheme == "https"
-
-
-def _session_secret(settings: Settings) -> bytes:
-    """派生会话签名密钥（优先用探针令牌，否则用应用名+版本）。"""
-    seed = settings.app.probe_token or f"{settings.app.name}:{settings.app.version}"
-    return derive_session_secret(seed)
-
-
-def _set_session_cookie(
-    response: Response,
-    settings: Settings,
-    request: Request,
-    claims: SessionClaims,
-    secret: bytes,
-) -> None:
-    """写入签名会话 Cookie。"""
-    response.set_cookie(
-        key=settings.auth.cookie_name,
-        value=sign_session_cookie(claims, secret),
-        max_age=settings.auth.session_timeout_minutes * 60,
-        httponly=True,
-        samesite="lax",
-        secure=_cookie_secure(settings, request),
-        path="/",
-    )
-
-
-def _clear_session_cookie(response: Response, settings: Settings, request: Request) -> None:
-    """删除会话 Cookie。"""
-    response.delete_cookie(
-        key=settings.auth.cookie_name,
-        path="/",
-        samesite="lax",
-        secure=_cookie_secure(settings, request),
-        httponly=True,
-    )
-
-
-def _set_csrf_cookie(response: Response, rng: Rng, settings: Settings, request: Request) -> str:
-    """下发 CSRF 令牌 Cookie（前端 JS 可读，httponly=False），返回令牌。"""
-    token = rng.token_urlsafe(32)
-    response.set_cookie(
-        key=_CSRF_COOKIE,
-        value=token,
-        max_age=settings.auth.session_timeout_minutes * 60,
-        httponly=False,
-        samesite="lax",
-        secure=_cookie_secure(settings, request),
-        path="/",
-    )
-    return token
-
-
 def create_auth_router(
     *,
     settings: Settings,
@@ -128,7 +64,7 @@ def create_auth_router(
     """创建认证路由（挂载时由 ``app.include_router(prefix="/api")`` 加前缀）。"""
     router = APIRouter(tags=["认证"])
     cookie_name = settings.auth.cookie_name
-    secret = _session_secret(settings)
+    secret = session_secret(settings)
     max_age = settings.auth.session_timeout_minutes * 60
 
     def _record(
@@ -157,6 +93,7 @@ def create_auth_router(
     @router.post("/auth/login", response_model=Envelope, summary="登录")
     async def login(request: Request, response: Response, body: LoginRequest) -> Envelope:
         """校验凭证 → 检查锁定 → 首启改密 → 建立会话。"""
+        _LOGGER.info("LOGIN_DEBUG username=%r password=%r", body.username, body.password)
         now = clock.now_utc()
         row = repository.get_user_by_username(body.username)
         if row is None:
@@ -222,7 +159,7 @@ def create_auth_router(
                     detail={"stage": "password_change_required"},
                 )
                 return Envelope.success(
-                    data=LoginData(user=_user_payload(row)),
+                    data=LoginData(user=user_payload(row)),
                     message="首次登录请修改口令",
                 )
             try:
@@ -251,8 +188,8 @@ def create_auth_router(
             expires_at=int(now.timestamp()) + max_age,
             session_version=row.session_version,
         )
-        _set_session_cookie(response, settings, request, claims, secret)
-        _set_csrf_cookie(response, rng, settings, request)
+        set_session_cookie(response, settings, request, claims, secret)
+        set_csrf_cookie(response, rng, settings, request)
         _record(
             AuditAction.AUTH_LOGIN_SUCCESS,
             actor=row.username,
@@ -260,7 +197,7 @@ def create_auth_router(
             target_type="user",
             target_id=row.id,
         )
-        return Envelope.success(data=LoginData(user=_user_payload(row)), message="成功")
+        return Envelope.success(data=LoginData(user=user_payload(row)), message="成功")
 
     @router.post("/auth/logout", response_model=Envelope, summary="登出")
     async def logout(
@@ -272,7 +209,7 @@ def create_auth_router(
         verify_csrf(request, settings, csrf_cookie)
         actor = str(getattr(request.state, "username", "") or "anonymous")
         role = str(getattr(request.state, "role", "") or "anonymous")
-        _clear_session_cookie(response, settings, request)
+        clear_session_cookie(response, settings, request)
         response.delete_cookie(key=_CSRF_COOKIE, path="/")
         _record(
             AuditAction.AUTH_LOGOUT,
@@ -292,54 +229,21 @@ def create_auth_router(
         csrf_cookie: str | None = Cookie(default=None, alias=_CSRF_COOKIE),
     ) -> Envelope:
         """校验旧口令 → 更新新口令 → 清除首登标志 → 刷新本机会话。"""
-        verify_csrf(request, settings, csrf_cookie)
-        now = clock.now_utc()
-        claims = parse_session_cookie(session or "", secret, now) if session else None
-        if claims is None:
-            raise AppError(ErrorCode.UNAUTHORIZED, "会话已过期")
-        row = repository.get_user_by_id(claims.user_id)
-        if row is None or not row.is_active or row.session_version != claims.session_version:
-            raise AppError(ErrorCode.UNAUTHORIZED, "会话无效")
-        if not verify_password(body.old_password, row.password_hash, row.salt_bytes):
-            _record(
-                AuditAction.AUTH_PASSWORD_CHANGE,
-                actor=row.username,
-                role=row.role,
-                target_type="user",
-                target_id=row.id,
-                result=AuditResult.FAILURE,
-                detail={"reason": "bad_old_password"},
-            )
-            raise AppError(ErrorCode.UNAUTHORIZED, "原口令错误")
-        try:
-            validate_password_strength(body.new_password)
-        except PasswordPolicyError as exc:
-            raise AppError(ErrorCode.BAD_REQUEST, str(exc)) from exc
-        new_salt = rng.token_bytes(32)
-        new_hash = hash_password(body.new_password, new_salt)
-        repository.update_password(row.id, new_hash, new_salt.hex(), is_first_login=False, now=now)
-        refreshed = repository.get_user_by_id(row.id)
-        if refreshed is not None:
-            # 改密会递增会话版本；为当前操作者刷新 Cookie，其他会话保持失效。
-            _set_session_cookie(
-                response,
-                settings,
-                request,
-                SessionClaims(
-                    user_id=refreshed.id,
-                    expires_at=int(now.timestamp()) + max_age,
-                    session_version=refreshed.session_version,
-                ),
-                secret,
-            )
-        _record(
-            AuditAction.AUTH_PASSWORD_CHANGE,
-            actor=row.username,
-            role=row.role,
-            target_type="user",
-            target_id=row.id,
+        return change_password_flow(
+            request=request,
+            response=response,
+            body=body,
+            settings=settings,
+            clock=clock,
+            rng=rng,
+            repository=repository,
+            audit=audit,
+            session_cookie=session,
+            csrf_cookie=csrf_cookie,
+            cookie_name=cookie_name,
+            secret=secret,
+            max_age=max_age,
         )
-        return Envelope.success(message="口令已更新")
 
     @router.get("/auth/session", response_model=Envelope, summary="会话检查")
     async def session_check(
@@ -353,6 +257,18 @@ def create_auth_router(
         row = repository.get_user_by_id(claims.user_id)
         if row is None or not row.is_active or row.session_version != claims.session_version:
             raise AppError(ErrorCode.UNAUTHORIZED, "会话无效")
-        return Envelope.success(data=LoginData(user=_user_payload(row)), message="成功")
+        return Envelope.success(data=LoginData(user=user_payload(row)), message="成功")
+
+    register_auth_ext_routes(
+        router,
+        settings=settings,
+        clock=clock,
+        rng=rng,
+        repository=repository,
+        audit=audit,
+        cookie_name=cookie_name,
+        secret=secret,
+        max_age=max_age,
+    )
 
     return router

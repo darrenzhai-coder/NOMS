@@ -228,6 +228,15 @@
     box-shadow: var(--shadow-md);
 }
 
+.login-logo {
+    display: block;
+    width: auto;
+    height: 4rem;
+    max-width: 12rem;
+    object-fit: contain;
+    margin: 0 auto var(--spacing-sm);
+}
+
 .login-title {
     text-align: center;
     margin-bottom: var(--spacing-sm);
@@ -961,7 +970,10 @@
 }
 
 .wb-logo {
-    font-size: 1.5rem;
+    width: auto;
+    height: 1.75rem;
+    max-width: 3rem;
+    object-fit: contain;
 }
 
 .wb-title {
@@ -1374,5 +1386,202 @@
     }
     .wb-panel {
         display: none;
+    }
+}
+
+/* ===== 知识库检索页（只读引用，不构成判定或操作指令） ===== */
+/* 检索栏：关键词占主宽，分类下拉固定宽度，按钮不拉伸 */
+.kb-search input[type="search"] {
+    flex: 2 1 260px;
+}
+
+.kb-search select {
+    flex: 0 1 180px;
+}
+
+/*
+ * 未检索时不显示四态容器：state-container 默认 min-height 200px，
+ * 初始 idle 会与页头之间留下空白。检索开始后才按 loading/empty/error 展示。
+ */
+.kb-state[data-state="idle"] {
+    display: none;
+    min-height: 0;
+}
+
+.kb-hint {
+    margin-top: calc(-1 * var(--space-sm));
+    margin-bottom: var(--space-md);
+}
+
+/* 提示/错误条：失败时保留已渲染结果，仅在上方告知（role=alert 由模板声明） */
+.kb-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+    padding: var(--space-sm) var(--space-lg);
+    border-left: 3px solid var(--color-info);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-fg);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+.kb-notice[hidden] {
+    display: none;
+}
+
+.kb-notice--danger {
+    border-left-color: var(--color-danger);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+}
+
+/* 结果计数：数字用正文色强调，页码弱化 */
+.kb-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xs) var(--space-lg);
+    margin-bottom: var(--space-md);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-light);
+}
+
+.kb-summary[hidden] {
+    display: none;
+}
+
+.kb-summary strong {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.kb-page-info {
+    font-variant-numeric: tabular-nums;
+}
+
+.kb-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+/* 条目卡片：标题/分类/标识同排，摘要与元数据分层，密度高于普通卡片 */
+.kb-item {
+    padding: var(--space-md) var(--space-lg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-card);
+    box-shadow: var(--shadow-sm);
+}
+
+.kb-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.kb-item-title {
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--color-text);
+}
+
+/* 分类与数据来源标识：中性胶囊，不与告警/健康语义色争用 */
+.kb-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-neutral-fg);
+    background-color: var(--color-neutral-bg);
+    border-radius: var(--radius-pill);
+}
+
+.kb-chip-dev {
+    font-family: var(--font-family-mono);
+    color: var(--color-info-fg);
+    background-color: var(--color-info-bg);
+}
+
+.kb-snippet {
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+    color: var(--color-text);
+}
+
+/* 元数据：引用定位用（文档编号/章节/页码/密级/更新） */
+.kb-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-lg);
+    margin-top: var(--space-sm);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+}
+
+.kb-meta-item {
+    display: inline-flex;
+    gap: var(--space-2xs);
+}
+
+.kb-meta-label {
+    color: var(--color-text-light);
+}
+
+.kb-meta-value {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.kb-item-actions {
+    margin-top: var(--space-sm);
+}
+
+/* 展开态唯一真理源：.kb-item.is-open；不额外使用隐藏属性或内联 display */
+.kb-item-body {
+    display: none;
+    margin-top: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: 1px dashed var(--color-border);
+    font-size: var(--font-size-sm);
+    line-height: 1.7;
+    color: var(--color-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.kb-item.is-open .kb-item-body {
+    display: block;
+}
+
+/* 免责声明：信息提示语义（info），不使用告警色，避免与故障/联锁提示混淆 */
+.kb-disclaimer {
+    margin-top: var(--space-xl);
+    padding: var(--space-md) var(--space-lg);
+    border-left: 3px solid var(--color-info);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-fg);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+/* 窄屏：检索控件各占一行，卡片内边距收紧 */
+@media (max-width: 768px) {
+    .kb-search input[type="search"],
+    .kb-search select {
+        flex: 1 1 100%;
+    }
+
+    .kb-item {
+        padding: var(--space-md);
     }
 }

@@ -99,6 +99,7 @@ _PAGE_RULES: tuple[tuple[str, Permission], ...] = (
     ("/warnings", Permission.PAGE_VIEW),
     ("/diagnosis", Permission.PAGE_VIEW),
     ("/analysis", Permission.PAGE_VIEW),
+    ("/knowledge", Permission.PAGE_VIEW),
     ("/reports", Permission.PAGE_VIEW),
     ("/wallboard", Permission.PAGE_VIEW),
 )
@@ -121,8 +122,14 @@ _READ_ONLY_POST = frozenset(
         "/api/quality/check",
         "/api/external/test-connection",
         "/api/external/query",
+        "/api/kb/search",
+        "/api/chat",
+        "/api/assistant/chat",
     }
 )
+
+#: 诊断运行属写操作：无独立 DIAGNOSIS 权限项，按 WARNING_WRITE 同等映射。
+_DIAGNOSIS_WRITE = frozenset({"/api/diagnosis/run"})
 
 #: 导出类 POST（生成证据包/报告文件）。
 _EXPORT_POST = frozenset({"/api/rtm/evidence-package", "/api/rtm/evidence-package/all"})
@@ -145,8 +152,11 @@ _AUDIT_PREFIX = "/api/audit"
 _SETTINGS_PATH = "/api/settings"
 
 _WARNING_WRITE_PATTERN = re.compile(
-    r"^/api/warnings/[^/]+/(ack|silence|resolve|reactivate|feedback)$"
+    r"^/api/warnings/[^/]+/(ack|silence|resolve|reactivate|feedback|handle)$"
 )
+
+#: 仅管理员可读的管理接口（§6.3 表内管理项）。
+_ADMIN_READ = frozenset({"/api/system/platform", "/api/data-sources"})
 
 #: 文档接口不属于运维业务，仅管理员可访问。
 _DOCS_PATHS = frozenset({"/docs", "/redoc", "/openapi.json"})
@@ -190,6 +200,8 @@ def _api_permission(method: str, path: str) -> Permission | None:
         return Permission.AUDIT_READ
     if path == _SETTINGS_PATH:
         return Permission.CONFIG_WRITE
+    if path in _ADMIN_READ:
+        return Permission.CONFIG_WRITE
     if method in {"GET", "HEAD"}:
         if path == "/api/self-check" or path.startswith("/api/links/"):
             return Permission.SELF_CHECK_READ
@@ -200,6 +212,8 @@ def _api_permission(method: str, path: str) -> Permission | None:
         return Permission.OPERATIONS_WRITE
     if path in _ADMIN_WRITE:
         return Permission.CONFIG_WRITE
+    if path in _DIAGNOSIS_WRITE:
+        return Permission.WARNING_WRITE
     if path in _READ_ONLY_POST:
         return Permission.DATA_READ
     if path in _EXPORT_POST:

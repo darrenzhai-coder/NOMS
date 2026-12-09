@@ -36,8 +36,9 @@ def test_sidebar_no_longer_contains_settings() -> None:
 def test_settings_page_is_still_registered() -> None:
     routes = [page.route for page in PAGES]
     assert "/settings" in routes
-    # 本次调整不改变附录 B.1 的 10 页清单；但 PAGES 实际含 /login 共 11 项（既有差异，非本改动引入）
-    assert len(PAGES) == 11
+    # 本次调整不改变附录 B.1 的 10 页清单；PAGES 另含 /login 与 /knowledge 共 12 项
+    assert len(PAGES) == 12
+    assert "/knowledge" in routes
 
 
 def test_user_menu_holds_settings_entry() -> None:

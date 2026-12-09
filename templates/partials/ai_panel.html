@@ -1,0 +1,41 @@
+{% if current_user.is_authenticated and current_route != '/login' %}
+<aside class="ai-panel" id="ai-panel" aria-hidden="true" aria-label="AI 运维助手">
+    <header class="ai-panel-header">
+        <div class="ai-panel-title">
+            <span class="ai-panel-badge">AI</span>
+            <span>运维助手</span>
+            <span class="ai-status" id="ai-status-badge" data-state="unknown">未连接</span>
+        </div>
+        <button class="ai-panel-close" id="ai-panel-close" type="button" aria-label="关闭 AI 助手">
+            <svg aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg>
+        </button>
+    </header>
+
+    <div class="ai-panel-meta" id="ai-panel-meta">
+        <span id="ai-meta-source">数据源：—</span>
+        <span id="ai-meta-time">更新：—</span>
+    </div>
+
+    <div class="ai-messages" id="ai-messages" role="log" aria-live="polite" aria-label="对话记录">
+        <div class="ai-hint">
+            可询问：“当前哪些设备风险最高？”、“未关闭预警如何处置？”。
+            回答基于右侧运维上下文，仅作建议。
+        </div>
+    </div>
+
+    <form class="ai-compose" id="ai-compose">
+        <label class="visually-hidden" for="ai-input">输入运维问题</label>
+        <textarea id="ai-input" rows="2" maxlength="1000"
+                  placeholder="输入运维问题，例如：优先处理哪些预警？"></textarea>
+        <div class="ai-compose-actions">
+            <button type="button" class="ai-btn ai-btn-ghost" id="ai-context-refresh">刷新数据</button>
+            <button type="submit" class="ai-btn ai-btn-primary" id="ai-send">发送</button>
+        </div>
+    </form>
+
+    <p class="ai-disclaimer">
+        AI 生成内容仅供参考，不构成故障判定或操作指令；涉及保护、联锁、运行操作
+        须由值长按正式规程确认。
+    </p>
+</aside>
+{% endif %}

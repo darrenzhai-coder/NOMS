@@ -11,7 +11,7 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 
-# 11 个页面清单（与附录 B.1 一致，含大屏全局监视页）
+# 12 个页面清单（与附录 B.1 一致，含大屏全局监视页与知识库页）
 PAGES = [
     "/login",
     "/dashboard",
@@ -20,6 +20,7 @@ PAGES = [
     "/warnings",
     "/diagnosis/1",  # 示例诊断 ID
     "/analysis",
+    "/knowledge",
     "/reports",
     "/settings",
     "/self-check",

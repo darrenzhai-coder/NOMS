@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     """构造 CLI 解析器，覆盖文档规定的全部参数。"""
     parser = argparse.ArgumentParser(
         prog="nom",
-        description="NOM 核电智能运维平台（只做辅助决策，不生成生产控制指令）",
+        description="NOMS 核电智能运维平台（只做辅助决策，不生成生产控制指令）",
     )
     parser.add_argument("--version", action="version", version=f"nom {__version__}")
     parser.add_argument("--host", dest="host", default=None, help="监听地址（默认 127.0.0.1）")

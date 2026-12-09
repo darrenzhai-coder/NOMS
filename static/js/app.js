@@ -198,6 +198,17 @@
                 }
                 window.__nomPlant3DCleanup = null;
             }
+
+            // 8) 知识库检索页（/knowledge）：释放表单/结果区监听、超时定时器，
+            //    并中止在途检索请求，避免切页后回调操作已移除的 DOM。
+            if (typeof window.__nomKnowledgeCleanup === 'function') {
+                try {
+                    window.__nomKnowledgeCleanup();
+                } catch (err) {
+                    console.error('Knowledge cleanup error:', err);
+                }
+                window.__nomKnowledgeCleanup = null;
+            }
         }
 
         /**

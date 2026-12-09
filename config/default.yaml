@@ -2,7 +2,7 @@
 # 任何规则、阈值、系数、权重都必须来自本文件，禁止写死在代码里（C-DOM-03/05/09）。
 
 app:
-  name: NOM
+  name: NOMS
   # 版本号唯一来源是包元数据（pyproject.toml），不在此处维护。
   listen_host: 127.0.0.1
   listen_port: 8080
@@ -101,3 +101,25 @@ time_source:
   servers: []
   max_offset_ms: 100
   timeout_ms: 500
+# 知识库检索（AC-KB-01）：真实 FTS5 索引 + 内置演示条目。
+# manifest/index 为相对路径时按 data_dir → 仓库根顺序定位。
+# dev_mode=false 时不返回 ingest_mode=dev 的未验收文档。
+kb:
+  include_demo: true
+  dev_mode: true
+  manifest: datasets/kb/manifest.csv
+  index: datasets/kb/index/kb.sqlite# AI 运维助手（F-KB-02、ADR-0021、C-AI-12）
+# 默认关闭：enabled=false 时不产生任何网络连接，问答走本地模板。
+# 密钥只允许来自环境变量 NOM_LLM_API_KEY 或 local.yaml 的 llm.api_key，
+# 禁止写入本文件、日志与审计详情。
+# decision_mode: advisory（仅建议，需人工确认）/ advisory_with_vote（建议作为参考判据展示，
+# 仍不改变三态结论、健康分、RUL 与预警等级）。
+llm:
+  enabled: false
+  endpoint: "https://api.deepseek.com/v1"
+  model: "deepseek-chat"
+  api_key_env: "NOM_LLM_API_KEY"
+  timeout_ms: 5000
+  max_tokens: 512
+  temperature: 0.2
+  decision_mode: "advisory"

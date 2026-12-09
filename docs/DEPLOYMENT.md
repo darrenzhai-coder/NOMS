@@ -1,6 +1,6 @@
 # NOM 部署指南
 
-> **版本**: 0.2.0 | **修订日期**: 2026-11-09 | **关联约束**: C-DOC-05, C-DOC-01
+> **版本**: 26.2.1 | **修订日期**: 2026-11-16 | **关联约束**: C-DOC-05, C-DOC-01
 >
 > 本文档与 `scripts/package.py`、`deploy/` 配置、`scripts/smoke_test.py`、`scripts/demo.py` 保持一致。
 > 平台标签：`windows-x86_64`、`x86_64-linux-gnu`。

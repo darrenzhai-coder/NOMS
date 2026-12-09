@@ -31,6 +31,7 @@ from nom.application.demo_data import (
     demo_diagnosis_detail,
     demo_equipment_detail,
 )
+from nom.application.diagnosis_demo import find_record, record_detail_extra
 from nom.application.errors import AppError, ErrorCode
 from nom.application.report_export import ReportRow, query_reports
 from nom.application.self_check import CheckReport
@@ -176,7 +177,18 @@ def create_data_router(
         detail = demo_diagnosis_detail(diagnosis_id)
         if detail is None:
             return Envelope.failure(code=ErrorCode.NOT_FOUND, message="诊断不存在")
-        return Envelope.success(data=detail, message="成功")
+        record = find_record(diagnosis_id)
+        if record is not None:
+            detail = {
+                **detail,
+                "id": record.id,
+                "equipmentId": record.equipment_id,
+                "equipmentName": record.equipment_name,
+                "createdAt": record.created_at.isoformat(),
+            }
+        # 契约补充字段：贡献度与相似案例；不改动既有字段。
+        payload = {**detail, **record_detail_extra(diagnosis_id)}
+        return Envelope.success(data=payload, message="成功")
 
     # ------------------------------------------------------------------
     # Analysis 相关

@@ -17,6 +17,7 @@ from fastapi.responses import PlainTextResponse
 from nom.adapters.warning_repository_ext import WarningRepositoryExt
 from nom.api.errors_handlers import register_exception_handlers
 from nom.api.middleware import RequestContextMiddleware
+from nom.api.routes.assistant import create_assistant_router
 from nom.api.routes.audit import create_audit_router
 from nom.api.routes.auth import create_auth_router
 from nom.api.routes.capacity import create_capacity_router
@@ -26,6 +27,7 @@ from nom.api.routes.data_stub import create_data_router
 from nom.api.routes.external import create_external_router
 from nom.api.routes.features import create_features_router, inject_feature_service
 from nom.api.routes.fmea import create_fmea_router
+from nom.api.routes.harmony_contract import register_harmony_routes
 from nom.api.routes.health import create_health_router, create_service_health_router
 from nom.api.routes.links import create_links_router
 from nom.api.routes.pages import create_pages_router
@@ -38,6 +40,7 @@ from nom.api.routes.settings import create_settings_router
 from nom.api.routes.users import create_users_router
 from nom.api.routes.warnings import create_warnings_router
 from nom.api.security import RbacMiddleware
+from nom.application.assistant_service import AssistantService
 from nom.application.audit_service import AuditService
 from nom.application.capacity_service import CapacityService
 from nom.application.causal_service import CausalService
@@ -123,6 +126,8 @@ def create_app(
     settings_service: SettingsService | None = None,
     warning_service: WarningService | None = None,
     warning_repo_ext: WarningRepositoryExt | None = None,
+    kb_service=None,
+    assistant_service: AssistantService | None = None,
     process_started: float | None = None,
     service_name: str = "nom",
     service_mode: bool = False,
@@ -152,6 +157,8 @@ def create_app(
     app.state.settings = settings
     app.state.platform = platform
     app.state.metrics = registry
+    app.state.kb_service = kb_service
+    app.state.assistant_service = assistant_service
     # 多服务模式（D-03）：本进程不得持有可写连接，写请求经回环转发到 nom-writer。
     app.state.db_access = "readonly" if service_mode else "readwrite"
 
@@ -202,6 +209,10 @@ def create_app(
     )
 
     app.include_router(pages_router)
+
+    # AI 运维助手（F-KB-02、ADR-0021）：只读问答，默认模板降级。
+    if assistant_service is not None:
+        app.include_router(create_assistant_router(assistant_service))
 
     # 导航死链校验路由（F-DASH-01）
     templates_dir = resource_root / "templates"
@@ -332,7 +343,6 @@ def create_app(
         local_ops_service = OperationsService(repo, idgen=idgen, clock=clock)
         app.include_router(create_operations_router(local_ops_service), prefix="/api")
 
-    # 运维数据路由（F-DATA-06）：由 bootstrap 注入服务；未传入时不挂载。
     if operations_service is not None:
         from nom.api.routes.operations import create_operations_router
 
@@ -393,4 +403,6 @@ def create_app(
         return PlainTextResponse(registry.render(), media_type="text/plain; version=0.0.4")
 
     _LOGGER.debug("API 已装配：version=%s", settings.app.version)
+    register_harmony_routes(app, clock=clock, idgen=idgen, settings_service=settings_service)
+
     return app

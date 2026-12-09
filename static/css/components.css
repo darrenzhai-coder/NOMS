@@ -164,6 +164,12 @@
     box-shadow: var(--shadow-sm);
 }
 
+/* 审计日志：动作/目标等长串允许换行，避免撑破设置页容器导致横向溢出 */
+.audit-table th,
+.audit-table td {
+    word-break: break-word;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;

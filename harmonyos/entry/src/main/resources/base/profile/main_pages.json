@@ -1,0 +1,23 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/LoginPage",
+    "pages/MainPage",
+    "pages/ChangePasswordPage",
+    "pages/EquipmentDetailPage",
+    "pages/HealthListPage",
+    "pages/DiagnosisListPage",
+    "pages/DiagnosisDetailPage",
+    "pages/KbPage",
+    "pages/ChatPage",
+    "pages/ReportsPage",
+    "pages/ReportDetailPage",
+    "pages/SelfCheckPage",
+    "pages/SettingsPage",
+    "pages/AuditPage",
+    "pages/DevSettingsPage",
+    "pages/ScanPage",
+    "pages/AboutPage",
+    "pages/AtomicEntryPage"
+  ]
+}

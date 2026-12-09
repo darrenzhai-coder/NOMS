@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 IMAGE_NAME = "nom:0.2.0"
 CONTAINER_NAME = "nom-smoke-test"
 
-# 10 个页面
+# 11 个页面
 PAGES = [
     "/login",
     "/dashboard",
@@ -33,6 +33,7 @@ PAGES = [
     "/warnings",
     "/diagnosis/1",
     "/analysis",
+    "/knowledge",
     "/reports",
     "/settings",
     "/self-check",

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}知识库检索 - 核电智能运维平台{% endblock %}
+
+{% block content %}
+<div class="knowledge-page">
+    <div class="page-header">
+        <h1 class="page-title">知识库检索</h1>
+    </div>
+
+    <!-- 检索栏：form + submit 保证回车可触发，JS 接管后不发原生提交 -->
+    <form class="search-bar kb-search" id="kb-search-form" role="search">
+        <label class="visually-hidden" for="kb-keyword">检索关键词</label>
+        <input type="search" id="kb-keyword" name="keyword" placeholder="输入关键词，如：主泵 密封"
+               autocomplete="off" maxlength="100">
+        <label class="visually-hidden" for="kb-category">文档分类</label>
+        <select id="kb-category" name="category">
+            <option value="">全部</option>
+            <option value="维修">维修</option>
+            <option value="设备">设备</option>
+            <option value="电气">电气</option>
+            <option value="仪控">仪控</option>
+            <option value="运行">运行</option>
+        </select>
+        <button class="btn btn-primary" type="submit" id="kb-search-btn">检索</button>
+    </form>
+
+    <p class="text-muted kb-hint" id="kb-hint">输入关键词后回车或点击「检索」；分类可留空。</p>
+
+    <!-- 提示条：检索失败时展示错误，已有结果不因失败被清空 -->
+    <div class="kb-notice" id="kb-notice" role="alert" hidden></div>
+
+    <!-- 四态容器：初始 idle 不占位；检索后按结果切换 -->
+    <div id="kb-state" class="state-container kb-state" data-state="idle">
+        <div class="state-loading">检索中...</div>
+        <div class="state-empty">未检索到可引用依据</div>
+        <div class="state-error">检索失败，请稍后重试</div>
+        <div class="state-forbidden">无权限访问知识库</div>
+    </div>
+
+    <div class="kb-summary" id="kb-summary" hidden>
+        <span>共 <strong id="kb-total">0</strong> 条可引用依据</span>
+        <span id="kb-page-info" class="kb-page-info"></span>
+    </div>
+
+    <div class="kb-results" id="kb-results" role="region" aria-label="知识库检索结果"></div>
+
+    <div id="kb-pagination" class="pagination"></div>
+
+    <aside class="kb-disclaimer" role="note" aria-label="知识库使用声明">
+        <p>知识库内容仅供辅助参考，不构成故障判定或操作指令；涉及保护/联锁/运行操作须由值长按正式规程确认。</p>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/knowledge.js?v={{ asset_version }}"></script>
+{% endblock %}

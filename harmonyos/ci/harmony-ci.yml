@@ -1,0 +1,81 @@
+# NOM HarmonyOS CI (H0-06) - TEMPLATE ONLY.
+# This file is not active in this repository. Merging it into
+# .github/workflows/ or an external pipeline requires business-owner
+# approval; do not create .github/workflows/harmony-ci.yml directly.
+#
+# Runner prerequisites (self-hosted, authorized DevEco Studio SDK + certificates):
+#   - Node  : ${DEVECO_STUDIO_HOME}/tools/node
+#   - JDK   : ${DEVECO_STUDIO_HOME}/jbr
+#   - hvigor: ${DEVECO_STUDIO_HOME}/tools/hvigor
+# Required variables:
+#   DEVECO_STUDIO_HOME - DevEco Studio installation directory
+#   NOM_ASCII_DIR      - ASCII-only build mirror directory (hvigor rejects non-ASCII paths)
+# Output is an acceptance artifact only; it never issues production control commands.
+
+name: harmony-ci
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'harmonyos/**'
+  pull_request:
+    paths:
+      - 'harmonyos/**'
+
+env:
+  DEVECO_STUDIO_HOME: ${{ vars.DEVECO_STUDIO_HOME }}
+  NOM_ASCII_DIR: ${{ vars.NOM_ASCII_DIR }}
+
+jobs:
+  structure:
+    name: structure gate
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: harmonyos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Page registration / naming / file length
+        run: node scripts/check-structure.js
+
+  mock:
+    name: mock contract self-test
+    needs: structure
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: harmonyos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start mock server and wait for /api/health
+        run: |
+          node mock-server/server.js 8787 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/api/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "mock server did not become ready"
+          exit 1
+      - name: Run self-test (expect 25 passed / 0 failed)
+        run: node mock-server/selftest.js http://127.0.0.1:8787
+      - name: Stop mock server
+        if: always()
+        run: pkill -f "mock-server/server.js" || true
+
+  build:
+    name: assemble hap
+    needs: mock
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: harmonyos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Mirror to ASCII dir and run hvigor
+        run: node scripts/hvigor-run.js assembleHap

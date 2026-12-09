@@ -24,6 +24,8 @@ from nom.adapters.config_helpers import require_float as _require_float
 from nom.adapters.config_helpers import require_int as _require_int
 from nom.adapters.config_helpers import require_str as _require_str
 from nom.adapters.config_helpers import section as _section
+from nom.adapters.kb_config import build_kb_config as _build_kb
+from nom.adapters.llm_config import build_llm_config as _build_llm
 from nom.application.config import (
     AnalysisConfig,
     AppConfig,
@@ -70,6 +72,8 @@ _KNOWN_SECTIONS = {
     "sources",
     "performance",
     "time_source",
+    "kb",
+    "llm",
 }
 
 
@@ -257,7 +261,7 @@ def load_settings(
 
     settings = Settings(
         app=AppConfig(
-            name=_require_str(app_section, "name", "NOM"),
+            name=_require_str(app_section, "name", "NOMS"),
             # 版本号以包元数据为准，忽略配置文件中的同名字段（避免漂移）。
             version=__version__,
             listen_host=_require_str(app_section, "listen_host", "127.0.0.1"),
@@ -303,6 +307,8 @@ def load_settings(
         external_sources=_build_external_sources(_section(raw, "sources"), data_dir),
         time_source=_build_time_source(_section(raw, "time_source")),
         performance=_build_performance(_section(raw, "performance")),
+        kb=_build_kb(_section(raw, "kb"), data_dir),
+        llm=_build_llm(_section(raw, "llm")),
     )
     issues = settings.validate()
     if issues:

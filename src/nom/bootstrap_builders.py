@@ -7,18 +7,21 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from nom.adapters.cleaning_rules_loader import load_cleaning_rules
 from nom.adapters.fmea_yaml import load_fmea_entries
+from nom.adapters.kb_sqlite import KbSqliteRepository
 from nom.adapters.rules_loader import load_rules
 from nom.application.causal_service import CausalService  # noqa: F401 - re-export 兼容
 from nom.application.config import Settings
 from nom.application.external_service import ExternalService
 from nom.application.feature_service import FeatureService
 from nom.application.fmea_service import FmeaService
+from nom.application.kb_service import KbService
 from nom.application.operations_service import OperationsService  # noqa: F401
 from nom.application.perf_service import PerfService
 from nom.application.quality_service import QualityService
@@ -35,6 +38,7 @@ from nom.ports.dataset_writer import DatasetWriter
 from nom.ports.idgen import IdGen
 
 __all__ = [
+    "build_assistant_service",
     "build_cleaning_rules",
     "build_data_catalog_probe",
     "build_dataset_generation",
@@ -275,3 +279,56 @@ def build_feature_service(settings: Settings, *, data_dir: Path) -> FeatureServi
         raise
 
     return FeatureService(rules)
+
+def build_kb_service(settings: Settings, *, service_mode: bool) -> KbService:
+    """装配知识库服务（F-KB-01、AC-KB-01）。
+
+    真实 FTS5 索引位于 ``datasets/kb``；服务化只读进程禁用索引重建（D-03）。
+    """
+    repository = KbSqliteRepository.from_config(
+        settings.kb, data_dir=settings.platform.data_dir
+    )
+    return KbService(
+        repository=repository,
+        include_demo=settings.kb.include_demo,
+        dev_mode=settings.kb.dev_mode,
+        rebuild_enabled=not service_mode,
+    )
+
+def build_assistant_service(
+    settings: Settings,
+    *,
+    clock: Clock,
+    audit=None,
+):
+    """装配 AI 运维助手（F-KB-02、ADR-0021、C-AI-12）。
+
+    ``enabled=false``、缺少密钥或客户端构造失败时 ``llm=None``，
+    服务以本地模板模式运行，不产生网络调用。
+    """
+    from nom.adapters.llm_deepseek import DeepSeekLlmClient
+    from nom.application.assistant_service import AssistantService
+    from nom.ports.llm import LlmError
+
+    cfg = settings.llm
+    llm = None
+    if cfg.enabled:
+        api_key = os.environ.get(cfg.api_key_env) or cfg.api_key
+        if not api_key:
+            _LOGGER.warning(
+                "LLM 已启用但未配置密钥（环境变量 %s 或 local.yaml），降级为模板",
+                cfg.api_key_env,
+            )
+        else:
+            try:
+                llm = DeepSeekLlmClient(
+                    endpoint=cfg.endpoint,
+                    model=cfg.model,
+                    api_key=api_key,
+                    timeout_ms=cfg.timeout_ms,
+                    max_tokens=cfg.max_tokens,
+                    temperature=cfg.temperature,
+                )
+            except LlmError:
+                _LOGGER.warning("LLM 客户端构造失败，降级为模板", exc_info=True)
+    return AssistantService(config=cfg, clock=clock, llm=llm, audit=audit)

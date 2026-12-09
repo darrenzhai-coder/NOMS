@@ -10,7 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-26.2.1}"
 PLATFORM="$(uname -m)-linux-gnu"
 
 # 安装模式：user（默认）或 system

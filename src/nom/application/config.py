@@ -23,6 +23,7 @@ __all__ = [
     "DiagnosisConfig",
     "ExternalSourceConfig",
     "ExternalSourcesConfig",
+    "KbConfig",
     "LoggingConfig",
     "PlatformConfig",
     "QualityGateConfig",
@@ -47,7 +48,7 @@ class ConfigIssue:
 class AppConfig:
     """``app`` 段。"""
 
-    name: str = "NOM"
+    name: str = "NOMS"
     # 版本号唯一来源是包元数据（pyproject.toml），配置不再单独维护一份。
     version: str = __version__
     listen_host: str = "127.0.0.1"
@@ -86,6 +87,45 @@ class RetentionConfig:
     structured_days: int = 540
     unstructured_days: int = 540
     audit_days: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class KbConfig:
+    """``kb`` 段：知识库检索来源与访问开关（AC-KB-01）。
+
+    ``include_demo`` 为真时合并内置演示条目（保证最小应用可用）；
+    ``dev_mode`` 为真时返回 ``ingest_mode=dev`` 的未验收文档。
+    """
+
+    include_demo: bool = True
+    dev_mode: bool = True
+    manifest: Path = Path("datasets/kb/manifest.csv")
+    index: Path = Path("datasets/kb/index/kb.sqlite")
+
+
+@dataclass(frozen=True, slots=True)
+class LlmConfig:
+    """``llm`` 段：LLM 表述层配置（F-KB-02、ADR-0021、C-AI-12）。
+
+    默认关闭，离线形态不产生任何网络连接。``api_key`` 只允许来自
+    环境变量或 ``local.yaml``，不得写入 ``default.yaml``；``repr=False``
+    防止异常日志泄漏。
+
+    ``decision_mode`` 只允许：
+    - ``advisory``：仅表述与建议，需人工确认（默认）；
+    - ``advisory_with_vote``：额外把建议作为诊断详情的参考判据展示，
+      仍不改变三态结论、健康分、RUL 与预警等级。
+    """
+
+    enabled: bool = False
+    endpoint: str = "https://api.deepseek.com/v1"
+    model: str = "deepseek-chat"
+    api_key_env: str = "NOM_LLM_API_KEY"
+    api_key: str | None = field(default=None, repr=False)
+    timeout_ms: int = 5000
+    max_tokens: int = 512
+    temperature: float = 0.2
+    decision_mode: str = "advisory"
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +271,8 @@ class Settings:
     external_sources: ExternalSourcesConfig = ExternalSourcesConfig()
     time_source: TimeSourceConfig = TimeSourceConfig()
     performance: ThresholdConfig | None = None
+    kb: KbConfig = KbConfig()
+    llm: LlmConfig = LlmConfig()
 
     def with_app(self, **changes: object) -> Settings:
         """返回替换 ``app`` 段字段后的新配置。"""
@@ -331,4 +373,22 @@ class Settings:
                 issues.append(ConfigIssue(f"{prefix}.timeout_seconds", "必须为正数"))
             if src.quality_fallback not in {"good", "suspect", "bad", "missing", "unknown"}:
                 issues.append(ConfigIssue(f"{prefix}.quality_fallback", "非法质量位"))
+
+        # LLM 表述层（F-KB-02、ADR-0021）：不参与判定，默认离线。
+        llm = self.llm
+        if not llm.endpoint.startswith(("http://", "https://")):
+            issues.append(ConfigIssue("llm.endpoint", "必须是 http(s) 地址"))
+        if not 0 < llm.timeout_ms <= 60_000:
+            issues.append(ConfigIssue("llm.timeout_ms", "必须在 1..60000 毫秒"))
+        if not 1 <= llm.max_tokens <= 8192:
+            issues.append(ConfigIssue("llm.max_tokens", "必须在 1..8192"))
+        if not 0.0 <= llm.temperature <= 2.0:
+            issues.append(ConfigIssue("llm.temperature", "必须在 0..2"))
+        if llm.decision_mode not in {"advisory", "advisory_with_vote"}:
+            issues.append(
+                ConfigIssue(
+                    "llm.decision_mode",
+                    "只能是 advisory/advisory_with_vote；autonomous 需 E-06 联网豁免会签后另行评审",
+                )
+            )
         return issues

@@ -14,6 +14,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query, Request
 
 from nom.api.schemas.envelope import Envelope
+from nom.api.schemas.harmony import WarningHandleRequest
 from nom.application.audit_service import AuditService
 from nom.application.context import REQUEST_ID_HEADER
 from nom.application.errors import AppError, ErrorCode
@@ -32,6 +33,13 @@ _STATUS_LABELS: dict[str, str] = {
     WarningStatus.ACKNOWLEDGED.value: "已确认",
     WarningStatus.SILENCED.value: "已静默",
     WarningStatus.RESOLVED.value: "已解决",
+}
+
+#: 契约 ``PUT /api/warnings/{id}/handle`` 的动作映射（非法动作返回 409）。
+_HANDLE_ACTIONS: dict[str, tuple[AuditAction, WarningStatus]] = {
+    "acknowledge": (AuditAction.WARNING_ACK, WarningStatus.ACKNOWLEDGED),
+    "resolve": (AuditAction.WARNING_RESOLVE, WarningStatus.RESOLVED),
+    "silence": (AuditAction.WARNING_SILENCE, WarningStatus.SILENCED),
 }
 
 
@@ -103,9 +111,16 @@ def register_action_routes(
         target: WarningStatus,
         by: str | None,
         operation: Callable[[], WarningRecord | None],
+        extra_detail: dict[str, object] | None = None,
+        raise_on_missing: bool = False,
     ) -> Envelope:
-        """执行一次状态迁移：合法则成功，非法返回 409，不存在返回 404。"""
+        """执行一次状态迁移：合法则成功，非法返回 409，不存在返回 404。
+
+        ``raise_on_missing`` 为真时缺失预警直接以 HTTP 404 抛出（契约端点），
+        既有端点保持原有 ``code=404`` 信封不动。
+        """
         actor = _actor(request, by)
+        extra = extra_detail or {}
         before = warning_service.get(warning_id)
         if before is None:
             _record(
@@ -113,8 +128,10 @@ def register_action_routes(
                 action,
                 warning_id,
                 AuditResult.FAILURE,
-                {"reason": "not_found", "actor": actor, "to_status": target.value},
+                {"reason": "not_found", "actor": actor, "to_status": target.value, **extra},
             )
+            if raise_on_missing:
+                raise AppError(ErrorCode.NOT_FOUND, f"预警不存在：{warning_id}")
             return Envelope.failure(ErrorCode.NOT_FOUND, f"预警不存在：{warning_id}")
 
         try:
@@ -130,6 +147,7 @@ def register_action_routes(
                     "actor": actor,
                     "from_status": before.status.value,
                     "to_status": target.value,
+                    **extra,
                 },
             )
             raise AppError(ErrorCode.CONFLICT, str(exc)) from exc
@@ -140,8 +158,10 @@ def register_action_routes(
                 action,
                 warning_id,
                 AuditResult.FAILURE,
-                {"reason": "not_found", "actor": actor, "to_status": target.value},
+                {"reason": "not_found", "actor": actor, "to_status": target.value, **extra},
             )
+            if raise_on_missing:
+                raise AppError(ErrorCode.NOT_FOUND, f"预警不存在：{warning_id}")
             return Envelope.failure(ErrorCode.NOT_FOUND, f"预警不存在：{warning_id}")
 
         _record(
@@ -153,6 +173,7 @@ def register_action_routes(
                 "actor": actor,
                 "from_status": before.status.value,
                 "to_status": updated.status.value,
+                **extra,
             },
         )
         _LOGGER.info(
@@ -292,3 +313,44 @@ def register_action_routes(
         )
         _LOGGER.info("预警已添加反馈：%s by %s", warning_id, by)
         return Envelope.success(_serialize(warning))
+
+    @router.put(
+        "/warnings/{warning_id}/handle",
+        response_model=Envelope,
+        summary="处理预警（契约）",
+        description="action ∈ acknowledge/resolve/silence；非法动作 409，不存在 404。",
+    )
+    async def handle_warning(
+        request: Request,
+        warning_id: str,
+        body: WarningHandleRequest,
+    ) -> Envelope:
+        """按动作复用既有状态迁移与审计逻辑。"""
+        resolved = _HANDLE_ACTIONS.get(body.action)
+        if resolved is None:
+            raise AppError(
+                ErrorCode.CONFLICT,
+                f"非法处理动作：{body.action}，可选 acknowledge/resolve/silence",
+            )
+        audit_action, target = resolved
+        operator = body.operator.strip() or _actor(request)
+        comment = body.comment.strip()
+
+        def _operate() -> WarningRecord | None:
+            """按动作调用预警服务的状态迁移方法。"""
+            if body.action == "acknowledge":
+                return warning_service.acknowledge(warning_id, operator)
+            if body.action == "resolve":
+                return warning_service.resolve(warning_id)
+            return warning_service.silence(warning_id)
+
+        return _transition(
+            request,
+            warning_id,
+            action=audit_action,
+            target=target,
+            by=operator,
+            operation=_operate,
+            extra_detail={"action": body.action, "comment": comment},
+            raise_on_missing=True,
+        )

@@ -1,4 +1,4 @@
-"""NOM：核电智能运维平台。
+"""NOMS：核电智能运维平台。
 
 只做辅助决策，不生成可直接下发的生产控制指令。
 """
@@ -14,4 +14,4 @@ try:
     # 版本号的唯一来源是打包元数据（pyproject.toml），避免多处硬编码漂移。
     __version__ = _dist_version("nom")
 except PackageNotFoundError:  # pragma: no cover - 源码未安装时的回退
-    __version__ = "0.2.0"
+    __version__ = "26.2.1"
