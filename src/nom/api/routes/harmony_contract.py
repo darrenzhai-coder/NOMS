@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-
 from nom.api.routes.diagnosis_api import create_diagnosis_router
 from nom.api.routes.equipment_ext import create_equipment_ext_router
 from nom.api.routes.kb import create_kb_router

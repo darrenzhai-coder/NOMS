@@ -280,20 +280,20 @@ def build_feature_service(settings: Settings, *, data_dir: Path) -> FeatureServi
 
     return FeatureService(rules)
 
+
 def build_kb_service(settings: Settings, *, service_mode: bool) -> KbService:
     """装配知识库服务（F-KB-01、AC-KB-01）。
 
     真实 FTS5 索引位于 ``datasets/kb``；服务化只读进程禁用索引重建（D-03）。
     """
-    repository = KbSqliteRepository.from_config(
-        settings.kb, data_dir=settings.platform.data_dir
-    )
+    repository = KbSqliteRepository.from_config(settings.kb, data_dir=settings.platform.data_dir)
     return KbService(
         repository=repository,
         include_demo=settings.kb.include_demo,
         dev_mode=settings.kb.dev_mode,
         rebuild_enabled=not service_mode,
     )
+
 
 def build_assistant_service(
     settings: Settings,

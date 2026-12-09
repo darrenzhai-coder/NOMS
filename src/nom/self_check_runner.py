@@ -150,6 +150,7 @@ def _models_item(strict: bool) -> CheckItem:
     detail = "模型注册表尚未接入（M2 交付），当前无模型可加载"
     return CheckItem("models", ok=not strict, detail=detail)
 
+
 def _llm_item(settings: Settings) -> CheckItem:
     """LLM 表述层状态（F-KB-02、ADR-0021）：缺密钥只提示，不阻塞启动。"""
     cfg = settings.llm

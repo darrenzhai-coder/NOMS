@@ -269,7 +269,9 @@ def verify(query: str, limit: int = 5) -> list[tuple[str, str, str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", default="all", choices=["all", "copy", "normalize", "chunk", "index", "verify"])
+    parser.add_argument(
+        "--stage", default="all", choices=["all", "copy", "normalize", "chunk", "index", "verify"]
+    )
     parser.add_argument("--query", default="可靠性")
     args = parser.parse_args()
 
@@ -279,7 +281,9 @@ def main() -> None:
         count, stats = normalize_manifest()
         print(f"manifest rows: {count}, {stats}")
     if args.stage in {"all", "chunk"}:
-        print(f"chunks written: {build_chunks(list(csv.DictReader((DST / 'manifest.csv').open(encoding='utf-8-sig'))))}")
+        print(
+            f"chunks written: {build_chunks(list(csv.DictReader((DST / 'manifest.csv').open(encoding='utf-8-sig'))))}"
+        )
     if args.stage in {"all", "index"}:
         count, tokenizer = build_index()
         print(f"indexed chunks: {count}, tokenizer: {tokenizer}")
