@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from nom.application.config import Settings
+from nom.application.session_secret import resolve_session_secret
 from nom.domain.auth import derive_session_secret, parse_session_cookie
 from nom.pages import build_nav_pages
 from nom.ports.auth_repository import UserRepository
@@ -66,8 +67,7 @@ _GUEST_USER: dict[str, Any] = {
 
 def _session_secret(settings: Settings) -> bytes:
     """派生会话签名密钥（与 auth.py 保持一致）。"""
-    seed = settings.app.probe_token or f"{settings.app.name}:{settings.app.version}"
-    return derive_session_secret(seed)
+    return derive_session_secret(resolve_session_secret(settings))
 
 
 def _python_version() -> str:

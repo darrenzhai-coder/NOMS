@@ -28,7 +28,7 @@ from nom.application.capacity_alert import evaluate_capacity
 from nom.application.config import Settings
 from nom.application.self_check import CheckItem, CheckReport, summarize
 from nom.application.time_sync import TimeSyncService
-from nom.db.schema import expected_head, is_known_revision
+from nom.db.schema import expected_head_or_none, is_known_revision
 from nom.domain.time_source import TimeCheckOutcome
 from nom.ports.platform import Platform
 from nom.ports.time_probe import TimeProbe
@@ -51,15 +51,6 @@ def _resource_dir() -> Path:
     if frozen_root:
         return Path(frozen_root)
     return Path(__file__).resolve().parents[2]
-
-
-def _expected_head() -> str | None:
-    """读取迁移脚本 head；脚本缺失时返回 ``None`` 而不是让自检崩溃。"""
-    try:
-        return expected_head()
-    except Exception:  # noqa: BLE001 - 打包缺失脚本不应阻断启动
-        _LOGGER.debug("无法读取迁移脚本 head", exc_info=True)
-        return None
 
 
 def collect_checks(
@@ -94,7 +85,7 @@ def collect_checks(
         check_network_fs(platform, data_dir),
         check_db(
             settings.data.db_path,
-            expected=_expected_head(),
+            expected=expected_head_or_none(),
             is_known=is_known_revision,
         ),
         check_locale(platform),

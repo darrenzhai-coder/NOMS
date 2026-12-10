@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import platform as _platform
 import re
 from datetime import datetime
 from pathlib import Path
@@ -23,6 +22,7 @@ from nom.domain.rtm import (
     TraceabilityEntry,
 )
 from nom.ports.clock import Clock
+from nom.ports.platform import Platform
 
 __all__ = ["RtmService"]
 
@@ -53,11 +53,13 @@ class RtmService:
         spec_path: Path,
         tests_dir: Path,
         reports_dir: Path,
+        platform: Platform | None = None,
     ) -> None:
         self._clock = clock
         self._spec_path = spec_path
         self._tests_dir = tests_dir
         self._reports_dir = reports_dir
+        self._platform = platform
 
     # ------------------------------------------------------------------
     # 公开 API
@@ -285,11 +287,9 @@ class RtmService:
         arch = "unknown"
         glibc = None
 
-        try:
-            platform = _platform.system().lower()
-            arch = _platform.machine()
-        except Exception:  # noqa: BLE001
-            pass
+        if self._platform is not None:
+            platform = self._platform.os_tag()
+            arch = self._platform.arch()
 
         test_map = self._scan_tests()
         test_ids = test_map.get(feature_id, [])

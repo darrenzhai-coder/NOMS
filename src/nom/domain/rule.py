@@ -204,4 +204,4 @@ class RuleSet:
     @classmethod
     def empty(cls) -> RuleSet:
         """空规则集（占位用）。"""
-        return cls(version="0.0.0-placeholder", generated_at=datetime.now(), rules=())
+        return cls(version="0.0.0-placeholder", generated_at=datetime(1970, 1, 1), rules=())

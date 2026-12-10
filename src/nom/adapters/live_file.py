@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+from nom.adapters.window_iter import iter_time_windows
 from nom.ports.clock import Clock
 from nom.ports.data_source import (
     DataPoint,
@@ -140,19 +141,9 @@ class LiveFileDataSource(DataSource):
         window_seconds: int = 3600,
     ) -> Iterator[TelemetryBatch]:
         """按窗口迭代查询。"""
-        current = start.timestamp()
-        end_ts = end.timestamp()
-        while current < end_ts:
-            window_end_ts = min(current + window_seconds, end_ts)
-            batch = self.query(
-                equipment_id,
-                sensor_ids,
-                datetime.fromtimestamp(current),
-                datetime.fromtimestamp(window_end_ts),
-            )
-            if batch.points:
-                yield batch
-            current = window_end_ts
+        yield from iter_time_windows(
+            self.query, equipment_id, sensor_ids, start, end, window_seconds
+        )
 
     def close(self) -> None:
         """释放资源（无资源需释放）。"""

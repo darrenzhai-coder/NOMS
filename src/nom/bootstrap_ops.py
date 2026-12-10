@@ -24,7 +24,7 @@ from nom.db.backup import (
 )
 from nom.db.schema import (
     current_revision,
-    expected_head,
+    expected_head_or_none,
     is_known_revision,
     upgrade_to_head,
 )
@@ -54,19 +54,10 @@ PORT_DRIFT_ATTEMPTS = 20
 _LOGGER = logging.getLogger("nom.bootstrap_ops")
 
 
-def _expected_head() -> str | None:
-    """读取迁移脚本 head；脚本缺失时返回 ``None`` 而不是让自检崩溃。"""
-    try:
-        return expected_head()
-    except Exception:  # noqa: BLE001 - 打包缺失脚本不应阻断启动
-        _LOGGER.debug("无法读取迁移脚本 head", exc_info=True)
-        return None
-
-
 def apply_migrations(settings: Settings) -> Path | None:
     """启动流程：有变更时先备份，再升级到 head（C-DATA-08/10）。"""
     db_path = settings.data.db_path
-    head = _expected_head()
+    head = expected_head_or_none()
     backup_path: Path | None = None
     if db_path.is_file():
         current = current_revision(db_path)

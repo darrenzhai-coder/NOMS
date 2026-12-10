@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from nom.adapters.detector_metrics import evaluate_scores
 from nom.adapters.feature_computer_freq import (
     FrequencyDomainFeatures,
     compute_frequency_features,
@@ -181,38 +182,8 @@ class FrequencyDetector(AnomalyDetector):
     ) -> dict[str, float]:
         """评估检测器性能。"""
         if not features or not labels:
-            return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "auc_roc": 0.5}
-
-        scores = self.predict(features)
-        if not scores:
-            return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "auc_roc": 0.5}
-
-        tp = sum(1 for s, lbl in zip(scores, labels, strict=False) if s.is_anomalous and lbl)
-        fp = sum(1 for s, lbl in zip(scores, labels, strict=False) if s.is_anomalous and not lbl)
-        fn = sum(1 for s, lbl in zip(scores, labels, strict=False) if not s.is_anomalous and lbl)
-
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
-
-        # AUC-ROC 简化计算
-        sorted_pairs = sorted(
-            zip(scores, labels, strict=False), key=lambda x: x[0].value, reverse=True
-        )
-        n_pos = sum(labels)
-        n_neg = len(labels) - n_pos
-        if n_pos == 0 or n_neg == 0:
-            auc_roc = 0.5
-        else:
-            rank_sum = sum(rank + 1 for rank, (s, lbl) in enumerate(sorted_pairs) if lbl)
-            auc_roc = (rank_sum - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
-
-        return {
-            "precision": precision,
-            "recall": recall,
-            "f1": f1,
-            "auc_roc": auc_roc,
-        }
+            return evaluate_scores((), labels, empty_auc=0.5)
+        return evaluate_scores(self.predict(features), labels, empty_auc=0.5)
 
     def close(self) -> None:
         """释放资源。"""

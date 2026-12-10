@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from pathlib import Path
 
 from nom.domain.rule_registry import (
     RuleEntry,
@@ -129,18 +128,3 @@ class RuleService:
     def version(self) -> str:
         """规则注册表版本。"""
         return self._registry.version
-
-
-def create_rule_service(rules_dir: Path) -> RuleService:
-    """创建规则服务。
-
-    参数:
-        rules_dir: 规则目录。
-
-    返回:
-        规则服务实例。
-    """
-    from nom.adapters.rule_registry import YamlRuleRegistry
-
-    registry = YamlRuleRegistry(rules_dir)
-    return RuleService(registry)

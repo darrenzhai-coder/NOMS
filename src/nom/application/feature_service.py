@@ -8,13 +8,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from pathlib import Path
 
-from nom.adapters.feature_loader import (
-    FeatureRules,
-    FeatureRulesConfigError,
-    load_feature_rules,
-)
+from nom.domain.feature_rules import FeatureRules
 from nom.domain.normalization import normalize
 from nom.domain.spectral import (
     EnvelopeFeature,
@@ -28,7 +23,6 @@ from nom.domain.spectral import (
 __all__ = [
     "FeatureService",
     "FeatureServiceConfigError",
-    "create_feature_service",
 ]
 
 _LOGGER = logging.getLogger("nom.application.feature_service")
@@ -127,31 +121,3 @@ class FeatureService:
     def version(self) -> str:
         """特征规则版本。"""
         return self._rules.version
-
-
-def create_feature_service(rules_dir: Path) -> FeatureService:
-    """创建特征服务。
-
-    参数:
-        rules_dir: 规则目录（含 feature.yaml）。
-
-    返回:
-        特征服务实例。
-
-    抛出:
-        FeatureServiceConfigError: 配置非法。
-    """
-    feature_path = rules_dir / "feature.yaml"
-    try:
-        rules = load_feature_rules(feature_path)
-    except FeatureRulesConfigError as exc:
-        raise FeatureServiceConfigError(f"特征规则加载失败：{exc}") from exc
-
-    _LOGGER.info(
-        "特征服务已装配：version=%s, normalization=%d, spectral=%d, envelope=%d",
-        rules.version,
-        len(rules.normalization),
-        len(rules.spectral),
-        len(rules.envelope),
-    )
-    return FeatureService(rules)

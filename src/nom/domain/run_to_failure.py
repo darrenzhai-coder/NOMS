@@ -176,7 +176,7 @@ def generate_trajectory(
 
     Args:
         spec: 轨迹规格
-        clock: 可选时钟（用于 generated_at），默认返回 datetime.now()
+        clock: 可选时钟（用于 generated_at），默认返回固定占位时间``datetime(1970, 1, 1)``
     """
     total_seconds = spec.design_life_hours * 3600
     step = spec.sampling_interval_seconds
@@ -241,6 +241,7 @@ def generate_dataset_from_trajectories(
     equipment_ids: tuple[str, ...],
     sensor_specs: tuple[SensorSpec, ...],
     noise_seed: int,
+    clock: Callable[[], datetime] | None = None,
 ) -> GeneratedDataset:
     """从一组轨迹生成数据集。
 
@@ -253,6 +254,7 @@ def generate_dataset_from_trajectories(
         equipment_ids: 设备 ID 列表
         sensor_specs: 测点规格列表
         noise_seed: 噪声随机种子
+        clock: 可选时钟（用于 manifest.generated_at），默认固定占位时间
     """
     if not specs or not equipment_ids or not sensor_specs:
         return GeneratedDataset.empty()
@@ -265,7 +267,7 @@ def generate_dataset_from_trajectories(
     for spec in specs:
         scenario_ids_set.add(spec.scenario_id)
         fault_modes_set.add(spec.fault_mode_code)
-        traj = generate_trajectory(spec)
+        traj = generate_trajectory(spec, clock=clock)
 
         for eq_id in equipment_ids:
             eq_hash = abs(hash(eq_id)) % 100000
@@ -319,7 +321,7 @@ def generate_dataset_from_trajectories(
 
     manifest = DatasetManifest(
         version="1.0.0",
-        generated_at=datetime.now(),
+        generated_at=clock() if clock is not None else datetime(1970, 1, 1),
         seed=noise_seed,
         scenario_ids=tuple(sorted(scenario_ids_set)),
         equipment_ids=equipment_ids,

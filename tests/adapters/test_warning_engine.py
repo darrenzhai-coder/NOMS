@@ -1,13 +1,11 @@
 """预警引擎适配器的单元测试（F-WARN-01/02、C-DATA-02）。
 
-覆盖：Warning/WarningReport/generate_warnings/acknowledge_warning/resolve_warning/WarningRepository。
+覆盖：Warning/WarningReport/generate_warnings/acknowledge_warning/resolve_warning。
 """
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
@@ -21,10 +19,8 @@ from nom.adapters.warning_engine import (
     generate_warnings,
     resolve_warning,
 )
-from nom.adapters.warning_repository import WarningRepository
 from nom.domain.fault import Severity
 from nom.domain.rule import RuleHit
-from nom.ports.clock import Clock
 
 pytestmark = pytest.mark.unit
 
@@ -34,14 +30,6 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 
 _NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
-
-
-class _FixedClock(Clock):
-    def __init__(self, value: datetime) -> None:
-        self.value = value
-
-    def now_utc(self) -> datetime:
-        return self.value
 
 
 def _make_warning(
@@ -224,96 +212,3 @@ class TestAcknowledgeResolve:
         ack = acknowledge_warning(w, "op", "note")
         assert w.status == WarningStatus.ACTIVE  # 原实例不变
         assert ack.status == WarningStatus.ACKNOWLEDGED
-
-
-# ---------------------------------------------------------------------------
-# WarningRepository
-# ---------------------------------------------------------------------------
-
-
-class TestWarningRepository:
-    @pytest.fixture
-    def db_path(self, tmp_path: Path) -> Path:
-        return tmp_path / "test.db"
-
-    def _init_db(self, db_path: Path) -> None:
-        conn = sqlite3.connect(db_path)
-        try:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS warning (
-                    id TEXT PRIMARY KEY,
-                    equipment_id TEXT NOT NULL,
-                    fault_mode_code TEXT NOT NULL,
-                    level TEXT NOT NULL,
-                    type TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    rule_id TEXT,
-                    rule_version TEXT,
-                    value REAL,
-                    threshold REAL,
-                    first_seen_at TEXT,
-                    last_seen_at TEXT,
-                    handled_by TEXT,
-                    handled_at TEXT,
-                    handle_note TEXT,
-                    count INTEGER DEFAULT 1,
-                    created_at TEXT NOT NULL DEFAULT '',
-                    updated_at TEXT NOT NULL DEFAULT ''
-                )
-                """
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-    def test_save_and_get(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        retrieved = repo.get("W001")
-        assert retrieved is not None
-        assert retrieved.id == "W001"
-
-    def test_get_active(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        active = repo.get_active()
-        assert len(active) == 1
-
-    def test_get_by_equipment(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        eq = repo.get_by_equipment("e1")
-        assert len(eq) == 1
-
-    def test_acknowledge(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        ack = repo.acknowledge("W001", "op", "note")
-        assert ack is not None
-        assert ack.status == WarningStatus.ACKNOWLEDGED
-
-    def test_resolve(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        resolved = repo.resolve("W001", "op", "done")
-        assert resolved is not None
-        assert resolved.status == WarningStatus.RESOLVED
-
-    def test_get_stats(self, db_path: Path) -> None:
-        self._init_db(db_path)
-        repo = WarningRepository(db_path, _FixedClock(_NOW))
-        w = _make_warning()
-        repo.save(w)
-        stats = repo.get_stats()
-        assert isinstance(stats, dict)

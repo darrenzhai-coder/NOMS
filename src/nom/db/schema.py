@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import sys
 from pathlib import Path
@@ -17,9 +18,12 @@ __all__ = [
     "alembic_config",
     "current_revision",
     "expected_head",
+    "expected_head_or_none",
     "is_known_revision",
     "upgrade_to_head",
 ]
+
+_LOGGER = logging.getLogger("nom.db.schema")
 
 
 def _resource_root() -> Path:
@@ -56,6 +60,15 @@ def expected_head() -> str | None:
     """返回迁移脚本的 head 版本号；无脚本时返回 ``None``。"""
     script = ScriptDirectory.from_config(alembic_config())
     return script.get_current_head()
+
+
+def expected_head_or_none() -> str | None:
+    """读取迁移脚本 head；脚本缺失时返回 ``None`` 而不是让自检/启动崩溃。"""
+    try:
+        return expected_head()
+    except Exception:  # noqa: BLE001 - 打包缺失脚本不应阻断启动
+        _LOGGER.debug("无法读取迁移脚本 head", exc_info=True)
+        return None
 
 
 def current_revision(db_path: Path) -> str | None:

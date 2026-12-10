@@ -18,7 +18,7 @@ from pathlib import Path
 __all__ = ["CJK_RE", "cjk_spaced", "rebuild_index"]
 
 CJK_RE = re.compile(r"([\u4e00-\u9fff])")
-TOKENIZER = "unicode61"
+
 
 _DOCS_DDL = (
     "CREATE TABLE kb_docs (doc_id TEXT PRIMARY KEY, title TEXT, doc_type TEXT, "

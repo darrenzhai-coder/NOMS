@@ -13,22 +13,17 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
 
-from nom.adapters.quality_gate import (
-    QualityCheckResult,
-    QualityGrade,
-    QualityIssue,
-    QualityReport,
-    QualityRepository,
-    check_quality,
-)
+from nom.adapters.quality_gate import check_quality
 from nom.domain.cleaning_rules import CleaningRules
 from nom.domain.config_schema import QualityGateThresholds
 from nom.domain.entities import Sensor
+from nom.domain.quality import QualityGrade
+from nom.domain.quality_gate import QualityCheckResult, QualityIssue, QualityReport
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataPoint, TelemetryBatch
 from nom.ports.idgen import IdGen
+from nom.ports.quality_repository import QualityRepository
 
 __all__ = [
     "QualityService",
@@ -255,39 +250,3 @@ class QualityService:
     def thresholds(self) -> QualityGateThresholds:
         """返回质量门阈值。"""
         return self._thresholds
-
-
-def create_quality_service(
-    *,
-    cleaning_rules: CleaningRules,
-    thresholds: QualityGateThresholds,
-    db_path: str,
-    clock: Clock,
-    idgen: IdGen,
-    write_queue: Any = None,
-) -> QualityService:
-    """创建质量服务。
-
-    Args:
-        cleaning_rules: 清洗规则。
-        thresholds: 质量门阈值。
-        db_path: 数据库路径。
-        clock: 时钟端口。
-        idgen: 标识生成端口。
-        write_queue: 写队列（可选）。
-
-    Returns:
-        质量服务实例。
-    """
-    quality_repo = QualityRepository(
-        db_path=db_path,
-        clock=clock,
-        write_queue=write_queue,
-    )
-    return QualityService(
-        cleaning_rules=cleaning_rules,
-        thresholds=thresholds,
-        quality_repo=quality_repo,
-        clock=clock,
-        idgen=idgen,
-    )

@@ -172,12 +172,12 @@ class GoldenSuite:
         """空套件（占位用）。"""
         return cls(
             version="0.0.0-placeholder",
-            generated_at=datetime.now(),
+            generated_at=datetime(1970, 1, 1),
             seed=0,
             scenarios=(),
             manifest=DatasetManifest(
                 version="0.0.0-placeholder",
-                generated_at=datetime.now(),
+                generated_at=datetime(1970, 1, 1),
                 seed=0,
                 scenario_ids=(),
                 equipment_ids=(),

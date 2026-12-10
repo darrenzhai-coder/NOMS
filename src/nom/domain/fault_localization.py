@@ -137,7 +137,7 @@ class FaultLocalizationResult:
             FaultCause 不可变值对象
         """
 
-        now = clock.now_utc() if clock else datetime.utcnow()
+        now = clock.now_utc() if clock else datetime(1970, 1, 1)
         feature_contributions = feature_contributions or {}
 
         # 1. 主要原因

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import random
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -88,6 +89,7 @@ class PerfService:
         self._db_path = Path(db_path) if db_path else None
         self._thresholds = thresholds
         self._baselines: dict[str, PerformanceBaseline] = {}
+        self._sim_rng = random.Random(0)
 
     @property
     def thresholds_frozen(self) -> bool:
@@ -391,10 +393,8 @@ class PerfService:
         return results
 
     def _simulate_api_latency(self) -> float:
-        """模拟 API 延迟（仅用于测量演示）。"""
-        import random
-
+        """模拟 API 延迟（仅用于测量演示，固定种子保证可复现）。"""
         # 模拟典型延迟分布：80% 在 50-150ms，20% 在 150-500ms
-        if random.random() < 0.8:
-            return 50.0 + random.random() * 100.0
-        return 150.0 + random.random() * 350.0
+        if self._sim_rng.random() < 0.8:
+            return 50.0 + self._sim_rng.random() * 100.0
+        return 150.0 + self._sim_rng.random() * 350.0

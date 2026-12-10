@@ -20,7 +20,6 @@ __all__ = [
 
 _SECONDS_PER_DAY = 86_400.0
 _BYTES_PER_GB = 1024.0**3
-_BYTES_PER_MB = 1024.0**2
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,8 +193,3 @@ def compare_measured(
 def bytes_to_gb(value: int | float) -> float:
     """字节转 GiB（与模型口径一致，1 GiB = 1024^3）。"""
     return float(value) / _BYTES_PER_GB
-
-
-def bytes_to_mb(value: int | float) -> float:
-    """字节转 MiB。"""
-    return float(value) / _BYTES_PER_MB

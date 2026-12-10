@@ -9,9 +9,6 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 
-from nom.adapters.rul_predictor import RulRepository
-from nom.adapters.rul_types import RulEstimate as AdapterRulEstimate
-from nom.adapters.rul_types import RulStatus
 from nom.domain.quality import QualityGrade
 from nom.domain.rul import (
     RulEffectivenessResult,
@@ -20,6 +17,7 @@ from nom.domain.rul import (
     evaluate_rul_effectiveness,
 )
 from nom.ports.clock import Clock
+from nom.ports.rul_repository import RulRepository
 
 __all__ = ["RulService", "RulServiceConfigError", "RulEstimateRequest"]
 
@@ -199,50 +197,3 @@ class RulService:
         hi = means[int((1.0 - alpha) * n_bootstrap)]
 
         return (lo, hi)
-
-
-def adapt_adapter_rul_estimate(
-    adapter_estimate: AdapterRulEstimate,
-    clock: Clock,
-    validity_hours: int = RulService.DEFAULT_VALIDITY_HOURS,
-) -> RulEstimate:
-    """将适配器层 RulEstimate 适配到领域层。"""
-    now = clock.now_utc()
-    expires_at = now + timedelta(hours=validity_hours)
-
-    # 映射状态
-    is_reliable = adapter_estimate.status == RulStatus.ESTIMATED
-    value_hours = adapter_estimate.point_estimate
-
-    # 映射方法
-    method_map = {
-        "linear_extrapolation": RulMethod.BOOTSTRAP_CI,
-        "trajectory": RulMethod.BOOTSTRAP_CI,
-        "insufficient": RulMethod.NONE,
-    }
-    method = method_map.get(adapter_estimate.method, RulMethod.NONE)
-
-    # 映射置信区间
-    confidence_lower = None
-    confidence_upper = None
-    if adapter_estimate.uncertainty_interval is not None:
-        confidence_lower, confidence_upper = adapter_estimate.uncertainty_interval
-
-    # 映射质量等级
-    quality_map = {
-        RulStatus.ESTIMATED: QualityGrade.GOOD,
-        RulStatus.UNCERTAIN: QualityGrade.SUSPECT,
-        RulStatus.INSUFFICIENT: QualityGrade.UNKNOWN,
-    }
-    data_quality = quality_map.get(adapter_estimate.status, QualityGrade.UNKNOWN)
-
-    return RulEstimate(
-        value_hours=value_hours,
-        confidence_lower=confidence_lower,
-        confidence_upper=confidence_upper,
-        uncertainty_method=method,
-        data_quality=data_quality,
-        is_reliable=is_reliable,
-        effective_at=now,
-        expires_at=expires_at,
-    )

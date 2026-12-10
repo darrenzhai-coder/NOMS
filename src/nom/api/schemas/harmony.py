@@ -15,8 +15,6 @@ __all__ = [
     "WarningHandleRequest",
 ]
 
-_VALID_HANDLE_ACTIONS = ("acknowledge", "resolve", "silence")
-
 
 class DiagnosisRunRequest(BaseModel):
     """诊断运行请求（契约字段名保持 snake_case）。"""

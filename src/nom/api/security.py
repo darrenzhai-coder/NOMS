@@ -19,6 +19,7 @@ from nom.application.audit_service import AuditService
 from nom.application.config import Settings
 from nom.application.context import REQUEST_ID_HEADER
 from nom.application.errors import AppError, ErrorCode
+from nom.application.session_secret import resolve_session_secret
 from nom.domain.audit import AuditAction, AuditResult
 from nom.domain.auth import SessionClaims, derive_session_secret, parse_session_cookie
 from nom.domain.authz import Permission, Role, has_permission, parse_role, required_permission
@@ -32,8 +33,7 @@ _LOGGER = logging.getLogger("nom.api.security")
 
 def session_secret(settings: Settings) -> bytes:
     """派生会话签名密钥（与认证路由、页面路由保持同一实现）。"""
-    seed = settings.app.probe_token or f"{settings.app.name}:{settings.app.version}"
-    return derive_session_secret(seed)
+    return derive_session_secret(resolve_session_secret(settings))
 
 
 def _request_id(request: Request) -> str:

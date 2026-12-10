@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import math
 import sqlite3
-from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 
 from nom.domain.config_schema import QualityGateThresholds
 from nom.domain.entities import Sensor
 from nom.domain.quality import QualityGrade
+from nom.domain.quality_gate import QualityCheckResult, QualityIssue, QualityReport
 from nom.ports.clock import Clock
 from nom.ports.data_source import DataPoint, TelemetryBatch
 
@@ -30,95 +29,7 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# 枚举
-# ---------------------------------------------------------------------------
 
-
-class QualityIssue(StrEnum):
-    """质量问题类型。"""
-
-    MISSING = "missing"
-    OUT_OF_RANGE = "out_of_range"
-    JUMP = "jump"
-    FLATLINE = "flatline"
-    NON_MONOTONIC = "non_monotonic"
-    UNIT_MISMATCH = "unit_mismatch"
-
-
-# ---------------------------------------------------------------------------
-# 值对象：质量检查结果
-# ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class QualityCheckResult:
-    """单个测点单个时刻的质量检查结果。"""
-
-    sensor_id: str
-    observed_at: datetime
-    grade: QualityGrade
-    issues: frozenset[QualityIssue]
-    reasons: tuple[str, ...]
-
-    def ok(self) -> bool:
-        """是否可进入诊断（非 BAD）。"""
-        return self.grade != QualityGrade.BAD
-
-    def is_anomalous(self) -> bool:
-        """是否为 BAD（需生成测点异常预警）。"""
-        return self.grade == QualityGrade.BAD
-
-
-# ---------------------------------------------------------------------------
-# 值对象：质量报告
-# ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class QualityReport:
-    """质量报告（一个设备一批数据）。"""
-
-    equipment_id: str
-    generated_at: datetime
-    results: tuple[QualityCheckResult, ...]
-    bad_count: int
-    suspect_count: int
-    good_count: int
-
-    @classmethod
-    def build(
-        cls,
-        equipment_id: str,
-        generated_at: datetime,
-        results: tuple[QualityCheckResult, ...],
-    ) -> QualityReport:
-        """从结果列表构建报告。"""
-        bad = sum(1 for r in results if r.grade == QualityGrade.BAD)
-        suspect = sum(1 for r in results if r.grade == QualityGrade.SUSPECT)
-        good = len(results) - bad - suspect
-        return cls(
-            equipment_id=equipment_id,
-            generated_at=generated_at,
-            results=results,
-            bad_count=bad,
-            suspect_count=suspect,
-            good_count=good,
-        )
-
-    def filter_by_sensor(self, sensor_id: str) -> tuple[QualityCheckResult, ...]:
-        """按测点过滤结果。"""
-        return tuple(r for r in self.results if r.sensor_id == sensor_id)
-
-    def filter_bad(self) -> tuple[QualityCheckResult, ...]:
-        """返回所有 BAD 结果。"""
-        return tuple(r for r in self.results if r.grade == QualityGrade.BAD)
-
-    def size(self) -> int:
-        """结果数量。"""
-        return len(self.results)
-
-
-# ---------------------------------------------------------------------------
 # 单位映射（Metric -> 单位）
 # ---------------------------------------------------------------------------
 
@@ -176,7 +87,7 @@ def check_quality(
         # 按时间排序
         sorted_pts = sorted(points, key=lambda p: p.observed_at)
 
-        for pt in sorted_pts:
+        for idx, pt in enumerate(sorted_pts):
             issues: set[QualityIssue] = set()
             reasons: list[str] = []
 
@@ -191,34 +102,31 @@ def check_quality(
                 reasons.append(f"值 {pt.value} 超出量程 [{sensor.range_min}, {sensor.range_max}]")
 
             # 3. 跳变率（需要至少两个点）
-            if len(sorted_pts) >= 2:
-                idx = sorted_pts.index(pt)
-                if idx > 0:
-                    prev = sorted_pts[idx - 1]
-                    if sensor is not None:
-                        range_span = sensor.range_max - sensor.range_min
-                        if range_span > 0:
-                            jump = abs(pt.value - prev.value) / range_span
-                            if jump > thresholds.jump_rate_limit:
-                                issues.add(QualityIssue.JUMP)
-                                reasons.append(
-                                    f"跳变率 {jump:.4f} 超过阈值 {thresholds.jump_rate_limit}"
-                                )
+            if len(sorted_pts) >= 2 and idx > 0:
+                prev = sorted_pts[idx - 1]
+                if sensor is not None:
+                    range_span = sensor.range_max - sensor.range_min
+                    if range_span > 0:
+                        jump = abs(pt.value - prev.value) / range_span
+                        if jump > thresholds.jump_rate_limit:
+                            issues.add(QualityIssue.JUMP)
+                            reasons.append(
+                                f"跳变率 {jump:.4f} 超过阈值 {thresholds.jump_rate_limit}"
+                            )
 
             # 4. 平直卡死（连续相同值）
-            if len(sorted_pts) >= thresholds.flatline_points:
-                # 检查当前点附近是否有 flatline_points 个连续相同值
-                idx = sorted_pts.index(pt)
-                if idx >= thresholds.flatline_points - 1:
-                    window = sorted_pts[idx - thresholds.flatline_points + 1 : idx + 1]
-                    if len(window) >= thresholds.flatline_points:
-                        vals = [p.value for p in window]
-                        if all(abs(v - vals[0]) < 1e-9 for v in vals):
-                            issues.add(QualityIssue.FLATLINE)
-                            reasons.append(f"连续 {thresholds.flatline_points} 个点值相同")
+            if (
+                len(sorted_pts) >= thresholds.flatline_points
+                and idx >= thresholds.flatline_points - 1
+            ):
+                window = sorted_pts[idx - thresholds.flatline_points + 1 : idx + 1]
+                if len(window) >= thresholds.flatline_points:
+                    vals = [p.value for p in window]
+                    if all(abs(v - vals[0]) < 1e-9 for v in vals):
+                        issues.add(QualityIssue.FLATLINE)
+                        reasons.append(f"连续 {thresholds.flatline_points} 个点值相同")
 
             # 5. 时间戳单调
-            idx = sorted_pts.index(pt)
             if idx > 0:
                 prev = sorted_pts[idx - 1]
                 if pt.observed_at <= prev.observed_at:

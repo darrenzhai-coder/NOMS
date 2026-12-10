@@ -29,6 +29,12 @@ __all__ = ["OperationsService", "RecordQuery"]
 _LOGGER = logging.getLogger("nom.application.operations_service")
 
 
+def _content_hash(content: dict) -> str:
+    """计算运维记录内容的稳定哈希（键排序，UTF-8）。"""
+    payload = json.dumps(content, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class RecordQuery:
     """运维记录查询参数。"""
@@ -82,9 +88,7 @@ class OperationsService:
             parts_used=content.get("parts_used", []),
             duration_minutes=int(content.get("duration_minutes", 0)),
         )
-        content_sha256 = hashlib.sha256(
-            json.dumps(content, ensure_ascii=False, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        content_sha256 = _content_hash(content)
         record = MaintenanceRecord(
             id=self._idgen.new_id(),
             equipment_id=equipment_id,
@@ -139,9 +143,7 @@ class OperationsService:
             passed=bool(content.get("passed", True)),
             notes=content.get("notes", ""),
         )
-        content_sha256 = hashlib.sha256(
-            json.dumps(content, ensure_ascii=False, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        content_sha256 = _content_hash(content)
         record = InspectionRecord(
             id=self._idgen.new_id(),
             equipment_id=equipment_id,
@@ -197,9 +199,7 @@ class OperationsService:
             unit=content.get("unit", ""),
             supplier=content.get("supplier", ""),
         )
-        content_sha256 = hashlib.sha256(
-            json.dumps(content, ensure_ascii=False, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        content_sha256 = _content_hash(content)
         record = SparePart(
             id=self._idgen.new_id(),
             equipment_id=equipment_id,
@@ -253,9 +253,7 @@ class OperationsService:
             method=content.get("method", ""),
             point=content.get("point", ""),
         )
-        content_sha256 = hashlib.sha256(
-            json.dumps(content, ensure_ascii=False, sort_keys=True).encode("utf-8")
-        ).hexdigest()
+        content_sha256 = _content_hash(content)
         record = LubricationRecord(
             id=self._idgen.new_id(),
             equipment_id=equipment_id,

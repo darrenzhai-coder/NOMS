@@ -98,6 +98,72 @@ def _source_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
+def _register_warning_routes(
+    app: FastAPI,
+    *,
+    settings: Settings,
+    clock: Clock | None,
+    audit: AuditService | None,
+    warning_service: WarningService | None,
+    warning_repo_ext: WarningRepositoryExt | None,
+    service_mode: bool,
+) -> None:
+    """注册预警路由；单进程模式允许本地仓储兜底，多服务模式必须注入。"""
+    if warning_service is not None and warning_repo_ext is not None:
+        app.include_router(
+            create_warnings_router(
+                warning_service=warning_service,
+                repo_ext=warning_repo_ext,
+                clock=clock,
+                audit=audit,
+            ),
+            prefix="/api",
+        )
+        return
+    if clock is None or service_mode:
+        return
+
+    from nom.adapters.warning_sqlite import SqliteWarningRepository
+
+    db_path = settings.platform.data_dir / "nom.db"
+    repo_ext = WarningRepositoryExt(db_path=db_path, clock=clock)
+    warning_repo = SqliteWarningRepository(_db_path=db_path, _clock=clock)
+    local_warning_service = WarningService(_repo=warning_repo, _clock=clock)
+    app.include_router(
+        create_warnings_router(
+            warning_service=local_warning_service,
+            repo_ext=repo_ext,
+            clock=clock,
+            audit=audit,
+        ),
+        prefix="/api",
+    )
+
+
+def _register_operations_routes(
+    app: FastAPI,
+    *,
+    settings: Settings,
+    clock: Clock | None,
+    idgen: IdGen,
+    operations_service: OperationsService | None,
+    service_mode: bool,
+) -> None:
+    """注册运维数据路由；单进程模式允许本地仓储兜底，多服务模式必须注入。"""
+    if operations_service is None and clock is not None and not service_mode:
+        from nom.adapters.operations_sqlite import SqliteOperationsRepository
+
+        repo = SqliteOperationsRepository(settings.data.db_path)
+        operations_service = OperationsService(repo, idgen=idgen, clock=clock)
+
+    if operations_service is None:
+        return
+
+    from nom.api.routes.operations import create_operations_router
+
+    app.include_router(create_operations_router(operations_service), prefix="/api")
+
+
 def create_app(
     *,
     settings: Settings,
@@ -249,35 +315,15 @@ def create_app(
 
     # 预警汇总/分类/评估/反馈（F-WARN-02）：由 bootstrap 注入服务与仓储扩展。
     # 多服务模式下必须注入转发/只读实现，禁止在 api 进程内构造写仓储（D-03）。
-    if warning_service is not None and warning_repo_ext is not None:
-        app.include_router(
-            create_warnings_router(
-                warning_service=warning_service,
-                repo_ext=warning_repo_ext,
-                clock=clock,
-                audit=audit,
-            ),
-            prefix="/api",
-        )
-    elif clock is not None and not service_mode:
-        from nom.adapters.warning_sqlite import SqliteWarningRepository
-
-        db_path = settings.platform.data_dir / "nom.db"
-        repo_ext = WarningRepositoryExt(
-            db_path=db_path,
-            clock=clock,
-        )
-        warning_repo = SqliteWarningRepository(_db_path=db_path, _clock=clock)
-        local_warning_service = WarningService(_repo=warning_repo, _clock=clock)
-        app.include_router(
-            create_warnings_router(
-                warning_service=local_warning_service,
-                repo_ext=repo_ext,
-                clock=clock,
-                audit=audit,
-            ),
-            prefix="/api",
-        )
+    _register_warning_routes(
+        app,
+        settings=settings,
+        clock=clock,
+        audit=audit,
+        warning_service=warning_service,
+        warning_repo_ext=warning_repo_ext,
+        service_mode=service_mode,
+    )
 
     # FMEA 库与感知终端配置（F-FMEA-01、GB/T 46129 6.1.1.1）：只读路由。
     if fmea_service is not None:
@@ -334,19 +380,14 @@ def create_app(
 
     # 运维数据路由（F-DATA-06）：由 bootstrap 注入服务；未传入时不挂载。
     # 多服务模式下不在此构造写仓储，避免 api 进程持有可写连接（D-03）。
-    if operations_service is None and clock is not None and idgen is not None and not service_mode:
-        from nom.adapters.operations_sqlite import SqliteOperationsRepository
-        from nom.api.routes.operations import create_operations_router
-        from nom.application.operations_service import OperationsService
-
-        repo = SqliteOperationsRepository(settings.data.db_path)
-        local_ops_service = OperationsService(repo, idgen=idgen, clock=clock)
-        app.include_router(create_operations_router(local_ops_service), prefix="/api")
-
-    if operations_service is not None:
-        from nom.api.routes.operations import create_operations_router
-
-        app.include_router(create_operations_router(operations_service), prefix="/api")
+    _register_operations_routes(
+        app,
+        settings=settings,
+        clock=clock,
+        idgen=idgen,
+        operations_service=operations_service,
+        service_mode=service_mode,
+    )
 
     # 压缩统计路由（F-DATA-07）：始终挂载，未注入压缩器时返回 501。
     app.include_router(create_compress_router())
@@ -363,14 +404,14 @@ def create_app(
     # 特征计算路由（F-FEAT-01）：由 bootstrap 注入服务。
     if feature_service is not None:
         inject_feature_service(feature_service)
-        app.include_router(create_features_router())
+        app.include_router(create_features_router(clock=clock))
 
     # 故障原因推理路由（F-DET-01）：由 bootstrap 注入服务。
     if causal_service is not None:
         from nom.api.routes.causal import create_causal_router, inject_causal_service
 
         inject_causal_service(causal_service)
-        app.include_router(create_causal_router())
+        app.include_router(create_causal_router(clock=clock))
 
     # RUL 不确定度量化路由（F-RUL-01）：由 bootstrap 注入服务。
     if rul_service is not None:

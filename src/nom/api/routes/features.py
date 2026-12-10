@@ -19,6 +19,7 @@ from nom.application.feature_service import (
     ComputeTimeDomainRequest,
     FeatureService,
 )
+from nom.ports.clock import Clock
 
 __all__ = [
     "create_features_router",
@@ -81,7 +82,26 @@ class EnvelopeFeatureResponse:
     computed_at: str
 
 
-def create_features_router() -> APIRouter:
+def _service_unavailable() -> Envelope:
+    """特征服务未装配的统一响应。"""
+    return Envelope.failure(ErrorCode.UNAVAILABLE, message="特征服务未装配")
+
+
+def _validate_input(metric: str, data: list[float] | None) -> Envelope | None:
+    """校验公共请求参数；通过时返回 ``None``。"""
+    if not metric.strip():
+        return Envelope.failure(ErrorCode.BAD_REQUEST, message="metric 不能为空")
+    if not data:
+        return Envelope.failure(ErrorCode.BAD_REQUEST, message="data 不能为空")
+    return None
+
+
+def _now_iso(clock: Clock | None) -> str:
+    """返回统一时间戳；未注入时钟时使用固定占位时间（避免系统时间依赖）。"""
+    return (clock.now_utc() if clock is not None else datetime(1970, 1, 1)).isoformat()
+
+
+def create_features_router(clock: Clock | None = None) -> APIRouter:
     """创建特征计算路由。"""
     router = APIRouter(tags=["特征计算"])
 
@@ -94,22 +114,11 @@ def create_features_router() -> APIRouter:
     async def features_time_domain(metric: str, data: list[float] | None = None) -> Envelope:
         """时域特征计算。"""
         if _feature_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="特征服务未装配",
-            )
+            return _service_unavailable()
 
-        if not metric.strip():
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="metric 不能为空",
-            )
-
-        if not data:
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="data 不能为空",
-            )
+        validation = _validate_input(metric, data)
+        if validation is not None:
+            return validation
 
         try:
             request = ComputeTimeDomainRequest(metric=metric, data=tuple(data))
@@ -133,7 +142,7 @@ def create_features_router() -> APIRouter:
                 impulse_factor=feature.impulse_factor,
                 shape_factor=feature.shape_factor,
                 metric=metric,
-                computed_at=datetime.utcnow().isoformat(),
+                computed_at=_now_iso(clock),
             )
         )
 
@@ -146,22 +155,11 @@ def create_features_router() -> APIRouter:
     async def features_spectral(metric: str, data: list[float] | None = None) -> Envelope:
         """频域特征计算。"""
         if _feature_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="特征服务未装配",
-            )
+            return _service_unavailable()
 
-        if not metric.strip():
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="metric 不能为空",
-            )
-
-        if not data:
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="data 不能为空",
-            )
+        validation = _validate_input(metric, data)
+        if validation is not None:
+            return validation
 
         try:
             request = ComputeSpectralRequest(metric=metric, data=tuple(data))
@@ -187,7 +185,7 @@ def create_features_router() -> APIRouter:
                 fft_length=feature.fft_length,
                 sampling_rate=feature.sampling_rate,
                 metric=metric,
-                computed_at=datetime.utcnow().isoformat(),
+                computed_at=_now_iso(clock),
             )
         )
 
@@ -200,22 +198,11 @@ def create_features_router() -> APIRouter:
     async def features_envelope(metric: str, data: list[float] | None = None) -> Envelope:
         """包络特征计算。"""
         if _feature_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="特征服务未装配",
-            )
+            return _service_unavailable()
 
-        if not metric.strip():
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="metric 不能为空",
-            )
-
-        if not data:
-            return Envelope.failure(
-                ErrorCode.BAD_REQUEST,
-                message="data 不能为空",
-            )
+        validation = _validate_input(metric, data)
+        if validation is not None:
+            return validation
 
         try:
             request = ComputeEnvelopeRequest(metric=metric, data=tuple(data))
@@ -236,7 +223,7 @@ def create_features_router() -> APIRouter:
                 bpfo_hz=feature.bpfo_hz,
                 bpfi_hz=feature.bpfi_hz,
                 metric=metric,
-                computed_at=datetime.utcnow().isoformat(),
+                computed_at=_now_iso(clock),
             )
         )
 

@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Protocol, runtime_checkable
 
 from nom.domain.fault import FaultMode, FaultModeCatalog
 from nom.domain.fault_localization import (
@@ -20,13 +19,6 @@ from nom.domain.fault_localization import (
 from nom.domain.fmea import FmeaEntry, FmeaRepository
 from nom.domain.rule_registry import RuleRegistry
 from nom.ports.clock import Clock
-
-
-@runtime_checkable
-class FeatureProvider(Protocol):
-    """特征值提供端口（解耦具体特征计算实现）。"""
-
-    def get_features(self, sensor_id: str) -> dict[str, float]: ...
 
 
 class DiagnosticService:

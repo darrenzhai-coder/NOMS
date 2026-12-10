@@ -10,9 +10,9 @@ from __future__ import annotations
 import logging
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from nom.adapters.config_loader import ConfigError
 from nom.adapters.config_loader import load_settings as load_settings_from_files
@@ -23,7 +23,6 @@ from nom.adapters.platform_linux import LinuxPlatform
 from nom.adapters.platform_windows import WindowsPlatform
 from nom.adapters.readonly_data_sqlite import SqliteReadonlyDataRepository
 from nom.adapters.rng_system import SystemRng
-from nom.adapters.rules_loader import RulesConfigError
 from nom.api.app import create_app
 from nom.application.causal_service import CausalService
 from nom.application.config import Settings
@@ -139,6 +138,18 @@ def setup_logging(
     return setup_logging_impl(settings, create_platform(), to_file=to_file, filename=filename)
 
 
+_T = TypeVar("_T")
+
+
+def _build_or_fail(component: str, builder: Callable[[], _T]) -> _T | None:
+    """执行启动装配；失败时记录日志并返回 ``None``（调用方转 EXIT_FAILED）。"""
+    try:
+        return builder()
+    except Exception as exc:  # noqa: BLE001 - 启动装配失败必须拒绝启动
+        _LOGGER.exception("%s失败，拒绝启动：%s", component, exc)
+        return None
+
+
 def serve(
     settings: Settings,
     *,
@@ -219,52 +230,50 @@ def serve(
 
         auth_repo = AuthRepository(settings.data.db_path)
 
-    try:
-        data_catalog = (
+    data_catalog = _build_or_fail(
+        "数据分类规则加载",
+        lambda: (
             load_data_classification_config(),
             build_data_catalog_probe(settings, data_dir=data_dir),
-        )
-    except Exception as exc:  # noqa: BLE001 - 分类规则非法必须拒绝启动
-        _LOGGER.exception("数据分类规则加载失败，拒绝启动：%s", exc)
+        ),
+    )
+    if data_catalog is None:
         return EXIT_FAILED
 
-    try:
-        rules = build_rules(settings, data_dir=data_dir)
-    except RulesConfigError as exc:
-        _LOGGER.exception("预警规则加载失败，拒绝启动：%s", exc)
+    rules = _build_or_fail("预警规则加载", lambda: build_rules(settings, data_dir=data_dir))
+    if rules is None:
         return EXIT_FAILED
 
-    try:
-        cleaning_rules = build_cleaning_rules(settings, data_dir=data_dir)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("清洗规则加载失败，拒绝启动：%s", exc)
+    cleaning_rules = _build_or_fail(
+        "清洗规则加载", lambda: build_cleaning_rules(settings, data_dir=data_dir)
+    )
+    if cleaning_rules is None:
         return EXIT_FAILED
 
     # 质量门自检服务（F-EQ-03、GB/T 46129—2025 6.1.3.1）
-    try:
-        quality_service = build_quality_service(
+    quality_service = _build_or_fail(
+        "质量服务装配",
+        lambda: build_quality_service(
             settings=settings,
             cleaning_rules=cleaning_rules,
             data_dir=data_dir,
             clock=clock,
             idgen=idgen,
-        )
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("质量服务装配失败，拒绝启动：%s", exc)
+        ),
+    )
+    if quality_service is None:
         return EXIT_FAILED
 
     # 规则注册表服务（F-SYS-01、GB/T 46129 6.1.3.3、7.3.7）
-    try:
-        rule_service = build_rule_service(settings, data_dir=data_dir)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("规则注册表加载失败，拒绝启动：%s", exc)
+    rule_service = _build_or_fail(
+        "规则注册表加载", lambda: build_rule_service(settings, data_dir=data_dir)
+    )
+    if rule_service is None:
         return EXIT_FAILED
 
     # 故障原因推理服务（F-DET-01、GB/T 46129 6.3.4/7.3.1）
-    try:
-        causal_service = CausalService(clock=clock)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("因果推理服务装配失败，拒绝启动：%s", exc)
+    causal_service = _build_or_fail("因果推理服务装配", lambda: CausalService(clock=clock))
+    if causal_service is None:
         return EXIT_FAILED
 
     # 特征计算服务（F-FEAT-01、GB/T 46129—2025 6.1.3.2/6.2.4/7.3.2/3）
@@ -282,19 +291,21 @@ def serve(
         return EXIT_FAILED
 
     # 性能基准与容量实测服务（F-SYS-13、GB/T 46129—2025 7.4.2.7/9.1.3）
-    try:
-        perf_service = build_perf_service(
+    perf_service = _build_or_fail(
+        "性能服务装配",
+        lambda: build_perf_service(
             settings, data_dir=data_dir, clock=clock, process_started=process_started
-        )
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("性能服务装配失败，拒绝启动：%s", exc)
+        ),
+    )
+    if perf_service is None:
         return EXIT_FAILED
 
     # RTM 与验收证据包服务（F-SYS-12、GB/T 46129—2025 9.1.1）
-    try:
-        rtm_service = build_rtm_service(settings, data_dir=data_dir, clock=clock)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.exception("RTM 服务装配失败，拒绝启动：%s", exc)
+    rtm_service = _build_or_fail(
+        "RTM 服务装配",
+        lambda: build_rtm_service(settings, data_dir=data_dir, clock=clock, platform=platform),
+    )
+    if rtm_service is None:
         return EXIT_FAILED
 
     # FMEA 库与感知终端配置（F-FMEA-01、GB/T 46129 6.1.1.1）

@@ -57,7 +57,7 @@ __all__ = [
     "resolve_default_config",
 ]
 
-_ENV_PREFIX = "NOM_"
+
 _KNOWN_SECTIONS = {
     "app",
     "platform",

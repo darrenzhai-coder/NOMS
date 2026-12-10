@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from nom.api.schemas.envelope import Envelope
 from nom.application.causal_service import CausalService
 from nom.domain.fault_localization import FaultCause, FaultLocalizationResult
+from nom.ports.clock import Clock
 
 __all__ = [
     "create_causal_router",
@@ -56,20 +57,7 @@ class CausalInferRequest:
     feature_contributions: dict[str, float] | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class CausalInferResponse:
-    """故障原因推理响应。"""
-
-    primary_cause: str
-    secondary_causes: list[str]
-    confidence: float
-    physical_model_refs: list[str]
-    suggested_actions: list[str]
-    kb_refs: list[str]
-    inferred_at: str
-
-
-def create_causal_router() -> APIRouter:
+def create_causal_router(clock: Clock | None = None) -> APIRouter:
     """创建因果推理路由。"""
     router = APIRouter(tags=["因果推理"])
 
@@ -150,7 +138,7 @@ def create_causal_router() -> APIRouter:
             confidence=data.confidence,
             evidence=evidence,
             rule_version="1.0",
-            generated_at=datetime.utcnow(),
+            generated_at=(clock.now_utc() if clock is not None else datetime(1970, 1, 1)),
             status=data.status,
             quantification=quantification,
         )

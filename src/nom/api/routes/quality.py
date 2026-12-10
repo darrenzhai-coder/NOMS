@@ -43,16 +43,6 @@ class QualityStatsResponse:
 
 
 @dataclass(frozen=True, slots=True)
-class QualityCheckRequest:
-    """质量门自检请求。"""
-
-    equipment_id: str
-    sensor_ids: list[str]
-    window_start: str
-    window_end: str
-
-
-@dataclass(frozen=True, slots=True)
 class QualityCheckResponse:
     """质量门自检响应。"""
 

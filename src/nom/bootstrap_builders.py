@@ -36,6 +36,7 @@ from nom.ports.data_catalog import DataCatalogProbe
 from nom.ports.dataset_publisher import DatasetPublisher
 from nom.ports.dataset_writer import DatasetWriter
 from nom.ports.idgen import IdGen
+from nom.ports.platform import Platform
 
 __all__ = [
     "build_assistant_service",
@@ -225,7 +226,9 @@ def build_fmea_service(resource_dir_path: Path) -> FmeaService | None:
     return FmeaService(repo)
 
 
-def build_rtm_service(settings: Settings, *, clock: Clock, data_dir: Path) -> RtmService:
+def build_rtm_service(
+    settings: Settings, *, clock: Clock, data_dir: Path, platform: Platform | None = None
+) -> RtmService:
     """装配 RTM 服务（F-SYS-12、GB/T 46129—2025 9.1.1）。"""
     spec_path = resource_dir() / "# NOM 文档 v1.md"
     tests_dir = resource_dir() / "tests"
@@ -235,6 +238,7 @@ def build_rtm_service(settings: Settings, *, clock: Clock, data_dir: Path) -> Rt
         spec_path=spec_path,
         tests_dir=tests_dir,
         reports_dir=reports_dir,
+        platform=platform,
     )
 
 

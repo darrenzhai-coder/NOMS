@@ -12,7 +12,8 @@ from fastapi import APIRouter
 
 from nom.api.schemas.envelope import Envelope
 from nom.application.errors import ErrorCode
-from nom.application.perf_service import PerfService
+from nom.application.perf_service import PerfMeasurement, PerfService
+from nom.domain.performance import PerformanceBaseline
 
 __all__ = [
     "create_perf_router",
@@ -69,6 +70,43 @@ class FreezeThresholdsResponse:
     thresholds: dict[str, float | None]
 
 
+def _service_unavailable() -> Envelope:
+    """性能服务未装配的统一响应。"""
+    return Envelope.failure(ErrorCode.UNAVAILABLE, message="性能服务未装配")
+
+
+def _measurement_response(
+    result: PerfMeasurement, baseline: PerformanceBaseline | None
+) -> PerfMeasurementResponse:
+    """把测量结果与基线阈值转换为响应对象。"""
+    return PerfMeasurementResponse(
+        metric=result.metric,
+        value=result.value,
+        unit=result.unit,
+        samples=result.samples,
+        elapsed_ms=result.elapsed_ms,
+        measured_at=result.measured_at.isoformat(),
+        status=baseline.status.value if baseline else "pending_threshold",
+        threshold_warning=baseline.threshold_warning if baseline else None,
+        threshold_critical=baseline.threshold_critical if baseline else None,
+    )
+
+
+def _baseline_response(baseline: PerformanceBaseline) -> PerfMeasurementResponse:
+    """把持久化基线转换为响应对象。"""
+    return PerfMeasurementResponse(
+        metric=baseline.metric,
+        value=baseline.baseline_value,
+        unit=baseline.unit,
+        samples=1,
+        elapsed_ms=baseline.baseline_value if baseline.unit == "ms" else 0.0,
+        measured_at=baseline.measured_at.isoformat(),
+        status=baseline.status.value,
+        threshold_warning=baseline.threshold_warning,
+        threshold_critical=baseline.threshold_critical,
+    )
+
+
 def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
     """创建性能基准路由。
 
@@ -90,26 +128,12 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
     async def perf_stage() -> Envelope:
         """冷启动时间测量（F-SYS-13）。"""
         if _perf_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="性能服务未装配",
-            )
+            return _service_unavailable()
 
         try:
             result = _perf_service.measure_stage(0.0)  # 实际由 bootstrap 注入真实值
-            baseline = _perf_service.get_baseline("stage_ms")
             return Envelope.success(
-                PerfMeasurementResponse(
-                    metric=result.metric,
-                    value=result.value,
-                    unit=result.unit,
-                    samples=result.samples,
-                    elapsed_ms=result.elapsed_ms,
-                    measured_at=result.measured_at.isoformat(),
-                    status=baseline.status.value if baseline else "pending_threshold",
-                    threshold_warning=baseline.threshold_warning if baseline else None,
-                    threshold_critical=baseline.threshold_critical if baseline else None,
-                )
+                _measurement_response(result, _perf_service.get_baseline("stage_ms"))
             )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.exception("冷启动测量失败")
@@ -127,10 +151,7 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
     async def perf_api(samples: int = 100) -> Envelope:
         """API 响应时间测量（F-SYS-13）。"""
         if _perf_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="性能服务未装配",
-            )
+            return _service_unavailable()
 
         if samples <= 0 or samples > 10000:
             return Envelope.failure(
@@ -140,19 +161,8 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
 
         try:
             result = _perf_service.measure_api(samples=samples)
-            baseline = _perf_service.get_baseline("api_p99_ms")
             return Envelope.success(
-                PerfMeasurementResponse(
-                    metric=result.metric,
-                    value=result.value,
-                    unit=result.unit,
-                    samples=result.samples,
-                    elapsed_ms=result.elapsed_ms,
-                    measured_at=result.measured_at.isoformat(),
-                    status=baseline.status.value if baseline else "pending_threshold",
-                    threshold_warning=baseline.threshold_warning if baseline else None,
-                    threshold_critical=baseline.threshold_critical if baseline else None,
-                )
+                _measurement_response(result, _perf_service.get_baseline("api_p99_ms"))
             )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.exception("API 测量失败")
@@ -170,10 +180,7 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
     async def perf_db(samples: int = 1000, batch_size: int = 100) -> Envelope:
         """DB 写入吞吐测量（F-SYS-13）。"""
         if _perf_service is None:
-            return Envelope.failure(
-                ErrorCode.UNAVAILABLE,
-                message="性能服务未装配",
-            )
+            return _service_unavailable()
 
         if samples <= 0 or samples > 100000:
             return Envelope.failure(
@@ -188,19 +195,8 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
 
         try:
             result = _perf_service.measure_db(samples=samples, batch_size=batch_size)
-            baseline = _perf_service.get_baseline("db_write_tps")
             return Envelope.success(
-                PerfMeasurementResponse(
-                    metric=result.metric,
-                    value=result.value,
-                    unit=result.unit,
-                    samples=result.samples,
-                    elapsed_ms=result.elapsed_ms,
-                    measured_at=result.measured_at.isoformat(),
-                    status=baseline.status.value if baseline else "pending_threshold",
-                    threshold_warning=baseline.threshold_warning if baseline else None,
-                    threshold_critical=baseline.threshold_critical if baseline else None,
-                )
+                _measurement_response(result, _perf_service.get_baseline("db_write_tps"))
             )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.exception("DB 测量失败")
@@ -286,20 +282,7 @@ def create_perf_router(perf_service: PerfService | None = None) -> APIRouter:
             if baselines is None:
                 return Envelope.success(BaselineListResponse(items=[], thresholds_frozen=False))
 
-            items = [
-                PerfMeasurementResponse(
-                    metric=bl.metric,
-                    value=bl.baseline_value,
-                    unit=bl.unit,
-                    samples=1,  # 基准测量不保留样本数
-                    elapsed_ms=bl.baseline_value if bl.unit == "ms" else 0.0,
-                    measured_at=bl.measured_at.isoformat(),
-                    status=bl.status.value,
-                    threshold_warning=bl.threshold_warning,
-                    threshold_critical=bl.threshold_critical,
-                )
-                for bl in baselines.values()
-            ]
+            items = [_baseline_response(bl) for bl in baselines.values()]
 
             return Envelope.success(
                 BaselineListResponse(
